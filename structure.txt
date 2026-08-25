@@ -1,0 +1,16 @@
+lib/
+├── core/
+│   ├── constants/        # URLs de APIs, colores de leyenda, intervalos
+│   ├── theme/            # Temas claro/oscuro y estilos de UI
+│   └── utils/            # Fórmulas de cálculo ráster, integración y geometría
+├── data/
+│   ├── datasources/      # Clientes WFS, WMS y TMS
+│   ├── models/           # Modelos de GeoJSON, TimelineFrame, Búsqueda
+│   └── repositories/     # Implementación de repositorios de radar y mapas
+├── domain/
+│   ├── entities/         # Entidades de dominio meteorológico
+│   └── usecases/         # Cálculo de precipitación, sincronización temporal
+└── presentation/
+    ├── providers/        # Notifiers y Providers de Riverpod
+    ├── screens/          # Pantalla principal del mapa (RadarScreen)
+    └── widgets/          # Sliders, leyendas, menú de capas, cono de brújula
