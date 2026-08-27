@@ -1,0 +1,149 @@
+name: Build Android AAB
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'pubspec.yaml'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build:
+    name: Build AAB file
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
+          build-scan-publish: true
+          build-scan-terms-of-use-url: 'https://gradle.com/terms-of-service'
+          build-scan-terms-of-use-agree: 'yes'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Create .env file
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -n "$ENV_FILE" ]; then
+            echo "$ENV_FILE" > .env
+          elif [ ! -f .env ]; then
+            touch .env
+          fi
+
+      - name: Analyze code
+        id: analyze
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos
+
+      - name: Decode Keystore
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+
+      - name: Create key.properties
+        if: github.event_name != 'pull_request'
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          cat <<EOF > android/key.properties
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Build Android App Bundle
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release --no-pub &
+          build_pid=$!
+          while kill -0 "$build_pid" 2>/dev/null; do
+            echo "AAB build in progress..."
+            sleep 60
+          done
+          wait "$build_pid"
+
+      - name: Upload to Google Play
+        if: github.event_name != 'pull_request'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_CONFIG_JSON }}
+          packageName: com.oriolgds.gasofa
+          releaseFiles: build/app/outputs/bundle/release/app-release.aab
+          tracks: internal
+          status: completed
+
+      - name: Upload AAB Artifact
+        if: github.event_name != 'pull_request' && always()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: app-release-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: Generate Build Summary
+        if: always()
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "## 🔍 Pull Request Analysis Summary" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "| Status | Details |" >> $GITHUB_STEP_SUMMARY
+            echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Event** | Pull Request (\`${{ github.event.pull_request.number }}\` / \`${{ github.head_ref }}\`) |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Flutter Analyze** | ${{ steps.analyze.outcome == 'success' && 'PASSED ✅' || 'FAILED ❌' }} |" >> $GITHUB_STEP_SUMMARY
+            echo "| **Environment** | Java 17 (Zulu) • Flutter (stable) |" >> $GITHUB_STEP_SUMMARY
+          else
+            AAB_PATH="build/app/outputs/bundle/release/app-release.aab"
+            VERSION_LINE=$(grep "^version:" pubspec.yaml | head -n 1 | awk '{print $2}')
+            VERSION_NAME=$(echo "$VERSION_LINE" | cut -d'+' -f1)
+            BUILD_NUMBER=$(echo "$VERSION_LINE" | cut -d'+' -f2)
+
+            echo "## 📱 Android Build & Release Summary" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+
+            if [ -f "$AAB_PATH" ]; then
+              FILE_SIZE=$(du -h "$AAB_PATH" | cut -f1)
+              SHA256=$(sha256sum "$AAB_PATH" | awk '{print $1}')
+              
+              echo "| Metric | Details |" >> $GITHUB_STEP_SUMMARY
+              echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
+              echo "| **Package Name** | \`com.oriolgds.gasofa\` |" >> $GITHUB_STEP_SUMMARY
+              echo "| **App Version** | \`v${VERSION_NAME}\` (Build \`${BUILD_NUMBER}\`) |" >> $GITHUB_STEP_SUMMARY
+              echo "| **Artifact** | \`app-release.aab\` (\`${FILE_SIZE}\`) |" >> $GITHUB_STEP_SUMMARY
+              echo "| **SHA-256 Checksum** | \`${SHA256}\` |" >> $GITHUB_STEP_SUMMARY
+              echo "| **Google Play Track** | \`internal\` |" >> $GITHUB_STEP_SUMMARY
+              echo "| **Environment** | Java 17 (Zulu) • Flutter (stable) |" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "❌ **Build Failed:** AAB artifact was not generated." >> $GITHUB_STEP_SUMMARY
+            fi
+          fi
