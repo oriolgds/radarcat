@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "679642127096",
+    "project_id": "radarcat-cat",
+    "storage_bucket": "radarcat-cat.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:679642127096:android:651188f5183f56b073390d",
+        "android_client_info": {
+          "package_name": "cat.radarcat.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDrJvTCnVoJGYrsS2ZVv092VUIgSXJLnoM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
