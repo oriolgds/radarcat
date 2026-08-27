@@ -1,0 +1,153 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../data/datasources/icgc_remote_datasource.dart';
+import '../../data/models/geojson_layer_data.dart';
+import '../../domain/entities/app_entities.dart';
+
+final icgcRemoteDataSourceProvider = Provider<ICGCRemoteDataSource>((ref) {
+  return ICGCRemoteDataSource();
+});
+
+final comarquesDataProvider = FutureProvider<GeoJsonLayerData>((ref) async {
+  final ds = ref.watch(icgcRemoteDataSourceProvider);
+  return ds.fetchComarques();
+});
+
+final municipisDataProvider = FutureProvider<GeoJsonLayerData>((ref) async {
+  final ds = ref.watch(icgcRemoteDataSourceProvider);
+  return ds.fetchMunicipis();
+});
+
+class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
+  static const _prefsKey = 'radarcat_layer_prefs_v1';
+
+  LayerSettingsNotifier() : super(const LayerSettings()) {
+    _loadFromPrefs();
+  }
+
+  Future<void> _loadFromPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final basemapIndex = prefs.getInt('$_prefsKey.basemap');
+      final radarOpacity = prefs.getDouble('$_prefsKey.radarOpacity');
+      final satelliteOpacity = prefs.getDouble('$_prefsKey.satelliteOpacity');
+      final comarquesOpacity = prefs.getDouble('$_prefsKey.comarquesOpacity');
+      final municipisOpacity = prefs.getDouble('$_prefsKey.municipisOpacity');
+      final textOpacity = prefs.getDouble('$_prefsKey.textOpacity');
+      final textSize = prefs.getDouble('$_prefsKey.textSize');
+      final satelliteEnabled = prefs.getBool('$_prefsKey.satelliteEnabled');
+      final cloudsOnly = prefs.getBool('$_prefsKey.cloudsOnly');
+      final showMunicipis = prefs.getBool('$_prefsKey.showMunicipis');
+      final showLocation = prefs.getBool('$_prefsKey.showLocation');
+      final showLegend = prefs.getBool('$_prefsKey.showLegend');
+
+      state = state.copyWith(
+        basemap: basemapIndex != null && basemapIndex < BasemapType.values.length
+            ? BasemapType.values[basemapIndex]
+            : state.basemap,
+        radarOpacity: radarOpacity ?? state.radarOpacity,
+        satelliteOpacity: satelliteOpacity ?? state.satelliteOpacity,
+        comarquesOpacity: comarquesOpacity ?? state.comarquesOpacity,
+        municipisOpacity: municipisOpacity ?? state.municipisOpacity,
+        textOpacity: textOpacity ?? state.textOpacity,
+        textSize: textSize ?? state.textSize,
+        satelliteEnabled: satelliteEnabled ?? state.satelliteEnabled,
+        cloudsOnly: cloudsOnly ?? state.cloudsOnly,
+        showMunicipis: showMunicipis ?? state.showMunicipis,
+        showLocation: showLocation ?? state.showLocation,
+        showLegend: showLegend ?? state.showLegend,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _saveToPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('$_prefsKey.basemap', state.basemap.index);
+      await prefs.setDouble('$_prefsKey.radarOpacity', state.radarOpacity);
+      await prefs.setDouble('$_prefsKey.satelliteOpacity', state.satelliteOpacity);
+      await prefs.setDouble('$_prefsKey.comarquesOpacity', state.comarquesOpacity);
+      await prefs.setDouble('$_prefsKey.municipisOpacity', state.municipisOpacity);
+      await prefs.setDouble('$_prefsKey.textOpacity', state.textOpacity);
+      await prefs.setDouble('$_prefsKey.textSize', state.textSize);
+      await prefs.setBool('$_prefsKey.satelliteEnabled', state.satelliteEnabled);
+      await prefs.setBool('$_prefsKey.cloudsOnly', state.cloudsOnly);
+      await prefs.setBool('$_prefsKey.showMunicipis', state.showMunicipis);
+      await prefs.setBool('$_prefsKey.showLocation', state.showLocation);
+      await prefs.setBool('$_prefsKey.showLegend', state.showLegend);
+    } catch (_) {}
+  }
+
+  void setBasemap(BasemapType basemap) {
+    state = state.copyWith(basemap: basemap);
+    _saveToPrefs();
+  }
+
+  void setRadarMode(RadarMode mode) {
+    state = state.copyWith(radarMode: mode);
+  }
+
+  void setRadarOpacity(double val) {
+    state = state.copyWith(radarOpacity: val.clamp(0.0, 1.0));
+    _saveToPrefs();
+  }
+
+  void setSatelliteOpacity(double val) {
+    state = state.copyWith(satelliteOpacity: val.clamp(0.0, 1.0));
+    _saveToPrefs();
+  }
+
+  void setComarquesOpacity(double val) {
+    state = state.copyWith(comarquesOpacity: val.clamp(0.0, 1.0));
+    _saveToPrefs();
+  }
+
+  void setMunicipisOpacity(double val) {
+    state = state.copyWith(municipisOpacity: val.clamp(0.0, 1.0));
+    _saveToPrefs();
+  }
+
+  void setTextOpacity(double val) {
+    state = state.copyWith(textOpacity: val.clamp(0.0, 1.0));
+    _saveToPrefs();
+  }
+
+  void setTextSize(double val) {
+    state = state.copyWith(textSize: val.clamp(6.0, 24.0));
+    _saveToPrefs();
+  }
+
+  void setAccumRainOpacity(double val) {
+    state = state.copyWith(accumRainOpacity: val.clamp(0.0, 1.0));
+  }
+
+  void toggleSatellite() {
+    state = state.copyWith(satelliteEnabled: !state.satelliteEnabled);
+    _saveToPrefs();
+  }
+
+  void toggleCloudsOnly() {
+    state = state.copyWith(cloudsOnly: !state.cloudsOnly);
+    _saveToPrefs();
+  }
+
+  void toggleMunicipis() {
+    state = state.copyWith(showMunicipis: !state.showMunicipis);
+    _saveToPrefs();
+  }
+
+  void toggleLocation() {
+    state = state.copyWith(showLocation: !state.showLocation);
+    _saveToPrefs();
+  }
+
+  void toggleLegend() {
+    state = state.copyWith(showLegend: !state.showLegend);
+    _saveToPrefs();
+  }
+}
+
+final layerSettingsProvider =
+    StateNotifierProvider<LayerSettingsNotifier, LayerSettings>((ref) {
+  return LayerSettingsNotifier();
+});

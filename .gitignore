@@ -8,6 +8,9 @@
 .build/
 .buildlog/
 .history
+
+# Environment secrets
+.env
 .svn/
 .swiftpm/
 migrate_working_dir/

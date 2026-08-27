@@ -1,30 +1,50 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:radarcat/data/models/geojson_layer_data.dart';
+import 'package:radarcat/data/models/radar_frame.dart';
+import 'package:radarcat/data/repositories/radar_repository_impl.dart';
+import 'package:radarcat/domain/entities/app_entities.dart';
 import 'package:radarcat/main.dart';
+import 'package:radarcat/presentation/providers/layers_providers.dart';
+import 'package:radarcat/presentation/providers/location_providers.dart';
+import 'package:radarcat/presentation/providers/radar_providers.dart';
+import 'package:radarcat/presentation/screens/radar_screen.dart';
+
+class MockRadarRepository implements RadarRepository {
+  @override
+  Future<DateTime?> checkLatestTimestamp(RadarMode mode) async {
+    return DateTime.utc(2026, 8, 25, 12, 0);
+  }
+
+  @override
+  Future<List<RadarFrame>> fetchTimeline(RadarMode mode) async {
+    return [RadarFrame(DateTime.utc(2026, 8, 25, 12, 0))];
+  }
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('RadarCatApp smoke test renders RadarScreen', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          radarRepositoryProvider.overrideWithValue(MockRadarRepository()),
+          timelineProvider.overrideWith((ref) => TimelineNotifier(ref, autoPoll: false)),
+          comarquesDataProvider.overrideWith((ref) async => const GeoJsonLayerData(features: [])),
+          municipisDataProvider.overrideWith((ref) async => const GeoJsonLayerData(features: [])),
+          locationPermissionProvider.overrideWith((ref) async => false),
+        ],
+        child: const RadarCatApp(),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.byType(RadarScreen), findsOneWidget);
+    expect(find.byType(RadarCatApp), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    final flutterMap = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(InteractiveFlag.hasFlag(flutterMap.options.interactionOptions.flags, InteractiveFlag.rotate), isFalse);
+    expect(InteractiveFlag.hasFlag(flutterMap.options.interactionOptions.flags, InteractiveFlag.drag), isTrue);
+    expect(InteractiveFlag.hasFlag(flutterMap.options.interactionOptions.flags, InteractiveFlag.pinchZoom), isTrue);
+    expect(flutterMap.options.initialRotation, equals(0.0));
   });
 }

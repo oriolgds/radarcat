@@ -1,4 +1,4 @@
-package com.example.radarcat
+package cat.radarcat.app
 
 import io.flutter.embedding.android.FlutterActivity
 
