@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../../domain/entities/app_entities.dart';
 import '../../domain/usecases/search_location_usecase.dart';
 
@@ -50,13 +51,13 @@ class SearchNotifier extends StateNotifier<SearchState> {
     _debounceTimer?.cancel();
     state = state.copyWith(query: query);
 
-    if (query.trim().length < 3) {
+    if (query.trim().length < 2) {
       state = state.copyWith(suggestions: [], isLoading: false);
       return;
     }
 
     state = state.copyWith(isLoading: true);
-    _debounceTimer = Timer(const Duration(milliseconds: 450), () async {
+    _debounceTimer = Timer(const Duration(milliseconds: 100), () async {
       try {
         final useCase = _ref.read(searchLocationUseCaseProvider);
         final results = await useCase(query);

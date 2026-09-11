@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter_map/flutter_map.dart';
+import 'cached_tile_provider.dart';
 
 /// 1x1 transparent PNG bytes used as a graceful fallback when a tile returns 404
 /// (e.g. coordinates outside Catalonia radar coverage).
@@ -20,8 +21,9 @@ final Uint8List kTransparentTileBytes = Uint8List.fromList([
 ///
 /// NOTE: flutter_map always passes XYZ coordinates to [getTileUrl], even when
 /// `tms: true` is set on the [TileLayer]. The TMS conversion must be done here.
-class MeteocatTileProvider extends NetworkTileProvider {
-  MeteocatTileProvider({super.headers});
+class MeteocatTileProvider extends CachedTileProvider {
+  MeteocatTileProvider({super.headers})
+      : super(sourceKey: 'meteocat_radar');
 
   @override
   String getTileUrl(TileCoordinates coordinates, TileLayer options) {

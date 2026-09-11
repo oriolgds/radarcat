@@ -1,9 +1,13 @@
 import 'dart:ui';
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
+import '../providers/favorites_providers.dart';
 import '../providers/precipitation_providers.dart';
+import '../providers/search_providers.dart';
 
 class PrecipBottomSheet extends ConsumerWidget {
   const PrecipBottomSheet({super.key});
@@ -12,10 +16,24 @@ class PrecipBottomSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(pointPrecipitationProvider);
     final notifier = ref.read(pointPrecipitationProvider.notifier);
+    final favoritesAsync = ref.watch(favoritesStreamProvider);
+    final favoritesController = ref.read(favoritesControllerProvider);
 
-    if (!state.isLoading && state.result == null && state.errorMessage == null) {
+    if (!state.isLoading &&
+        state.result == null &&
+        state.errorMessage == null) {
       return const SizedBox.shrink();
     }
+
+    final point = state.tappedPoint;
+    final isFavorite =
+        point != null &&
+        favoritesAsync.value?.any(
+              (f) =>
+                  (f.latitude - point.latitude).abs() < 0.005 &&
+                  (f.longitude - point.longitude).abs() < 0.005,
+            ) ==
+            true;
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -48,25 +66,131 @@ class PrecipBottomSheet extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
-                        children: [
-                          Text('💧 ', style: TextStyle(fontSize: 16)),
-                          Text(
-                            'Precipitació acumulada',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Text('💧 ', style: TextStyle(fontSize: 16)),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (state.locationName != null &&
+                                      state.locationName!.isNotEmpty)
+                                    Text(
+                                      state.locationName!,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  Text(
+                                    'Precipitació acumulada',
+                                    style: TextStyle(
+                                      fontSize: state.locationName != null
+                                          ? 11.5
+                                          : 14,
+                                      fontWeight: state.locationName != null
+                                          ? FontWeight.w500
+                                          : FontWeight.w700,
+                                      color: state.locationName != null
+                                          ? Colors.white60
+                                          : Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
+                          ],
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (point != null)
+                            IconButton(
+                              icon: Icon(
+                                isFavorite
+                                    ? Icons.star_rounded
+                                    : Icons.star_border_rounded,
+                                size: 22,
+                                color: isFavorite
+                                    ? const Color(0xFFF5A623)
+                                    : Colors.white60,
+                              ),
+                              tooltip: isFavorite
+                                  ? 'Elimina de preferits'
+                                  : 'Desa com a preferit',
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.only(right: 8),
+                              constraints: const BoxConstraints(),
+                              onPressed: () async {
+                                String name;
+                                String displayName;
+                                if (state.locationName != null &&
+                                    state.locationName!.isNotEmpty) {
+                                  name = state.locationName!;
+                                  displayName = state.locationName!;
+                                } else {
+                                  final searchUseCase = ref.read(
+                                    searchLocationUseCaseProvider,
+                                  );
+                                  final resolved = await searchUseCase
+                                      .reverseGeocode(
+                                        point.latitude,
+                                        point.longitude,
+                                      );
+                                  name = resolved.name;
+                                  displayName = resolved.displayName;
+                                }
+                                final added = await favoritesController
+                                    .toggleFavorite(
+                                      name: name,
+                                      displayName: displayName,
+                                      latitude: point.latitude,
+                                      longitude: point.longitude,
+                                    );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      backgroundColor: const Color(0xF21E2530),
+                                      content: Text(
+                                        added
+                                            ? 'Afegit "$name" als preferits'
+                                            : 'Eliminat "$name" dels preferits',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      duration: const Duration(seconds: 2),
+                                      behavior: SnackBarBehavior.floating,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                        side: const BorderSide(
+                                          color: Colors.white24,
+                                          width: 0.8,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                            ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 20,
+                              color: Colors.white54,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () => notifier.clear(),
                           ),
                         ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white54),
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () => notifier.clear(),
                       ),
                     ],
                   ),
@@ -89,7 +213,10 @@ class PrecipBottomSheet extends ConsumerWidget {
                             SizedBox(height: 12),
                             Text(
                               'Analitzant 11 imatges del radar...',
-                              style: TextStyle(color: Colors.white70, fontSize: 13),
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -100,7 +227,10 @@ class PrecipBottomSheet extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       child: Text(
                         state.errorMessage!,
-                        style: const TextStyle(color: Color(0xFFFF6B6B), fontSize: 13),
+                        style: const TextStyle(
+                          color: Color(0xFFFF6B6B),
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                   ] else if (state.result != null) ...[
@@ -144,26 +274,16 @@ class PrecipBottomSheet extends ConsumerWidget {
             const Spacer(),
             Text(
               'Última hora${res.incomplete ? ' · dades parcials' : ''}',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: Colors.white54,
-              ),
+              style: const TextStyle(fontSize: 11.5, color: Colors.white54),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        SizedBox(
-          height: 130,
-          child: _PrecipLineChart(series: res.series),
-        ),
+        SizedBox(height: 130, child: _PrecipLineChart(series: res.series)),
         const SizedBox(height: 10),
         const Text(
           'Estimació calculada a partir de la intensitat del radar de pluja de Meteocat (una imatge cada 6 min). No és una mesura directa de pluviòmetre.',
-          style: TextStyle(
-            fontSize: 9.5,
-            color: Colors.white38,
-            height: 1.3,
-          ),
+          style: TextStyle(fontSize: 9.5, color: Colors.white38, height: 1.3),
         ),
       ],
     );
@@ -197,14 +317,16 @@ class _PrecipLineChart extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           horizontalInterval: maxY / 3,
-          getDrawingHorizontalLine: (value) => const FlLine(
-            color: Colors.white10,
-            strokeWidth: 1,
-          ),
+          getDrawingHorizontalLine: (value) =>
+              const FlLine(color: Colors.white10, strokeWidth: 1),
         ),
         titlesData: FlTitlesData(
-          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -231,7 +353,10 @@ class _PrecipLineChart extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       DateFormat('HH:mm').format(time),
-                      style: const TextStyle(color: Colors.white38, fontSize: 9),
+                      style: const TextStyle(
+                        color: Colors.white38,
+                        fontSize: 9,
+                      ),
                     ),
                   );
                 }

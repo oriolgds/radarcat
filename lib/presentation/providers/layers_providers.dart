@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/datasources/icgc_remote_datasource.dart';
 import '../../data/models/geojson_layer_data.dart';
@@ -138,6 +139,11 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
 
   void toggleLocation() {
     state = state.copyWith(showLocation: !state.showLocation);
+    _saveToPrefs();
+  }
+
+  void setShowLocation(bool val) {
+    state = state.copyWith(showLocation: val);
     _saveToPrefs();
   }
 

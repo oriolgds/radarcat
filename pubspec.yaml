@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.4+5
+version: 1.0.5+6
 
 environment:
   sdk: ^3.13.1
@@ -32,26 +32,33 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
-  flutter_map: ^7.0.2
-  latlong2: ^0.9.1
-  flutter_riverpod: ^2.5.1
-  geolocator: ^13.0.1
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  flutter_riverpod: ^3.4.3
+  geolocator: ^14.0.3
   flutter_compass: ^0.8.0
   dio: ^5.7.0
-  fl_chart: ^0.69.0
+  fl_chart: ^1.2.0
   image: ^4.3.0
-  intl: ^0.19.0
+  intl: ^0.20.3
   shared_preferences: ^2.3.2
   flutter_dotenv: ^6.0.1
   firebase_core: ^4.14.0
   firebase_crashlytics: ^5.3.0
   firebase_analytics: ^12.5.0
+  drift: ^2.25.0
+  drift_flutter: ^0.3.1
+  path_provider: ^2.1.5
+  path: ^1.9.0
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  flutter_launcher_icons: ^0.13.1
+  flutter_launcher_icons: ^0.14.4
+  drift_dev: ^2.25.0
+  build_runner: ^2.4.14
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is

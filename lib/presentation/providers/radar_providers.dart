@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../../core/constants/app_constants.dart';
+import '../../data/datasources/cache/tile_cache_manager.dart';
 import '../../data/models/radar_frame.dart';
 import '../../data/repositories/radar_repository_impl.dart';
 import '../../domain/entities/app_entities.dart';
@@ -90,6 +92,7 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
           errorMessage: null,
         );
         _pollDelayMs = AppConstants.radarPollBaseMs;
+        _prefetchTilesForTimeline(frames, mode);
         return true;
       } else {
         state = state.copyWith(
@@ -105,6 +108,32 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
       );
       return false;
     }
+  }
+
+  void _prefetchTilesForTimeline(List<RadarFrame> frames, RadarMode mode) {
+    Future.microtask(() async {
+      final isSnow = mode == RadarMode.snow;
+      // Pre-warm tiles covering Catalonia at zoom 7 (x: 63..65, yTms: 79..81)
+      for (final frame in frames.reversed) {
+        final template = isSnow ? frame.snowTileUrlTemplate : frame.rainTileUrlTemplate;
+        for (var x = 63; x <= 65; x++) {
+          for (var yTms = 79; yTms <= 81; yTms++) {
+            final zStr = '07';
+            final xStr = x.toString().padLeft(3, '0');
+            final yStr = yTms.toString().padLeft(3, '0');
+            final url = template
+                .replaceAll('{z}', zStr)
+                .replaceAll('{x}', xStr)
+                .replaceAll('{y}', yStr);
+            await TileCacheManager.instance.prefetchTile(
+              url,
+              headers: {'User-Agent': 'RadarCAT-Flutter/1.0'},
+              sourceKey: 'meteocat_radar',
+            );
+          }
+        }
+      }
+    }).ignore();
   }
 
   void _startPolling() {

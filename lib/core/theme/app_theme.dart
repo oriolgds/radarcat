@@ -40,6 +40,20 @@ class AppTheme {
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
       ),
       iconTheme: const IconThemeData(color: Colors.white70),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xF21E2530),
+        contentTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        actionTextColor: const Color(0xFF5BA7FF),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Colors.white24, width: 0.8),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 }

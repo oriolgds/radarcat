@@ -12,6 +12,7 @@ class AppConstants {
   static const double minZoom = 6.0;
   static const double maxZoom = 18.0;
   static const int radarNativeZoom = 7;
+  static const double comarquesLabelMinZoom = 9.2;
 
   // Radar Timeline & Intervals
   static const int intervalMinutes = 6;
@@ -35,7 +36,12 @@ class AppConstants {
       'https://static-m.meteo.cat/tiles/plujaneu/{any}/{mes}/{dia}/{hora}/{minut}/{z}/000/000/{x}/000/000/{y}.png';
 
   static String get cartoLightUrl {
-    final key = dotenv.maybeGet('CARTO');
+    String? key;
+    try {
+      if (dotenv.isInitialized) {
+        key = dotenv.maybeGet('CARTO');
+      }
+    } catch (_) {}
     final base =
         'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
     return key != null && key.isNotEmpty ? '$base?key=$key' : base;

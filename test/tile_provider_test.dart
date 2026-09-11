@@ -12,7 +12,7 @@ void main() {
         tms: true,
       );
 
-      final url = provider.getTileUrl(const TileCoordinates(64, 80, 7), options);
+      final url = provider.getTileUrl(const TileCoordinates(64, 47, 7), options);
       expect(
         url,
         equals('https://static-m.meteo.cat/tiles/radar/2026/08/26/13/06/07/000/000/064/000/000/080.png'),
@@ -27,7 +27,7 @@ void main() {
         tms: true,
       );
 
-      final url = provider.getTileUrl(const TileCoordinates(1, 2, 3), options);
+      final url = provider.getTileUrl(const TileCoordinates(1, 5, 3), options);
       expect(
         url,
         equals('https://static-m.meteo.cat/tiles/plujaneu/2026/01/05/04/00/03/000/000/001/000/000/002.png'),

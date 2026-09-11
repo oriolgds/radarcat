@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../models/geojson_layer_data.dart';
 
@@ -20,33 +24,111 @@ class ICGCRemoteDataSource {
               ),
             );
 
+  Future<File?> _getLocalCacheFile(String filename) async {
+    try {
+      final cacheDir = await getApplicationCacheDirectory();
+      final dir = Directory('${cacheDir.path}/icgc_cache');
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      return File('${dir.path}/$filename');
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<GeoJsonLayerData> fetchComarques() async {
     if (_cachedComarques != null) return _cachedComarques!;
 
-    final response = await _dio.get<Map<String, dynamic>>(
-      AppConstants.comarquesWfsUrl,
-      options: Options(responseType: ResponseType.json),
-    );
-
-    if (response.data != null) {
-      _cachedComarques = GeoJsonLayerData.fromJson(response.data!);
-      return _cachedComarques!;
+    // 1. Try reading from local disk cache
+    final localFile = await _getLocalCacheFile('comarques.json');
+    if (localFile != null && await localFile.exists()) {
+      try {
+        final content = await localFile.readAsString();
+        if (content.isNotEmpty) {
+          final data = await Isolate.run(() {
+            final json = jsonDecode(content) as Map<String, dynamic>;
+            return GeoJsonLayerData.fromJson(json);
+          });
+          _cachedComarques = data;
+          return data;
+        }
+      } catch (_) {}
     }
+
+    // 2. Fetch from network
+    try {
+      final response = await _dio.get<String>(
+        AppConstants.comarquesWfsUrl,
+        options: Options(responseType: ResponseType.plain),
+      );
+
+      if (response.data != null && response.data!.isNotEmpty) {
+        final rawString = response.data!;
+        // Save to disk cache asynchronously
+        if (localFile != null) {
+          localFile.writeAsString(rawString, flush: false).ignore();
+        }
+
+        final data = await Isolate.run(() {
+          final json = jsonDecode(rawString) as Map<String, dynamic>;
+          return GeoJsonLayerData.fromJson(json);
+        });
+        _cachedComarques = data;
+        return data;
+      }
+    } catch (e) {
+      if (_cachedComarques != null) return _cachedComarques!;
+      rethrow;
+    }
+
     throw Exception('No s\'han pogut descarregar les dades de comarques de l\'ICGC');
   }
 
   Future<GeoJsonLayerData> fetchMunicipis() async {
     if (_cachedMunicipis != null) return _cachedMunicipis!;
 
-    final response = await _dio.get<Map<String, dynamic>>(
-      AppConstants.municipisWfsUrl,
-      options: Options(responseType: ResponseType.json),
-    );
-
-    if (response.data != null) {
-      _cachedMunicipis = GeoJsonLayerData.fromJson(response.data!);
-      return _cachedMunicipis!;
+    // 1. Try reading from local disk cache
+    final localFile = await _getLocalCacheFile('municipis.json');
+    if (localFile != null && await localFile.exists()) {
+      try {
+        final content = await localFile.readAsString();
+        if (content.isNotEmpty) {
+          final data = await Isolate.run(() {
+            final json = jsonDecode(content) as Map<String, dynamic>;
+            return GeoJsonLayerData.fromJson(json);
+          });
+          _cachedMunicipis = data;
+          return data;
+        }
+      } catch (_) {}
     }
+
+    // 2. Fetch from network
+    try {
+      final response = await _dio.get<String>(
+        AppConstants.municipisWfsUrl,
+        options: Options(responseType: ResponseType.plain),
+      );
+
+      if (response.data != null && response.data!.isNotEmpty) {
+        final rawString = response.data!;
+        if (localFile != null) {
+          localFile.writeAsString(rawString, flush: false).ignore();
+        }
+
+        final data = await Isolate.run(() {
+          final json = jsonDecode(rawString) as Map<String, dynamic>;
+          return GeoJsonLayerData.fromJson(json);
+        });
+        _cachedMunicipis = data;
+        return data;
+      }
+    } catch (e) {
+      if (_cachedMunicipis != null) return _cachedMunicipis!;
+      rethrow;
+    }
+
     throw Exception('No s\'han pogut descarregar els termes municipals de l\'ICGC');
   }
 }

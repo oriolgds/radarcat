@@ -73,4 +73,39 @@ class NominatimRemoteDataSource {
     }
     return list;
   }
+
+  /// Reverse geocodes coordinates to a municipality/town name in Catalan.
+  Future<({String name, String displayName})?> reverseGeocode(double lat, double lon) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        'https://nominatim.openstreetmap.org/reverse',
+        queryParameters: {
+          'format': 'jsonv2',
+          'lat': lat,
+          'lon': lon,
+          'accept-language': 'ca',
+          'zoom': '14',
+        },
+      );
+      if (response.data != null) {
+        final address = response.data!['address'] as Map<String, dynamic>?;
+        final name = address?['city'] ??
+            address?['town'] ??
+            address?['village'] ??
+            address?['municipality'] ??
+            address?['hamlet'] ??
+            response.data!['name'];
+        final county = address?['county'] ?? address?['state_district'] ?? '';
+        final state = address?['state'] ?? 'Catalunya';
+        if (name != null && name.toString().trim().isNotEmpty) {
+          final cityName = name.toString().trim();
+          final display = county.toString().isNotEmpty
+              ? '$cityName, ${county.toString()}'
+              : '$cityName, ${state.toString()}';
+          return (name: cityName, displayName: display);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 }
