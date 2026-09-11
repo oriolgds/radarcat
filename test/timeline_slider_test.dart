@@ -45,7 +45,7 @@ void main() {
     ),
   ];
 
-  testWidgets('TimelineSlider displays ARA badge and no jump button when at last observation frame',
+  testWidgets('TimelineSlider displays En directe badge and no jump button when at last observation frame',
       (WidgetTester tester) async {
     final mockNotifier = MockTimelineNotifier(
       TimelineState(
@@ -73,23 +73,21 @@ void main() {
       ),
     );
 
-    // Should show the ARA status badge
-    expect(find.text('ARA'), findsOneWidget);
+    // Should show the En directe status badge
+    expect(find.text('En directe'), findsOneWidget);
     // Should NOT show the jump-to-now button because we are already at Ara
     expect(find.byIcon(Icons.replay_rounded), findsNothing);
     // Should show range indicators with color dots
     expect(find.text('Observació'), findsOneWidget);
     expect(find.text('Predicció (+1h)'), findsOneWidget);
-    // Counter shows 3/5
-    expect(find.text('3/5'), findsOneWidget);
   });
 
-  testWidgets('TimelineSlider displays intuitive Ara jump button when moved into past and jumps back on tap',
+  testWidgets('TimelineSlider displays intuitive Ara jump button and past offset when moved into past',
       (WidgetTester tester) async {
     final mockNotifier = MockTimelineNotifier(
       TimelineState(
         frames: frames,
-        currentIndex: 0, // In past observation (frame 1 of 5)
+        currentIndex: 0, // 12 minutes in past
         isLoading: false,
       ),
     );
@@ -115,7 +113,8 @@ void main() {
     // Jump button is visible with replay icon and "Ara" label
     expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
     expect(find.text('Ara'), findsOneWidget);
-    expect(find.text('1/5'), findsOneWidget);
+    // Shows past relative offset badge -12m
+    expect(find.text('-12m'), findsOneWidget);
 
     // Tap on the Ara button
     await tester.tap(find.byIcon(Icons.replay_rounded));
@@ -158,6 +157,5 @@ void main() {
     // Jump button is visible
     expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
     expect(find.text('Ara'), findsOneWidget);
-    expect(find.text('5/5'), findsOneWidget);
   });
 }

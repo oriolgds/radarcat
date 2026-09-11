@@ -132,6 +132,31 @@ class PredictionSliderTrackShape extends RoundedRectSliderTrackShape {
 class TimelineSlider extends ConsumerWidget {
   const TimelineSlider({super.key});
 
+  String _formatOffsetBadge({
+    required bool isPrediction,
+    required bool isAtNow,
+    required int? predictionOffsetMinutes,
+    required int? pastOffsetMinutes,
+  }) {
+    if (isPrediction && predictionOffsetMinutes != null) {
+      if (predictionOffsetMinutes < 60) {
+        return 'PRED. +${predictionOffsetMinutes}m';
+      }
+      final h = predictionOffsetMinutes ~/ 60;
+      final m = predictionOffsetMinutes % 60;
+      return m == 0 ? 'PRED. +${h}h' : 'PRED. +${h}h ${m}m';
+    }
+    if (!isAtNow && pastOffsetMinutes != null && pastOffsetMinutes > 0) {
+      if (pastOffsetMinutes < 60) {
+        return '-${pastOffsetMinutes}m';
+      }
+      final h = pastOffsetMinutes ~/ 60;
+      final m = pastOffsetMinutes % 60;
+      return m == 0 ? '-${h}h' : '-${h}h ${m}m';
+    }
+    return '';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(timelineProvider);
@@ -149,298 +174,301 @@ class TimelineSlider extends ConsumerWidget {
         ? (lastObsIdx / (totalCount - 1)).clamp(0.0, 1.0)
         : 1.0;
 
+    final lastObsFrame = (hasFrames && lastObsIdx >= 0 && lastObsIdx < state.frames.length)
+        ? state.frames[lastObsIdx]
+        : null;
+
+    final pastOffsetMinutes = (!isPrediction && !isAtNow && lastObsFrame != null && currentFrame != null)
+        ? lastObsFrame.dateUtc.difference(currentFrame.dateUtc).inMinutes
+        : null;
+
+    final offsetBadgeText = _formatOffsetBadge(
+      isPrediction: isPrediction,
+      isAtNow: isAtNow,
+      predictionOffsetMinutes: currentFrame?.predictionOffsetMinutes,
+      pastOffsetMinutes: pastOffsetMinutes,
+    );
+
     final displayTime = currentFrame != null
         ? currentFrame.formattedDisplay
         : (state.isLoading ? 'Cercant dades...' : (state.errorMessage ?? 'Sense dades'));
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           decoration: BoxDecoration(
-            color: const Color(0xF0181F28),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12, width: 0.8),
-            boxShadow: const [
+            color: const Color(0xEE141922),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1.0),
+            boxShadow: [
               BoxShadow(
-                color: Colors.black45,
-                blurRadius: 16,
-                offset: Offset(0, 6),
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Play/Pause button
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: hasFrames ? () => notifier.togglePlay() : null,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: hasFrames
-                          ? (state.isPlaying ? const Color(0xFF0084FF) : Colors.white12)
-                          : Colors.white10,
-                      border: Border.all(
-                        color: state.isPlaying ? const Color(0xFF2196F3) : Colors.white24,
-                        width: 1.0,
+              // Row 1: Header (Play/Pause button, Time & Context Badge, Live / Jump-to-Now button)
+              Row(
+                children: [
+                  // Play/Pause button
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: hasFrames ? () => notifier.togglePlay() : null,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: hasFrames
+                              ? (state.isPlaying ? const Color(0xFF0084FF) : Colors.white.withValues(alpha: 0.12))
+                              : Colors.white10,
+                          border: Border.all(
+                            color: state.isPlaying ? const Color(0xFF60A5FA) : Colors.white24,
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Icon(
+                          state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          color: hasFrames ? Colors.white : Colors.white30,
+                          size: 22,
+                        ),
                       ),
-                    ),
-                    child: Icon(
-                      state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      color: hasFrames ? Colors.white : Colors.white30,
-                      size: 24,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 12),
+                  const SizedBox(width: 10),
 
-              // Controls column
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header row: Date/time, status badge, jump-to-now action button, counter
-                    Row(
+                  // Timestamp & Dynamic Context Badge (-Xm, PRED. +Xm)
+                  Expanded(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  displayTime,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              if (isPrediction)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF2E1065),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: const Color(0xFFA855F7), width: 0.8),
-                                  ),
-                                  child: Text(
-                                    'PRED. ${currentFrame?.predictionOffsetMinutes != null ? '+${currentFrame!.predictionOffsetMinutes}m' : ''}',
-                                    style: const TextStyle(
-                                      color: Color(0xFFD8B4FE),
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                )
-                              else if (isAtNow && hasPredictionFrames)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0084FF).withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(
-                                      color: const Color(0xFF0084FF).withValues(alpha: 0.45),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.circle, size: 5, color: Color(0xFF0084FF)),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'ARA',
-                                        style: TextStyle(
-                                          color: Color(0xFF90CAF9),
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
+                        Flexible(
+                          child: Text(
+                            displayTime,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.2,
+                            ),
                           ),
                         ),
-
-                        // Dedicated, intuitive "Ara" jump button when navigated away from current observation
-                        if (hasPredictionFrames && !isAtNow && lastObsIdx != -1) ...[
-                          Tooltip(
-                            message: 'Tornar al moment actual',
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: () {
-                                  if (state.isPlaying) notifier.togglePlay(false);
-                                  notifier.setIndex(lastObsIdx);
-                                },
-                                borderRadius: BorderRadius.circular(12),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0084FF).withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: const Color(0xFF0084FF).withValues(alpha: 0.55),
-                                      width: 1.0,
-                                    ),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.replay_rounded,
-                                        size: 12.5,
-                                        color: Color(0xFF60A5FA),
-                                      ),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Ara',
-                                        style: TextStyle(
-                                          color: Color(0xFF90CAF9),
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.2,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                        if (offsetBadgeText.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isPrediction
+                                  ? const Color(0x33A855F7)
+                                  : Colors.white.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isPrediction
+                                    ? const Color(0x80A855F7)
+                                    : Colors.white24,
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Text(
+                              offsetBadgeText,
+                              style: TextStyle(
+                                color: isPrediction ? const Color(0xFFD8B4FE) : Colors.white70,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.3,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
                         ],
-
-                        if (hasFrames)
-                          Text(
-                            '${state.currentIndex + 1}/${state.frames.length}',
-                            style: const TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                  ),
 
-                    // Slider Track with separate observation (blue) & prediction (purple) colors
-                    SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 3.5,
-                        trackShape: PredictionSliderTrackShape(
-                          splitFraction: splitFraction,
-                          observationActiveColor: const Color(0xFF0084FF),
-                          predictionActiveColor: const Color(0xFFA855F7),
-                          observationInactiveColor: Colors.white24,
-                          predictionInactiveColor: const Color(0x38A855F7),
-                          dividerColor: Colors.white,
-                        ),
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
-                        activeTrackColor: const Color(0xFF0084FF),
-                        inactiveTrackColor: Colors.white24,
-                        thumbColor: isPrediction ? const Color(0xFFA855F7) : Colors.white,
-                        overlayColor: (isPrediction ? const Color(0xFFA855F7) : const Color(0xFF0084FF))
-                            .withValues(alpha: 0.15),
-                      ),
-                      child: Slider(
-                        value: hasFrames
-                            ? state.currentIndex.toDouble().clamp(0.0, (state.frames.length - 1).toDouble())
-                            : 0.0,
-                        min: 0.0,
-                        max: hasFrames
-                            ? (state.frames.length - 1).toDouble()
-                            : (AppConstants.timelineLength - 1).toDouble(),
-                        divisions: hasFrames && state.frames.length > 1
-                            ? state.frames.length - 1
-                            : null,
-                        onChanged: hasFrames
-                            ? (val) {
-                                if (state.isPlaying) {
-                                  notifier.togglePlay(false);
-                                }
-                                notifier.setIndex(val.round());
-                              }
-                            : null,
-                      ),
-                    ),
-
-                    // Color-coded range indicators: Observation (blue) & Prediction (purple)
-                    if (hasPredictionFrames) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
+                  // Right side: Dedicated "Ara" jump button when moved, or "En directe" live badge
+                  if (hasFrames && !isAtNow && lastObsIdx != -1)
+                    Tooltip(
+                      message: 'Tornar al moment actual',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            if (state.isPlaying) notifier.togglePlay(false);
+                            notifier.setIndex(lastObsIdx);
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0084FF).withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: const Color(0xFF0084FF).withValues(alpha: 0.6),
+                                width: 1.0,
+                              ),
+                            ),
+                            child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: Color(0xFF0084FF),
-                                    shape: BoxShape.circle,
-                                  ),
+                                Icon(
+                                  Icons.replay_rounded,
+                                  size: 13,
+                                  color: Color(0xFF60A5FA),
                                 ),
                                 SizedBox(width: 4),
                                 Text(
-                                  'Observació',
+                                  'Ara',
                                   style: TextStyle(
                                     color: Color(0xFF90CAF9),
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w500,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.3,
                                   ),
                                 ),
                               ],
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: Color(0xFFA855F7),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Predicció (+1h)',
-                                  style: TextStyle(
-                                    color: Color(0xFFC084FC),
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                          ),
                         ),
                       ),
-                    ],
-                  ],
+                    )
+                  else if (isAtNow)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0084FF).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: const Color(0xFF0084FF).withValues(alpha: 0.4),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.circle, size: 5.5, color: Color(0xFF0084FF)),
+                          SizedBox(width: 4.5),
+                          Text(
+                            'En directe',
+                            style: TextStyle(
+                              color: Color(0xFF90CAF9),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+
+              // Row 2: Full-width Slider Track with custom shape
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 4.5,
+                  trackShape: PredictionSliderTrackShape(
+                    splitFraction: splitFraction,
+                    observationActiveColor: const Color(0xFF0084FF),
+                    predictionActiveColor: const Color(0xFFA855F7),
+                    observationInactiveColor: Colors.white.withValues(alpha: 0.16),
+                    predictionInactiveColor: const Color(0x38A855F7),
+                    dividerColor: Colors.white,
+                  ),
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7.5),
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                  activeTrackColor: const Color(0xFF0084FF),
+                  inactiveTrackColor: Colors.white24,
+                  thumbColor: isPrediction ? const Color(0xFFA855F7) : Colors.white,
+                  overlayColor: (isPrediction ? const Color(0xFFA855F7) : const Color(0xFF0084FF))
+                      .withValues(alpha: 0.15),
+                ),
+                child: Slider(
+                  value: hasFrames
+                      ? state.currentIndex.toDouble().clamp(0.0, (state.frames.length - 1).toDouble())
+                      : 0.0,
+                  min: 0.0,
+                  max: hasFrames
+                      ? (state.frames.length - 1).toDouble()
+                      : (AppConstants.timelineLength - 1).toDouble(),
+                  divisions: hasFrames && state.frames.length > 1
+                      ? state.frames.length - 1
+                      : null,
+                  onChanged: hasFrames
+                      ? (val) {
+                          if (state.isPlaying) {
+                            notifier.togglePlay(false);
+                          }
+                          notifier.setIndex(val.round());
+                        }
+                      : null,
                 ),
               ),
+
+              // Row 3: Color-coded Range Indicators (Observation & Prediction)
+              if (hasPredictionFrames)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: Color(0xFF0084FF),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Observació',
+                            style: TextStyle(
+                              color: Color(0xFF90CAF9),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: Color(0xFFA855F7),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Predicció (+1h)',
+                            style: TextStyle(
+                              color: Color(0xFFC084FC),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
