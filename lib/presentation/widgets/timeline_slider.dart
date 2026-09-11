@@ -229,24 +229,43 @@ class TimelineSlider extends ConsumerWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: hasFrames
-                              ? (state.isPlaying ? const Color(0xFF0084FF) : Colors.white.withValues(alpha: 0.12))
+                              ? (state.isPlaying
+                                  ? const Color(0xFF0084FF)
+                                  : (state.isWaitingToPlay
+                                      ? const Color(0xFF1E3A5F)
+                                      : Colors.white.withValues(alpha: 0.12)))
                               : Colors.white10,
                           border: Border.all(
-                            color: state.isPlaying ? const Color(0xFF60A5FA) : Colors.white24,
+                            color: state.isPlaying
+                                ? const Color(0xFF60A5FA)
+                                : (state.isWaitingToPlay
+                                    ? const Color(0xFF0084FF)
+                                    : Colors.white24),
                             width: 1.0,
                           ),
                         ),
-                        child: Icon(
-                          state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                          color: hasFrames ? Colors.white : Colors.white30,
-                          size: 22,
-                        ),
+                        child: state.isWaitingToPlay
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.2,
+                                    color: Color(0xFF60A5FA),
+                                  ),
+                                ),
+                              )
+                            : Icon(
+                                state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                color: hasFrames ? Colors.white : Colors.white30,
+                                size: 22,
+                              ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
 
-                  // Timestamp & Dynamic Context Badge (-Xm, PRED. +Xm)
+                  // Timestamp & Dynamic Context Badge (-Xm, PRED. +Xm, or CARREGANT)
                   Expanded(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -264,7 +283,29 @@ class TimelineSlider extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        if (offsetBadgeText.isNotEmpty) ...[
+                        if (state.isWaitingToPlay) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0084FF).withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: const Color(0xFF0084FF).withValues(alpha: 0.5),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Text(
+                              'CARREGANT ${(state.preloadProgress * 100).round()}%',
+                              style: const TextStyle(
+                                color: Color(0xFF90CAF9),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                        ] else if (offsetBadgeText.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),

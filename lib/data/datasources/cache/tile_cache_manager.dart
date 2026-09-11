@@ -14,11 +14,12 @@ class TileCacheManager {
   final Dio _dio;
   final int _maxMemoryEntries;
   final LinkedHashMap<String, Uint8List> _memoryCache;
+  final Map<String, Future<Uint8List?>> _inFlightRequests = {};
   Directory? _cacheDir;
   Completer<Directory>? _initCompleter;
 
   TileCacheManager._internal()
-      : _maxMemoryEntries = 600,
+      : _maxMemoryEntries = 1000,
         _memoryCache = LinkedHashMap<String, Uint8List>(),
         _dio = Dio(
           BaseOptions(
@@ -90,7 +91,27 @@ class TileCacheManager {
       // Fallback to network download if disk read fails
     }
 
-    // 3. Download from network
+    // Deduplicate in-flight network requests for the exact same tile
+    if (_inFlightRequests.containsKey(key)) {
+      return _inFlightRequests[key];
+    }
+
+    final downloadFuture = _downloadAndCache(url, key, headers: headers, sourceKey: sourceKey);
+    _inFlightRequests[key] = downloadFuture;
+
+    try {
+      return await downloadFuture;
+    } finally {
+      _inFlightRequests.remove(key);
+    }
+  }
+
+  Future<Uint8List?> _downloadAndCache(
+    String url,
+    String key, {
+    Map<String, String>? headers,
+    String sourceKey = 'general',
+  }) async {
     try {
       final response = await _dio.get<List<int>>(
         url,
@@ -139,13 +160,43 @@ class TileCacheManager {
     }
   }
 
-  /// Pre-warms/pre-fetches a tile into disk and memory cache.
+  /// Pre-warms/pre-fetches a single tile into disk and memory cache.
   Future<void> prefetchTile(
     String url, {
     Map<String, String>? headers,
     String sourceKey = 'general',
   }) async {
     await getTileBytes(url, headers: headers, sourceKey: sourceKey);
+  }
+
+  /// Concurrently pre-warms a list of tile URLs using a worker pool.
+  Future<void> prefetchTilesConcurrently(
+    List<String> urls, {
+    int concurrency = 12,
+    Map<String, String>? headers,
+    String sourceKey = 'general',
+    void Function(int completed, int total)? onProgress,
+  }) async {
+    if (urls.isEmpty) return;
+    final total = urls.length;
+    var completed = 0;
+    var nextIndex = 0;
+
+    Future<void> worker() async {
+      while (true) {
+        if (nextIndex >= total) return;
+        final current = nextIndex++;
+        final url = urls[current];
+        try {
+          await prefetchTile(url, headers: headers, sourceKey: sourceKey);
+        } catch (_) {}
+        completed++;
+        onProgress?.call(completed, total);
+      }
+    }
+
+    final workerCount = concurrency.clamp(1, urls.length);
+    await Future.wait(List.generate(workerCount, (_) => worker()));
   }
 
   /// Clears the memory cache.

@@ -24,6 +24,10 @@ class TimelineState {
   final bool isPlaying;
   final bool isLoading;
   final String? errorMessage;
+  final bool isPreloading;
+  final double preloadProgress;
+  final bool isAllPreloaded;
+  final bool isWaitingToPlay;
 
   const TimelineState({
     this.frames = const [],
@@ -31,6 +35,10 @@ class TimelineState {
     this.isPlaying = false,
     this.isLoading = false,
     this.errorMessage,
+    this.isPreloading = false,
+    this.preloadProgress = 0.0,
+    this.isAllPreloaded = false,
+    this.isWaitingToPlay = false,
   });
 
   RadarFrame? get currentFrame =>
@@ -47,6 +55,10 @@ class TimelineState {
     bool? isPlaying,
     bool? isLoading,
     String? errorMessage,
+    bool? isPreloading,
+    double? preloadProgress,
+    bool? isAllPreloaded,
+    bool? isWaitingToPlay,
   }) {
     return TimelineState(
       frames: frames ?? this.frames,
@@ -54,18 +66,29 @@ class TimelineState {
       isPlaying: isPlaying ?? this.isPlaying,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
+      isPreloading: isPreloading ?? this.isPreloading,
+      preloadProgress: preloadProgress ?? this.preloadProgress,
+      isAllPreloaded: isAllPreloaded ?? this.isAllPreloaded,
+      isWaitingToPlay: isWaitingToPlay ?? this.isWaitingToPlay,
     );
   }
 }
 
 class TimelineNotifier extends StateNotifier<TimelineState> {
   final Ref _ref;
+  final bool _autoPreload;
   Timer? _playTimer;
   Timer? _loopPauseTimer;
   Timer? _pollTimer;
   int _pollDelayMs = AppConstants.radarPollBaseMs;
+  int _preloadEpoch = 0;
+  bool _playWhenReady = false;
 
-  TimelineNotifier(this._ref, {bool autoPoll = true}) : super(const TimelineState(isLoading: true)) {
+  TimelineNotifier(
+    this._ref, {
+    bool autoPoll = true,
+    this._autoPreload = true,
+  }) : super(const TimelineState(isLoading: true)) {
     initTimeline();
     if (autoPoll) {
       _startPolling();
@@ -110,7 +133,9 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
           errorMessage: null,
         );
         _pollDelayMs = AppConstants.radarPollBaseMs;
-        _prefetchTilesForTimeline(frames, mode);
+        if (_autoPreload) {
+          _preloadAllFrames(frames, mode);
+        }
         return true;
       } else {
         state = state.copyWith(
@@ -128,28 +153,64 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     }
   }
 
-  void _prefetchTilesForTimeline(List<RadarFrame> frames, RadarMode mode) {
+  /// Concurrently pre-warms all 333 tiles for all timeline frames using a 12-worker pool.
+  void _preloadAllFrames(List<RadarFrame> frames, RadarMode mode) {
+    final epoch = ++_preloadEpoch;
+    final isSnow = mode == RadarMode.snow;
+
+    final urls = <String>[];
+    for (final frame in frames) {
+      final template = isSnow ? frame.snowTileUrlTemplate : frame.rainTileUrlTemplate;
+      for (var x = 63; x <= 65; x++) {
+        for (var yTms = 79; yTms <= 81; yTms++) {
+          final zStr = '07';
+          final xStr = x.toString().padLeft(3, '0');
+          final yStr = yTms.toString().padLeft(3, '0');
+          urls.add(template
+              .replaceAll('{z}', zStr)
+              .replaceAll('{x}', xStr)
+              .replaceAll('{y}', yStr));
+        }
+      }
+    }
+
+    state = state.copyWith(
+      isPreloading: true,
+      preloadProgress: 0.0,
+      isAllPreloaded: false,
+    );
+
     Future.microtask(() async {
-      final isSnow = mode == RadarMode.snow;
-      // Pre-warm tiles covering Catalonia at zoom 7 (x: 63..65, yTms: 79..81)
-      for (final frame in frames.reversed) {
-        final template = isSnow ? frame.snowTileUrlTemplate : frame.rainTileUrlTemplate;
-        for (var x = 63; x <= 65; x++) {
-          for (var yTms = 79; yTms <= 81; yTms++) {
-            final zStr = '07';
-            final xStr = x.toString().padLeft(3, '0');
-            final yStr = yTms.toString().padLeft(3, '0');
-            final url = template
-                .replaceAll('{z}', zStr)
-                .replaceAll('{x}', xStr)
-                .replaceAll('{y}', yStr);
-            await TileCacheManager.instance.prefetchTile(
-              url,
-              headers: {'User-Agent': 'RadarCAT-Flutter/1.0'},
-              sourceKey: 'meteocat_radar',
+      await TileCacheManager.instance.prefetchTilesConcurrently(
+        urls,
+        concurrency: 12,
+        headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
+        sourceKey: 'meteocat_radar',
+        onProgress: (completed, total) {
+          if (epoch != _preloadEpoch) return;
+          final progress = (completed / total).clamp(0.0, 1.0);
+          if (completed % 12 == 0 || completed == total) {
+            state = state.copyWith(
+              preloadProgress: progress,
+              isAllPreloaded: completed == total,
             );
           }
-        }
+        },
+      );
+
+      if (epoch != _preloadEpoch) return;
+
+      state = state.copyWith(
+        isPreloading: false,
+        preloadProgress: 1.0,
+        isAllPreloaded: true,
+      );
+
+      // Auto-start playback if user tapped play while images were being preloaded
+      if (_playWhenReady) {
+        _playWhenReady = false;
+        state = state.copyWith(isWaitingToPlay: false);
+        togglePlay(true);
       }
     }).ignore();
   }
@@ -174,21 +235,31 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
 
   void togglePlay([bool? forcePlay]) {
     if (state.frames.isEmpty) return;
-    final nextPlay = forcePlay ?? !state.isPlaying;
+    final nextPlay = forcePlay ?? (!state.isPlaying && !state.isWaitingToPlay);
 
     _playTimer?.cancel();
     _loopPauseTimer?.cancel();
 
     if (!nextPlay) {
-      state = state.copyWith(isPlaying: false);
+      _playWhenReady = false;
+      state = state.copyWith(isPlaying: false, isWaitingToPlay: false);
       return;
     }
 
+    // If preloading is still in progress and not all preloaded, wait for completion
+    if (state.isPreloading && !state.isAllPreloaded) {
+      _playWhenReady = true;
+      state = state.copyWith(isWaitingToPlay: true, isPlaying: false);
+      return;
+    }
+
+    _playWhenReady = false;
+
     // If already at the end, restart from beginning
     if (state.currentIndex >= state.frames.length - 1) {
-      state = state.copyWith(currentIndex: 0, isPlaying: true);
+      state = state.copyWith(currentIndex: 0, isPlaying: true, isWaitingToPlay: false);
     } else {
-      state = state.copyWith(isPlaying: true);
+      state = state.copyWith(isPlaying: true, isWaitingToPlay: false);
     }
 
     _scheduleNextAnimationFrame();
