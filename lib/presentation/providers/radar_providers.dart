@@ -38,6 +38,9 @@ class TimelineState {
           ? frames[currentIndex]
           : null;
 
+  int get lastObservationIndex => frames.lastIndexWhere((f) => !f.isPrediction);
+  bool get isCurrentPrediction => currentFrame?.isPrediction ?? false;
+
   TimelineState copyWith({
     List<RadarFrame>? frames,
     int? currentIndex,
@@ -75,15 +78,30 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   }
 
   Future<bool> refreshTimeline(RadarMode mode) async {
+    final settings = _ref.read(layerSettingsProvider);
     final useCase = _ref.read(fetchTimelineUseCaseProvider);
     try {
-      final frames = await useCase(mode);
+      final frames = await useCase(mode, includePrediction: settings.showPrediction);
       if (frames.isNotEmpty) {
+        final lastObsIndex = frames.lastIndexWhere((f) => !f.isPrediction);
+        final defaultIndex = lastObsIndex != -1 ? lastObsIndex : (frames.length - 1);
+
         final previousFrames = state.frames;
-        final wasAtEnd = state.currentIndex == (previousFrames.length - 1);
-        final newIndex = wasAtEnd || previousFrames.isEmpty
-            ? frames.length - 1
-            : state.currentIndex.clamp(0, frames.length - 1);
+        int newIndex;
+        if (previousFrames.isEmpty) {
+          newIndex = defaultIndex;
+        } else {
+          final prevLastObsIndex = previousFrames.lastIndexWhere((f) => !f.isPrediction);
+          final wasAtLastObs = state.currentIndex == prevLastObsIndex;
+          final wasAtEnd = state.currentIndex == (previousFrames.length - 1);
+          if (wasAtLastObs) {
+            newIndex = defaultIndex;
+          } else if (wasAtEnd) {
+            newIndex = frames.length - 1;
+          } else {
+            newIndex = state.currentIndex.clamp(0, frames.length - 1);
+          }
+        }
 
         state = state.copyWith(
           frames: frames,

@@ -43,6 +43,40 @@ void main() {
       );
     });
 
+    test('formatTemplateAdveccioDate and formatMeteocatAdveccioTileUrl', () {
+      final baseDate = DateTime.utc(2026, 9, 11, 18, 36);
+      final targetDate = DateTime.utc(2026, 9, 11, 19, 6);
+
+      final template = GeoMath.formatTemplateAdveccioDate(
+        'https://test/tiles/adveccio/{anyPrediccio}/{mesPrediccio}/{diaPrediccio}/{any}/{mes}/{dia}/{horaPrediccio}/{minutPrediccio}/{hora}/{minut}/{z}/000/000/{x}/000/000/{y}.png',
+        baseDateUtc: baseDate,
+        targetDateUtc: targetDate,
+      );
+
+      expect(
+        template,
+        equals(
+          'https://test/tiles/adveccio/2026/09/11/2026/09/11/18/36/19/06/{z}/000/000/{x}/000/000/{y}.png',
+        ),
+      );
+
+      final tileUrl = GeoMath.formatMeteocatAdveccioTileUrl(
+        template: 'https://test/tiles/adveccio/{anyPrediccio}/{mesPrediccio}/{diaPrediccio}/{any}/{mes}/{dia}/{horaPrediccio}/{minutPrediccio}/{hora}/{minut}/{z}/000/000/{x}/000/000/{y}.png',
+        baseDateUtc: baseDate,
+        targetDateUtc: targetDate,
+        z: 7,
+        x: 64,
+        yTms: 80,
+      );
+
+      expect(
+        tileUrl,
+        equals(
+          'https://test/tiles/adveccio/2026/09/11/2026/09/11/18/36/19/06/07/000/000/064/000/000/080.png',
+        ),
+      );
+    });
+
     test('roundDownToInterval with 6 minutes', () {
       final date = DateTime.utc(2026, 8, 25, 14, 23, 45);
       final rounded = GeoMath.roundDownToInterval(date, 6);

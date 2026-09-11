@@ -21,7 +21,7 @@ class MockRadarRepository implements RadarRepository {
   }
 
   @override
-  Future<List<RadarFrame>> fetchTimeline(RadarMode mode) async {
+  Future<List<RadarFrame>> fetchTimeline(RadarMode mode, {bool includePrediction = true}) async {
     return [RadarFrame(DateTime.utc(2026, 8, 25, 12, 0))];
   }
 }
@@ -46,7 +46,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 2));
 
     expect(find.byType(RadarScreen), findsOneWidget);
     expect(find.byType(RadarCatApp), findsOneWidget);

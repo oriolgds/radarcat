@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -14,7 +15,7 @@ class TileCacheManager {
   final int _maxMemoryEntries;
   final LinkedHashMap<String, Uint8List> _memoryCache;
   Directory? _cacheDir;
-  bool _isInitializing = false;
+  Completer<Directory>? _initCompleter;
 
   TileCacheManager._internal()
       : _maxMemoryEntries = 600,
@@ -30,24 +31,22 @@ class TileCacheManager {
 
   Future<Directory> _getCacheDirectory() async {
     if (_cacheDir != null) return _cacheDir!;
-    if (!_isInitializing) {
-      _isInitializing = true;
-      try {
-        final base = await getApplicationCacheDirectory();
-        final dir = Directory('${base.path}/radarcat_tiles');
-        if (!await dir.exists()) {
-          await dir.create(recursive: true);
-        }
-        _cacheDir = dir;
-      } catch (_) {
-        _cacheDir = Directory.systemTemp;
-      } finally {
-        _isInitializing = false;
+    if (_initCompleter != null) return _initCompleter!.future;
+
+    final completer = Completer<Directory>();
+    _initCompleter = completer;
+    try {
+      final base = await getApplicationCacheDirectory();
+      final dir = Directory('${base.path}/radarcat_tiles');
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
       }
-    } else {
-      while (_cacheDir == null) {
-        await Future.delayed(const Duration(milliseconds: 20));
-      }
+      _cacheDir = dir;
+      completer.complete(dir);
+    } catch (_) {
+      final fallback = Directory.systemTemp;
+      _cacheDir = fallback;
+      completer.complete(fallback);
     }
     return _cacheDir!;
   }

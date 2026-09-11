@@ -41,6 +41,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       final showMunicipis = prefs.getBool('$_prefsKey.showMunicipis');
       final showLocation = prefs.getBool('$_prefsKey.showLocation');
       final showLegend = prefs.getBool('$_prefsKey.showLegend');
+      final showPrediction = prefs.getBool('$_prefsKey.showPrediction');
 
       state = state.copyWith(
         basemap: basemapIndex != null && basemapIndex < BasemapType.values.length
@@ -57,6 +58,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
         showMunicipis: showMunicipis ?? state.showMunicipis,
         showLocation: showLocation ?? state.showLocation,
         showLegend: showLegend ?? state.showLegend,
+        showPrediction: showPrediction ?? state.showPrediction,
       );
     } catch (_) {}
   }
@@ -76,6 +78,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       await prefs.setBool('$_prefsKey.showMunicipis', state.showMunicipis);
       await prefs.setBool('$_prefsKey.showLocation', state.showLocation);
       await prefs.setBool('$_prefsKey.showLegend', state.showLegend);
+      await prefs.setBool('$_prefsKey.showPrediction', state.showPrediction);
     } catch (_) {}
   }
 
@@ -149,6 +152,16 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
 
   void toggleLegend() {
     state = state.copyWith(showLegend: !state.showLegend);
+    _saveToPrefs();
+  }
+
+  void togglePrediction() {
+    state = state.copyWith(showPrediction: !state.showPrediction);
+    _saveToPrefs();
+  }
+
+  void setShowPrediction(bool val) {
+    state = state.copyWith(showPrediction: val);
     _saveToPrefs();
   }
 }

@@ -17,6 +17,7 @@ class AppConstants {
   // Radar Timeline & Intervals
   static const int intervalMinutes = 6;
   static const int timelineLength = 27; // 27 frames * 6min = ~2.7 hours
+  static const int predictionFramesCount = 10; // 10 frames * 6min = 60 min (1 hour prediction)
   static const int accumFrameCount = 11; // 11 frames = 10 intervals * 6min = 60 min (1 hour)
   static const int animationSpeedMs = 200; // 200ms per frame
   static const int loopPauseMs = 1000; // 1s pause at the end of loop
@@ -32,6 +33,8 @@ class AppConstants {
   // Tile and WFS/WMS URLs
   static const String rainUrlTemplate =
       'https://static-m.meteo.cat/tiles/radar/{any}/{mes}/{dia}/{hora}/{minut}/{z}/000/000/{x}/000/000/{y}.png';
+  static const String adveccioUrlTemplate =
+      'https://static-m.meteo.cat/tiles/adveccio/{anyPrediccio}/{mesPrediccio}/{diaPrediccio}/{any}/{mes}/{dia}/{horaPrediccio}/{minutPrediccio}/{hora}/{minut}/{z}/000/000/{x}/000/000/{y}.png';
   static const String snowUrlTemplate =
       'https://static-m.meteo.cat/tiles/plujaneu/{any}/{mes}/{dia}/{hora}/{minut}/{z}/000/000/{x}/000/000/{y}.png';
 

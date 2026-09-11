@@ -35,6 +35,7 @@ class LayerSettings {
   final bool showMunicipis;
   final bool showLocation;
   final bool showLegend;
+  final bool showPrediction;
 
   const LayerSettings({
     this.basemap = BasemapType.carto,
@@ -51,6 +52,7 @@ class LayerSettings {
     this.showMunicipis = false,
     this.showLocation = false,
     this.showLegend = false,
+    this.showPrediction = true,
   });
 
   LayerSettings copyWith({
@@ -68,6 +70,7 @@ class LayerSettings {
     bool? showMunicipis,
     bool? showLocation,
     bool? showLegend,
+    bool? showPrediction,
   }) {
     return LayerSettings(
       basemap: basemap ?? this.basemap,
@@ -84,6 +87,7 @@ class LayerSettings {
       showMunicipis: showMunicipis ?? this.showMunicipis,
       showLocation: showLocation ?? this.showLocation,
       showLegend: showLegend ?? this.showLegend,
+      showPrediction: showPrediction ?? this.showPrediction,
     );
   }
 }

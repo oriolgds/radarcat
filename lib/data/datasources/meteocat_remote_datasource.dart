@@ -72,6 +72,32 @@ class MeteocatRemoteDataSource {
     return null;
   }
 
+  /// Finds the latest available base timestamp for advection prediction (rain only).
+  /// Tests candidate base timestamps: [latestRadar], then [latestRadar - 6min].
+  Future<DateTime?> findLatestAvailableAdveccioTimestamp(DateTime latestRadar) async {
+    final candidates = [
+      latestRadar,
+      latestRadar.subtract(Duration(minutes: AppConstants.intervalMinutes)),
+    ];
+
+    for (final base in candidates) {
+      final testTarget = base.add(Duration(minutes: AppConstants.intervalMinutes));
+      final testUrl = GeoMath.formatMeteocatAdveccioTileUrl(
+        template: AppConstants.adveccioUrlTemplate,
+        baseDateUtc: base,
+        targetDateUtc: testTarget,
+        z: 7,
+        x: 64,
+        yTms: 80,
+      );
+      final exists = await checkTileExists(testUrl);
+      if (exists) {
+        return base;
+      }
+    }
+    return null;
+  }
+
   /// Downloads tile image bytes directly.
   Future<Uint8List?> fetchTileBytes(String url) async {
     try {

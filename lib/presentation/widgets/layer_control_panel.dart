@@ -124,6 +124,18 @@ class LayerControlPanel extends ConsumerWidget {
                     ),
                   ],
                 ),
+                if (settings.radarMode == RadarMode.rain) ...[
+                  const SizedBox(height: 8),
+                  _ModeButton(
+                    label: 'Predicció radar a 1 hora',
+                    icon: Icons.auto_graph_rounded,
+                    isActive: settings.showPrediction,
+                    onTap: () {
+                      settingsNotifier.togglePrediction();
+                      timelineNotifier.refreshTimeline(settings.radarMode);
+                    },
+                  ),
+                ],
                 const SizedBox(height: 8),
 
                 // Satellite Mode Buttons
@@ -197,7 +209,7 @@ class LayerControlPanel extends ConsumerWidget {
                   onChanged: (_) => settingsNotifier.toggleMunicipis(),
                 ),
                 _CheckboxRow(
-                  label: '📍 Mostrar la meva ubicació',
+                  label: 'Mostrar la meva ubicació',
                   value: settings.showLocation,
                   textColor: const Color(0xFF0084FF),
                   onChanged: (_) => settingsNotifier.toggleLocation(),

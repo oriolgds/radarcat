@@ -7,7 +7,7 @@ class FetchTimelineUseCase {
 
   FetchTimelineUseCase(this._repository);
 
-  Future<List<RadarFrame>> call(RadarMode mode) {
-    return _repository.fetchTimeline(mode);
+  Future<List<RadarFrame>> call(RadarMode mode, {bool includePrediction = true}) {
+    return _repository.fetchTimeline(mode, includePrediction: includePrediction);
   }
 }

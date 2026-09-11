@@ -637,7 +637,7 @@ class _SatelliteLayerWidget extends ConsumerWidget {
     final currentFrame = ref.watch(
       timelineProvider.select((s) => s.currentFrame),
     );
-    if (currentFrame == null) return const SizedBox.shrink();
+    if (currentFrame == null || currentFrame.isPrediction) return const SizedBox.shrink();
 
     return RepaintBoundary(
       child: Opacity(

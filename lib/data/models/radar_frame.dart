@@ -4,12 +4,29 @@ import '../../core/utils/geo_math.dart';
 
 class RadarFrame {
   final DateTime dateUtc;
+  final bool isPrediction;
+  final DateTime? predictionBaseDateUtc;
 
-  const RadarFrame(this.dateUtc);
+  const RadarFrame(
+    this.dateUtc, {
+    this.isPrediction = false,
+    this.predictionBaseDateUtc,
+  });
 
   DateTime get dateLocal => dateUtc.toLocal();
 
+  /// Difference in minutes between this prediction frame and the base observation frame.
+  int? get predictionOffsetMinutes {
+    if (!isPrediction || predictionBaseDateUtc == null) return null;
+    return dateUtc.difference(predictionBaseDateUtc!).inMinutes;
+  }
+
   String get formattedDisplay {
+    final f = DateFormat('dd/MM HH:mm');
+    return f.format(dateLocal);
+  }
+
+  String get formattedFull {
     final f = DateFormat('dd/MM/yyyy HH:mm');
     return f.format(dateLocal);
   }
@@ -21,6 +38,13 @@ class RadarFrame {
 
   /// Builds the parameterized TileLayer URL template for Meteocat rain.
   String get rainTileUrlTemplate {
+    if (isPrediction && predictionBaseDateUtc != null) {
+      return GeoMath.formatTemplateAdveccioDate(
+        AppConstants.adveccioUrlTemplate,
+        baseDateUtc: predictionBaseDateUtc!,
+        targetDateUtc: dateUtc,
+      );
+    }
     return GeoMath.formatTemplateDate(AppConstants.rainUrlTemplate, dateUtc);
   }
 
@@ -40,8 +64,15 @@ class RadarFrame {
       identical(this, other) ||
       other is RadarFrame &&
           runtimeType == other.runtimeType &&
-          dateUtc.millisecondsSinceEpoch == other.dateUtc.millisecondsSinceEpoch;
+          dateUtc.millisecondsSinceEpoch == other.dateUtc.millisecondsSinceEpoch &&
+          isPrediction == other.isPrediction &&
+          predictionBaseDateUtc?.millisecondsSinceEpoch ==
+              other.predictionBaseDateUtc?.millisecondsSinceEpoch;
 
   @override
-  int get hashCode => dateUtc.millisecondsSinceEpoch.hashCode;
+  int get hashCode => Object.hash(
+        dateUtc.millisecondsSinceEpoch,
+        isPrediction,
+        predictionBaseDateUtc?.millisecondsSinceEpoch,
+      );
 }

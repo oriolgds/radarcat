@@ -94,6 +94,50 @@ class GeoMath {
     return url;
   }
 
+  /// Formats date URL for Meteocat advection prediction without tile coords.
+  static String formatTemplateAdveccioDate(
+    String template, {
+    required DateTime baseDateUtc,
+    required DateTime targetDateUtc,
+  }) {
+    String pad(int val, int len) => val.toString().padLeft(len, '0');
+
+    var url = template;
+    url = url.replaceAll('{anyPrediccio}', baseDateUtc.year.toString());
+    url = url.replaceAll('{mesPrediccio}', pad(baseDateUtc.month, 2));
+    url = url.replaceAll('{diaPrediccio}', pad(baseDateUtc.day, 2));
+    url = url.replaceAll('{horaPrediccio}', pad(baseDateUtc.hour, 2));
+    url = url.replaceAll('{minutPrediccio}', pad(baseDateUtc.minute, 2));
+    url = url.replaceAll('{any}', targetDateUtc.year.toString());
+    url = url.replaceAll('{mes}', pad(targetDateUtc.month, 2));
+    url = url.replaceAll('{dia}', pad(targetDateUtc.day, 2));
+    url = url.replaceAll('{hora}', pad(targetDateUtc.hour, 2));
+    url = url.replaceAll('{minut}', pad(targetDateUtc.minute, 2));
+    return url;
+  }
+
+  /// Formats Meteocat advection tile URL with appropriate zero-padding.
+  static String formatMeteocatAdveccioTileUrl({
+    required String template,
+    required DateTime baseDateUtc,
+    required DateTime targetDateUtc,
+    required int z,
+    required int x,
+    required int yTms,
+  }) {
+    String pad(int val, int len) => val.toString().padLeft(len, '0');
+
+    var url = formatTemplateAdveccioDate(
+      template,
+      baseDateUtc: baseDateUtc,
+      targetDateUtc: targetDateUtc,
+    );
+    url = url.replaceAll('{z}', pad(z, 2));
+    url = url.replaceAll('{x}', pad(x, 3));
+    url = url.replaceAll('{y}', pad(yTms, 3));
+    return url;
+  }
+
   /// Rounds down a DateTime to the nearest interval (in minutes, UTC).
   static DateTime roundDownToInterval(DateTime date, int intervalMinutes) {
     final utc = date.toUtc();
