@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_constants.dart';
 import '../providers/radar_providers.dart';
+import 'cupertino_glass.dart';
 
 /// Custom slider track shape that visually differentiates between
 /// observation frames (blue) and nowcasting prediction frames (purple),
@@ -194,18 +195,18 @@ class TimelineSlider extends ConsumerWidget {
         : (state.isLoading ? 'Cercant dades...' : (state.errorMessage ?? 'Sense dades'));
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           decoration: BoxDecoration(
-            color: const Color(0xEE141922),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1.0),
+            color: const Color(0x99161D26),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 1.0),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
+                color: Colors.black.withValues(alpha: 0.35),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
@@ -217,53 +218,59 @@ class TimelineSlider extends ConsumerWidget {
               // Row 1: Header (Play/Pause button, Time & Context Badge, Live / Jump-to-Now button)
               Row(
                 children: [
-                  // Play/Pause button
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: hasFrames ? () => notifier.togglePlay() : null,
-                      borderRadius: BorderRadius.circular(20),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: hasFrames
-                              ? (state.isPlaying
-                                  ? const Color(0xFF0084FF)
-                                  : (state.isWaitingToPlay
-                                      ? const Color(0xFF1E3A5F)
-                                      : Colors.white.withValues(alpha: 0.12)))
-                              : Colors.white10,
-                          border: Border.all(
-                            color: state.isPlaying
-                                ? const Color(0xFF60A5FA)
+                  // Play/Pause button with BouncyPressable spring scale
+                  BouncyPressable(
+                    scaleDown: 0.90,
+                    onTap: hasFrames ? () => notifier.togglePlay() : null,
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: hasFrames
+                            ? (state.isPlaying
+                                ? const Color(0xFF007AFF)
                                 : (state.isWaitingToPlay
-                                    ? const Color(0xFF0084FF)
-                                    : Colors.white24),
-                            width: 1.0,
-                          ),
+                                    ? const Color(0xFF1E3A5F)
+                                    : Colors.white.withValues(alpha: 0.14)))
+                            : Colors.white10,
+                        border: Border.all(
+                          color: state.isPlaying
+                              ? const Color(0xFF60A5FA)
+                              : (state.isWaitingToPlay
+                                  ? const Color(0xFF007AFF)
+                                  : Colors.white24),
+                          width: 1.0,
                         ),
-                        child: state.isWaitingToPlay
-                            ? const Center(
-                                child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.2,
-                                    color: Color(0xFF60A5FA),
-                                  ),
+                        boxShadow: state.isPlaying
+                            ? [
+                                BoxShadow(
+                                  color: const Color(0xFF007AFF).withValues(alpha: 0.5),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 3),
                                 ),
-                              )
-                            : Icon(
-                                state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                color: hasFrames ? Colors.white : Colors.white30,
-                                size: 22,
-                              ),
+                              ]
+                            : null,
                       ),
+                      child: state.isWaitingToPlay
+                          ? const Center(
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                  color: Color(0xFF60A5FA),
+                                ),
+                              ),
+                            )
+                          : Icon(
+                              state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              color: hasFrames ? Colors.white : Colors.white30,
+                              size: 28,
+                            ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
 
                   // Timestamp & Dynamic Context Badge (-Xm, PRED. +Xm, or CARREGANT)
                   Expanded(
@@ -340,69 +347,66 @@ class TimelineSlider extends ConsumerWidget {
                   if (hasFrames && !isAtNow && lastObsIdx != -1)
                     Tooltip(
                       message: 'Tornar al moment actual',
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () {
-                            if (state.isPlaying) notifier.togglePlay(false);
-                            notifier.setIndex(lastObsIdx);
-                          },
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0084FF).withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: const Color(0xFF0084FF).withValues(alpha: 0.6),
-                                width: 1.0,
+                      child: BouncyPressable(
+                        scaleDown: 0.92,
+                        onTap: () {
+                          if (state.isPlaying) notifier.togglePlay(false);
+                          notifier.setIndex(lastObsIdx);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: const Color(0xFF007AFF).withValues(alpha: 0.7),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.replay_rounded,
+                                size: 14,
+                                color: Color(0xFF60A5FA),
                               ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.replay_rounded,
-                                  size: 13,
-                                  color: Color(0xFF60A5FA),
+                              SizedBox(width: 5),
+                              Text(
+                                'Ara',
+                                style: TextStyle(
+                                  color: Color(0xFF90CAF9),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.3,
                                 ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Ara',
-                                  style: TextStyle(
-                                    color: Color(0xFF90CAF9),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     )
                   else if (isAtNow)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0084FF).withValues(alpha: 0.12),
+                        color: const Color(0xFF007AFF).withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: const Color(0xFF0084FF).withValues(alpha: 0.4),
+                          color: const Color(0xFF007AFF).withValues(alpha: 0.45),
                           width: 0.8,
                         ),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.circle, size: 5.5, color: Color(0xFF0084FF)),
-                          SizedBox(width: 4.5),
+                          _PulsingLiveDot(),
+                          SizedBox(width: 6),
                           Text(
                             'En directe',
                             style: TextStyle(
                               color: Color(0xFF90CAF9),
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.3,
                             ),
@@ -417,22 +421,25 @@ class TimelineSlider extends ConsumerWidget {
               // Row 2: Full-width Slider Track with custom shape
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  trackHeight: 4.5,
+                  trackHeight: 5.5,
                   trackShape: PredictionSliderTrackShape(
                     splitFraction: splitFraction,
-                    observationActiveColor: const Color(0xFF0084FF),
+                    observationActiveColor: const Color(0xFF007AFF),
                     predictionActiveColor: const Color(0xFFA855F7),
                     observationInactiveColor: Colors.white.withValues(alpha: 0.16),
                     predictionInactiveColor: const Color(0x38A855F7),
                     dividerColor: Colors.white,
                   ),
-                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7.5),
-                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
-                  activeTrackColor: const Color(0xFF0084FF),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 11.5,
+                    pressedElevation: 4,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 22),
+                  activeTrackColor: const Color(0xFF007AFF),
                   inactiveTrackColor: Colors.white24,
                   thumbColor: isPrediction ? const Color(0xFFA855F7) : Colors.white,
-                  overlayColor: (isPrediction ? const Color(0xFFA855F7) : const Color(0xFF0084FF))
-                      .withValues(alpha: 0.15),
+                  overlayColor: (isPrediction ? const Color(0xFFA855F7) : const Color(0xFF007AFF))
+                      .withValues(alpha: 0.2),
                 ),
                 child: Slider(
                   value: hasFrames
@@ -514,6 +521,58 @@ class TimelineSlider extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PulsingLiveDot extends StatefulWidget {
+  const _PulsingLiveDot();
+
+  @override
+  State<_PulsingLiveDot> createState() => _PulsingLiveDotState();
+}
+
+class _PulsingLiveDotState extends State<_PulsingLiveDot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, _) {
+        final val = _anim.value;
+        return Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFF007AFF),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF007AFF).withValues(alpha: 0.4 + val * 0.5),
+                blurRadius: 3 + val * 5,
+                spreadRadius: val * 1.5,
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

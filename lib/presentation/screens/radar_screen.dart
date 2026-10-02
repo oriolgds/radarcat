@@ -1,5 +1,4 @@
-import 'dart:ui';
-
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +11,7 @@ import '../providers/layers_providers.dart';
 import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
+import '../widgets/cupertino_glass.dart';
 import '../widgets/layer_control_panel.dart';
 import '../widgets/legend_widget.dart';
 import '../widgets/precip_bottom_sheet.dart';
@@ -29,6 +29,8 @@ class RadarScreen extends ConsumerStatefulWidget {
 
 class _RadarScreenState extends ConsumerState<RadarScreen> {
   late final MapController _mapController;
+  bool _isLayerPanelOpen = false;
+  bool _isLandscapeSearchOpen = false;
 
   @override
   void initState() {
@@ -43,12 +45,19 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
   }
 
   void _showLayerOptions() {
-    showDialog(
+    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isWide = MediaQuery.of(context).size.width >= 720;
+    if (isLandscape || isWide) {
+      setState(() => _isLayerPanelOpen = !_isLayerPanelOpen);
+      return;
+    }
+
+    showModalBottomSheet(
       context: context,
-      barrierColor: Colors.black45,
-      builder: (context) => const Center(
-        child: Material(color: Colors.transparent, child: LayerControlPanel()),
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (context) => const LayerControlPanel(),
     );
   }
 
@@ -56,7 +65,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: const Color(0xF21E2530),
+        backgroundColor: const Color(0xF218202A),
         content: Text(
           msg,
           style: const TextStyle(
@@ -67,7 +76,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: Colors.white24, width: 0.8),
         ),
         duration: const Duration(seconds: 3),
@@ -169,6 +178,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isWide = MediaQuery.of(context).size.width >= 720;
+    final useLateralLayout = isLandscape || isWide;
+    final layerSettings = ref.watch(layerSettingsProvider);
+
     return Focus(
       autofocus: true,
       onKeyEvent: _handleKeyEvent,
@@ -179,54 +193,151 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
             // 1. Full Screen Map
             Positioned.fill(child: RadarMapView(mapController: _mapController)),
 
-            // 2. Top Controls Bar: Search & Quick Buttons
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Search Bar (Strictly Catalonia Cities)
-                    Expanded(
-                      child: SearchBarWidget(mapController: _mapController),
-                    ),
-                    const SizedBox(width: 8),
+            // 2. Landscape / Horizontal Lateral Bar
+            if (useLateralLayout) ...[
+              // Left Lateral Bar (Navigation & Controls Rail)
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 14, top: 12, bottom: 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: CupertinoGlassContainer(
+                      width: 66,
+                      borderRadius: 22,
+                      blurSigma: 20,
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Search expander button
+                          CupertinoGlassIconButton(
+                            icon: CupertinoIcons.search,
+                            tooltip: 'Cerca municipis',
+                            isActive: _isLandscapeSearchOpen,
+                            onPressed: () => setState(() => _isLandscapeSearchOpen = !_isLandscapeSearchOpen),
+                          ),
+                          const SizedBox(height: 12),
 
-                    // User Location Center Button
-                    _TopIconButton(
-                      icon: Icons.my_location_rounded,
-                      tooltip: 'La meva ubicació',
-                      onPressed: _centerOnUserLocation,
-                    ),
-                    const SizedBox(width: 8),
+                          // Location button
+                          CupertinoGlassIconButton(
+                            icon: CupertinoIcons.location_fill,
+                            tooltip: 'La meva ubicació',
+                            onPressed: _centerOnUserLocation,
+                          ),
+                          const SizedBox(height: 12),
 
-                    // Favorites Button (Drift Database)
-                    _TopIconButton(
-                      icon: Icons.star_rounded,
-                      tooltip: 'Punts Preferits',
-                      onPressed: _openFavorites,
-                    ),
-                    const SizedBox(width: 8),
+                          // Favorites button
+                          CupertinoGlassIconButton(
+                            icon: CupertinoIcons.star_fill,
+                            tooltip: 'Punts Preferits',
+                            onPressed: _openFavorites,
+                          ),
+                          const SizedBox(height: 12),
 
-                    // Menu / Layers Button
-                    _TopIconButton(
-                      icon: Icons.layers_rounded,
-                      tooltip: 'Opcions del Mapa',
-                      onPressed: _showLayerOptions,
+                          // Layers button
+                          CupertinoGlassIconButton(
+                            icon: CupertinoIcons.layers_alt_fill,
+                            tooltip: 'Opcions del Mapa',
+                            isActive: _isLayerPanelOpen,
+                            onPressed: _showLayerOptions,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Legend toggle button
+                          CupertinoGlassIconButton(
+                            icon: CupertinoIcons.chart_bar_alt_fill,
+                            tooltip: 'Llegenda de colors',
+                            isActive: layerSettings.showLegend,
+                            onPressed: () => ref.read(layerSettingsProvider.notifier).toggleLegend(),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+
+              // Search Bar overlay in landscape if toggled
+              if (_isLandscapeSearchOpen)
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 92, top: 12, right: 380),
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: SearchBarWidget(mapController: _mapController),
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Right Docked Lateral Bar for Layer Control Panel
+              if (_isLayerPanelOpen)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SafeArea(
+                    child: LayerControlPanel(
+                      isDocked: true,
+                      onClose: () => setState(() => _isLayerPanelOpen = false),
+                    ),
+                  ),
+                ),
+            ] else ...[
+              // Portrait Top Controls Bar: Search & Quick Buttons
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Search Bar (Strictly Catalonia Cities)
+                      Expanded(
+                        child: SearchBarWidget(mapController: _mapController),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // User Location Center Button
+                      CupertinoGlassIconButton(
+                        icon: CupertinoIcons.location_fill,
+                        tooltip: 'La meva ubicació',
+                        onPressed: _centerOnUserLocation,
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Favorites Button (Drift Database)
+                      CupertinoGlassIconButton(
+                        icon: CupertinoIcons.star_fill,
+                        tooltip: 'Punts Preferits',
+                        onPressed: _openFavorites,
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Menu / Layers Button
+                      CupertinoGlassIconButton(
+                        icon: CupertinoIcons.layers_alt_fill,
+                        tooltip: 'Opcions del Mapa',
+                        onPressed: _showLayerOptions,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
 
             // 3. Floating Legend on the left below top bar
-            const SafeArea(
+            SafeArea(
               child: Padding(
-                padding: EdgeInsets.only(left: 14, top: 68),
-                child: Align(
+                padding: EdgeInsets.only(
+                  left: useLateralLayout ? 92 : 14,
+                  top: useLateralLayout ? 14 : 70,
+                ),
+                child: const Align(
                   alignment: Alignment.topLeft,
                   child: LegendWidget(),
                 ),
@@ -234,62 +345,30 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
             ),
 
             // 4. Point Precipitation Bottom Sheet (when tapped)
-            const PrecipBottomSheet(),
+            Positioned(
+              left: useLateralLayout ? 92 : 0,
+              right: (useLateralLayout && _isLayerPanelOpen) ? 370 : 0,
+              bottom: 0,
+              child: const PrecipBottomSheet(),
+            ),
 
-            // 5. Bottom Timeline Slider Bar
-            const SafeArea(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: TimelineSlider(),
+            // 5. Bottom Timeline Slider Bar (Centered, constrained in landscape)
+            Positioned(
+              left: useLateralLayout ? 92 : 14,
+              right: (useLateralLayout && _isLayerPanelOpen) ? 370 : 14,
+              bottom: 12,
+              child: SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: useLateralLayout ? 640 : double.infinity,
+                    ),
+                    child: const TimelineSlider(),
+                  ),
                 ),
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TopIconButton extends StatelessWidget {
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onPressed;
-
-  const _TopIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: const Color(0xDC181F28),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white24, width: 0.8),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black38,
-                blurRadius: 10,
-                offset: Offset(0, 4),
-              ),
-            ],
-          ),
-          child: IconButton(
-            icon: Icon(icon, color: Colors.white, size: 22),
-            tooltip: tooltip,
-            onPressed: onPressed,
-          ),
         ),
       ),
     );

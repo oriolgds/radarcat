@@ -1,12 +1,21 @@
-import 'dart:ui';
+import 'dart:math';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/entities/app_entities.dart';
 import '../providers/layers_providers.dart';
 import '../providers/radar_providers.dart';
+import 'cupertino_glass.dart';
 
 class LayerControlPanel extends ConsumerWidget {
-  const LayerControlPanel({super.key});
+  final VoidCallback? onClose;
+  final bool isDocked;
+
+  const LayerControlPanel({
+    super.key,
+    this.onClose,
+    this.isDocked = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -14,246 +23,455 @@ class LayerControlPanel extends ConsumerWidget {
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
     final timelineNotifier = ref.read(timelineProvider.notifier);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          width: 300,
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.78,
-          ),
-          decoration: BoxDecoration(
-            color: const Color(0xF0181F28),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white24, width: 0.8),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black54,
-                blurRadius: 18,
-                offset: Offset(0, 8),
+    final mediaQuery = MediaQuery.of(context);
+    final panelWidth = isDocked ? 360.0 : min(mediaQuery.size.width, 500.0);
+    final maxHeight = isDocked ? mediaQuery.size.height : mediaQuery.size.height * 0.88;
+
+    return CupertinoGlassContainer(
+      width: panelWidth,
+      borderRadius: isDocked ? 0 : 28.0,
+      blurSigma: 26.0,
+      backgroundColor: const Color(0x99141B24),
+      borderColor: isDocked
+          ? Colors.white.withValues(alpha: 0.12)
+          : Colors.white.withValues(alpha: 0.2),
+      constraints: BoxConstraints(
+        maxHeight: maxHeight,
+      ),
+      padding: EdgeInsets.zero,
+      child: Column(
+        mainAxisSize: isDocked ? MainAxisSize.max : MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Cupertino Sheet Drag Handle (Portrait only)
+          if (!isDocked) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: Container(
+                width: 38,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.28),
+                  borderRadius: BorderRadius.circular(2.5),
+                ),
               ),
-            ],
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+            const SizedBox(height: 4),
+          ],
+
+          // Minimalist, Clean Apple Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'OPCIONS DEL MAPA',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        letterSpacing: 0.8,
+                const Text(
+                  'Opcions del mapa',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                BouncyPressable(
+                  onTap: onClose ?? () => Navigator.of(context).pop(),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                    child: const Center(
+                      child: Icon(
+                        CupertinoIcons.xmark,
+                        size: 15,
+                        color: Colors.white70,
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 20, color: Colors.white54),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Basemap Selection
-                const _SectionTitle(title: 'MAPA BASE'),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white10,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white24, width: 0.8),
                   ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<BasemapType>(
-                      value: settings.basemap,
-                      isExpanded: true,
-                      dropdownColor: const Color(0xFF1E242B),
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
-                      icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white70),
-                      items: BasemapType.values.map((type) {
-                        return DropdownMenuItem(
-                          value: type,
-                          child: Text(type.displayName),
-                        );
-                      }).toList(),
-                      onChanged: (val) {
-                        if (val != null) settingsNotifier.setBasemap(val);
-                      },
-                    ),
-                  ),
-                ),
-                const Divider(height: 22, color: Colors.white12),
-
-                // Meteocat / Layers Modes
-                const _SectionTitle(title: 'CAPES METEOCAT I SATÈL·LIT'),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _ModeButton(
-                        label: 'Radar',
-                        icon: Icons.grain_rounded,
-                        isActive: settings.radarMode == RadarMode.rain,
-                        onTap: () {
-                          settingsNotifier.setRadarMode(RadarMode.rain);
-                          timelineNotifier.refreshTimeline(RadarMode.rain);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _ModeButton(
-                        label: 'Pluja/Neu',
-                        icon: Icons.ac_unit_rounded,
-                        isActive: settings.radarMode == RadarMode.snow,
-                        onTap: () {
-                          settingsNotifier.setRadarMode(RadarMode.snow);
-                          timelineNotifier.refreshTimeline(RadarMode.snow);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                if (settings.radarMode == RadarMode.rain) ...[
-                  const SizedBox(height: 8),
-                  _ModeButton(
-                    label: 'Predicció radar a 1 hora',
-                    icon: Icons.auto_graph_rounded,
-                    isActive: settings.showPrediction,
-                    onTap: () {
-                      settingsNotifier.togglePrediction();
-                      timelineNotifier.refreshTimeline(settings.radarMode);
-                    },
-                  ),
-                ],
-                const SizedBox(height: 8),
-
-                // Satellite Mode Buttons
-                _ModeButton(
-                  label: 'Satèl·lit (Núvols EUMETSAT)',
-                  icon: Icons.cloud_outlined,
-                  isActive: settings.satelliteEnabled,
-                  onTap: () => settingsNotifier.toggleSatellite(),
-                ),
-                if (settings.satelliteEnabled) ...[
-                  const SizedBox(height: 6),
-                  _ModeButton(
-                    label: 'Satèl·lit: Només núvols',
-                    icon: Icons.filter_drama_rounded,
-                    isActive: settings.cloudsOnly,
-                    onTap: () => settingsNotifier.toggleCloudsOnly(),
-                  ),
-                ],
-                const Divider(height: 22, color: Colors.white12),
-
-                // Opacity Sliders
-                const _SectionTitle(title: 'OPACITATS I MIDES'),
-                _SliderRow(
-                  label: 'Opacitat Radar',
-                  value: settings.radarOpacity,
-                  displayValue: '${(settings.radarOpacity * 100).round()}%',
-                  onChanged: (v) => settingsNotifier.setRadarOpacity(v),
-                ),
-                if (settings.satelliteEnabled)
-                  _SliderRow(
-                    label: 'Opacitat Satèl·lit',
-                    value: settings.satelliteOpacity,
-                    displayValue: '${(settings.satelliteOpacity * 100).round()}%',
-                    onChanged: (v) => settingsNotifier.setSatelliteOpacity(v),
-                  ),
-                _SliderRow(
-                  label: 'Opacitat Comarques',
-                  value: settings.comarquesOpacity,
-                  displayValue: '${(settings.comarquesOpacity * 100).round()}%',
-                  onChanged: (v) => settingsNotifier.setComarquesOpacity(v),
-                ),
-                if (settings.showMunicipis)
-                  _SliderRow(
-                    label: 'Opacitat Municipis',
-                    value: settings.municipisOpacity,
-                    displayValue: '${(settings.municipisOpacity * 100).round()}%',
-                    onChanged: (v) => settingsNotifier.setMunicipisOpacity(v),
-                  ),
-                _SliderRow(
-                  label: 'Opacitat Text',
-                  value: settings.textOpacity,
-                  displayValue: '${(settings.textOpacity * 100).round()}%',
-                  onChanged: (v) => settingsNotifier.setTextOpacity(v),
-                ),
-                _SliderRow(
-                  label: 'Mida Text Comarques',
-                  value: (settings.textSize - 6.0) / (24.0 - 6.0),
-                  displayValue: '${settings.textSize.round()} px',
-                  onChanged: (v) {
-                    final size = 6.0 + v * (24.0 - 6.0);
-                    settingsNotifier.setTextSize(size);
-                  },
-                ),
-                const Divider(height: 22, color: Colors.white12),
-
-                // Additional Toggles
-                const _SectionTitle(title: 'VISUALITZACIÓ'),
-                _CheckboxRow(
-                  label: 'Mostrar Termes Municipals',
-                  value: settings.showMunicipis,
-                  onChanged: (_) => settingsNotifier.toggleMunicipis(),
-                ),
-                _CheckboxRow(
-                  label: 'Mostrar la meva ubicació',
-                  value: settings.showLocation,
-                  textColor: const Color(0xFF0084FF),
-                  onChanged: (_) => settingsNotifier.toggleLocation(),
-                ),
-                _CheckboxRow(
-                  label: 'Mostrar Llegenda',
-                  value: settings.showLegend,
-                  onChanged: (_) => settingsNotifier.toggleLegend(),
                 ),
               ],
             ),
           ),
+          const Divider(height: 1, thickness: 0.6, color: Colors.white12),
+
+          // Scrollable Options Content (Flexible so it NEVER overflows)
+          Flexible(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 1. Visual Basemap Selection Cards
+                  const _CupertinoSectionTitle(title: 'MAPA BASE'),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 84,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      children: [
+                        _BasemapVisualCard(
+                          type: BasemapType.carto,
+                          name: 'Carto Light',
+                          isSelected: settings.basemap == BasemapType.carto,
+                          previewGradient: const LinearGradient(
+                            colors: [Color(0xFFE2E8F0), Color(0xFFCBD5E1)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          icon: CupertinoIcons.sun_max_fill,
+                          iconColor: Color(0xFF64748B),
+                          onTap: () => settingsNotifier.setBasemap(BasemapType.carto),
+                        ),
+                        const SizedBox(width: 10),
+                        _BasemapVisualCard(
+                          type: BasemapType.osm,
+                          name: 'OpenStreetMap',
+                          isSelected: settings.basemap == BasemapType.osm,
+                          previewGradient: const LinearGradient(
+                            colors: [Color(0xFF334155), Color(0xFF1E293B)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          icon: CupertinoIcons.map_fill,
+                          iconColor: Color(0xFF38BDF8),
+                          onTap: () => settingsNotifier.setBasemap(BasemapType.osm),
+                        ),
+                        const SizedBox(width: 10),
+                        _BasemapVisualCard(
+                          type: BasemapType.google,
+                          name: 'Google Maps',
+                          isSelected: settings.basemap == BasemapType.google,
+                          previewGradient: const LinearGradient(
+                            colors: [Color(0xFFE0F2FE), Color(0xFFBAE6FD)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          icon: CupertinoIcons.globe,
+                          iconColor: Color(0xFF0284C7),
+                          onTap: () => settingsNotifier.setBasemap(BasemapType.google),
+                        ),
+                        const SizedBox(width: 10),
+                        _BasemapVisualCard(
+                          type: BasemapType.pnoa,
+                          name: 'Ortofoto',
+                          isSelected: settings.basemap == BasemapType.pnoa,
+                          previewGradient: const LinearGradient(
+                            colors: [Color(0xFF14532D), Color(0xFF166534)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          icon: CupertinoIcons.camera_fill,
+                          iconColor: Color(0xFF4ADE80),
+                          onTap: () => settingsNotifier.setBasemap(BasemapType.pnoa),
+                        ),
+                        const SizedBox(width: 10),
+                        _BasemapVisualCard(
+                          type: BasemapType.hillshade,
+                          name: 'Relleu',
+                          isSelected: settings.basemap == BasemapType.hillshade,
+                          previewGradient: const LinearGradient(
+                            colors: [Color(0xFF57534E), Color(0xFF292524)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          icon: CupertinoIcons.triangle_fill,
+                          iconColor: Color(0xFFA8A29E),
+                          onTap: () => settingsNotifier.setBasemap(BasemapType.hillshade),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // 2. Mode Selection & Toggles
+                  const _CupertinoSectionTitle(title: 'CAPES I RADAR'),
+                  const SizedBox(height: 10),
+
+                  // Sliding Segmented Pill for Radar vs Snow
+                  CupertinoSlidingPillControl<RadarMode>(
+                    selectedValue: settings.radarMode == RadarMode.snow
+                        ? RadarMode.snow
+                        : RadarMode.rain,
+                    onValueChanged: (mode) {
+                      settingsNotifier.setRadarMode(mode);
+                      timelineNotifier.refreshTimeline(mode);
+                    },
+                    options: const [
+                      CupertinoPillOption(
+                        value: RadarMode.rain,
+                        label: 'Radar (Pluja)',
+                        icon: CupertinoIcons.drop_fill,
+                      ),
+                      CupertinoPillOption(
+                        value: RadarMode.snow,
+                        label: 'Pluja / Neu',
+                        icon: CupertinoIcons.snow,
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 10),
+
+                  // Inset group for additional layers (Nowcasting & Satellite)
+                  CupertinoInsetGroup(
+                    children: [
+                      if (settings.radarMode == RadarMode.rain) ...[
+                        _LayerActionTile(
+                          title: 'Predicció radar a 1 hora',
+                          subtitle: 'Estimació de moviment nowcasting',
+                          icon: CupertinoIcons.waveform_path_badge_plus,
+                          isActive: settings.showPrediction,
+                          onTap: () {
+                            settingsNotifier.togglePrediction();
+                            timelineNotifier.refreshTimeline(settings.radarMode);
+                          },
+                        ),
+                        const CupertinoHairlineDivider(indent: 52),
+                      ],
+                      _LayerActionTile(
+                        title: 'Satèl·lit (Núvols EUMETSAT)',
+                        subtitle: 'Canal infraroig d’alta resolució',
+                        icon: CupertinoIcons.cloud_sun_fill,
+                        isActive: settings.satelliteEnabled,
+                        onTap: () => settingsNotifier.toggleSatellite(),
+                      ),
+                      if (settings.satelliteEnabled) ...[
+                        const CupertinoHairlineDivider(indent: 52),
+                        _LayerActionTile(
+                          title: 'Només màscara de núvols',
+                          subtitle: 'Filtra el fons de la imatge de satèl·lit',
+                          icon: CupertinoIcons.cloud_fill,
+                          isActive: settings.cloudsOnly,
+                          onTap: () => settingsNotifier.toggleCloudsOnly(),
+                        ),
+                      ],
+                    ],
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // 3. Opacities Inset Group
+                  const _CupertinoSectionTitle(title: 'OPACITATS I MIDES'),
+                  const SizedBox(height: 10),
+                  CupertinoInsetGroup(
+                    children: [
+                      _CupertinoGroupedSlider(
+                        label: 'Opacitat Radar',
+                        value: settings.radarOpacity,
+                        displayValue: '${(settings.radarOpacity * 100).round()}%',
+                        onChanged: (v) => settingsNotifier.setRadarOpacity(v),
+                      ),
+                      if (settings.satelliteEnabled) ...[
+                        const CupertinoHairlineDivider(indent: 16),
+                        _CupertinoGroupedSlider(
+                          label: 'Opacitat Satèl·lit',
+                          value: settings.satelliteOpacity,
+                          displayValue: '${(settings.satelliteOpacity * 100).round()}%',
+                          onChanged: (v) => settingsNotifier.setSatelliteOpacity(v),
+                        ),
+                      ],
+                      const CupertinoHairlineDivider(indent: 16),
+                      _CupertinoGroupedSlider(
+                        label: 'Opacitat Comarques',
+                        value: settings.comarquesOpacity,
+                        displayValue: '${(settings.comarquesOpacity * 100).round()}%',
+                        onChanged: (v) => settingsNotifier.setComarquesOpacity(v),
+                      ),
+                      if (settings.showMunicipis) ...[
+                        const CupertinoHairlineDivider(indent: 16),
+                        _CupertinoGroupedSlider(
+                          label: 'Opacitat Municipis',
+                          value: settings.municipisOpacity,
+                          displayValue: '${(settings.municipisOpacity * 100).round()}%',
+                          onChanged: (v) => settingsNotifier.setMunicipisOpacity(v),
+                        ),
+                      ],
+                      const CupertinoHairlineDivider(indent: 16),
+                      _CupertinoGroupedSlider(
+                        label: 'Opacitat Text',
+                        value: settings.textOpacity,
+                        displayValue: '${(settings.textOpacity * 100).round()}%',
+                        onChanged: (v) => settingsNotifier.setTextOpacity(v),
+                      ),
+                      const CupertinoHairlineDivider(indent: 16),
+                      _CupertinoGroupedSlider(
+                        label: 'Mida Text Comarques',
+                        value: (settings.textSize - 6.0) / (24.0 - 6.0),
+                        displayValue: '${settings.textSize.round()} px',
+                        onChanged: (v) {
+                          final size = 6.0 + v * (24.0 - 6.0);
+                          settingsNotifier.setTextSize(size);
+                        },
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // 4. Visualització Switches Inset Group
+                  const _CupertinoSectionTitle(title: 'VISUALITZACIÓ'),
+                  const SizedBox(height: 10),
+                  CupertinoInsetGroup(
+                    children: [
+                      CupertinoGlassSwitchRow(
+                        label: 'Mostrar Termes Municipals',
+                        subtitle: 'Dibuixa els límits municipals de Catalunya',
+                        icon: CupertinoIcons.map_pin_ellipse,
+                        value: settings.showMunicipis,
+                        onChanged: (_) => settingsNotifier.toggleMunicipis(),
+                      ),
+                      const CupertinoHairlineDivider(indent: 52),
+                      CupertinoGlassSwitchRow(
+                        label: 'Mostrar la meva ubicació',
+                        subtitle: 'Localització GPS en directe sobre el mapa',
+                        icon: CupertinoIcons.location_fill,
+                        value: settings.showLocation,
+                        activeColor: const Color(0xFF007AFF),
+                        onChanged: (_) => settingsNotifier.toggleLocation(),
+                      ),
+                      const CupertinoHairlineDivider(indent: 52),
+                      CupertinoGlassSwitchRow(
+                        label: 'Mostrar Llegenda',
+                        subtitle: "Escala cromàtica de dBZ i intensitat",
+                        icon: CupertinoIcons.chart_bar_alt_fill,
+                        value: settings.showLegend,
+                        onChanged: (_) => settingsNotifier.toggleLegend(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CupertinoSectionTitle extends StatelessWidget {
+  final String title;
+
+  const _CupertinoSectionTitle({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: Colors.white54,
+          letterSpacing: -0.2,
         ),
       ),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  final String title;
-  const _SectionTitle({required this.title});
+class _BasemapVisualCard extends StatelessWidget {
+  final BasemapType type;
+  final String name;
+  final bool isSelected;
+  final LinearGradient previewGradient;
+  final IconData icon;
+  final Color iconColor;
+  final VoidCallback onTap;
+
+  const _BasemapVisualCard({
+    required this.type,
+    required this.name,
+    required this.isSelected,
+    required this.previewGradient,
+    required this.icon,
+    required this.iconColor,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 10.5,
-        fontWeight: FontWeight.w700,
-        color: Colors.white54,
-        letterSpacing: 0.6,
+    return BouncyPressable(
+      scaleDown: 0.94,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 96,
+        padding: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFF007AFF)
+                : Colors.white.withValues(alpha: 0.12),
+            width: isSelected ? 2.0 : 0.8,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFF007AFF).withValues(alpha: 0.4),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Column(
+          children: [
+            // Miniature preview swatch
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: previewGradient,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Center(
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: iconColor,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                color: isSelected ? Colors.white : Colors.white70,
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ModeButton extends StatelessWidget {
-  final String label;
+class _LayerActionTile extends StatelessWidget {
+  final String title;
+  final String subtitle;
   final IconData icon;
   final bool isActive;
   final VoidCallback onTap;
 
-  const _ModeButton({
-    required this.label,
+  const _LayerActionTile({
+    required this.title,
+    required this.subtitle,
     required this.icon,
     required this.isActive,
     required this.onTap,
@@ -265,31 +483,68 @@ class _ModeButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: isActive ? const Color(0xFF0084FF) : Colors.white10,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isActive ? const Color(0xFF00D4FF) : Colors.white24,
-              width: 0.8,
-            ),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 16, color: isActive ? Colors.white : Colors.white70),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: isActive ? Colors.white : Colors.white70,
-                    fontSize: 12,
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? const Color(0xFF007AFF).withValues(alpha: 0.25)
+                      : Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Center(
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: isActive ? const Color(0xFF60A5FA) : Colors.white60,
                   ),
-                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                        color: isActive ? Colors.white : Colors.white.withValues(alpha: 0.8),
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Colors.white38,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isActive
+                      ? const Color(0xFF007AFF)
+                      : Colors.white.withValues(alpha: 0.1),
+                ),
+                child: Center(
+                  child: Icon(
+                    CupertinoIcons.checkmark,
+                    size: 13,
+                    color: isActive ? Colors.white : Colors.transparent,
+                  ),
                 ),
               ),
             ],
@@ -300,13 +555,13 @@ class _ModeButton extends StatelessWidget {
   }
 }
 
-class _SliderRow extends StatelessWidget {
+class _CupertinoGroupedSlider extends StatelessWidget {
   final String label;
   final double value;
   final String displayValue;
   final ValueChanged<double> onChanged;
 
-  const _SliderRow({
+  const _CupertinoGroupedSlider({
     required this.label,
     required this.value,
     required this.displayValue,
@@ -316,7 +571,7 @@ class _SliderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -325,25 +580,34 @@ class _SliderRow extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -0.2,
+                ),
               ),
               Text(
                 displayValue,
                 style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF60A5FA),
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 6),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-              activeTrackColor: const Color(0xFF0084FF),
-              inactiveTrackColor: Colors.white12,
+              trackHeight: 5,
+              thumbShape: const RoundSliderThumbShape(
+                enabledThumbRadius: 11,
+                pressedElevation: 4,
+              ),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
+              activeTrackColor: const Color(0xFF007AFF),
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.14),
               thumbColor: Colors.white,
             ),
             child: Slider(
@@ -352,55 +616,6 @@ class _SliderRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _CheckboxRow extends StatelessWidget {
-  final String label;
-  final bool value;
-  final Color? textColor;
-  final ValueChanged<bool?> onChanged;
-
-  const _CheckboxRow({
-    required this.label,
-    required this.value,
-    this.textColor,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      borderRadius: BorderRadius.circular(6),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: textColor ?? Colors.white70,
-                fontSize: 12,
-                fontWeight: textColor != null ? FontWeight.w600 : FontWeight.w500,
-              ),
-            ),
-            SizedBox(
-              width: 20,
-              height: 20,
-              child: Checkbox(
-                value: value,
-                activeColor: const Color(0xFF0084FF),
-                checkColor: Colors.white,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                onChanged: onChanged,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

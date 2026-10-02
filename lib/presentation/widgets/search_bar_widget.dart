@@ -68,37 +68,40 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: Container(
-              height: 48,
+              height: 50,
               decoration: BoxDecoration(
-                color: const Color(0xDC181F28),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white24, width: 0.8),
-                boxShadow: const [
+                color: const Color(0x99161D26),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  width: 1.0,
+                ),
+                boxShadow: [
                   BoxShadow(
-                    color: Colors.black38,
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
               child: Row(
                 children: [
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   const Icon(Icons.search_rounded, color: Colors.white70, size: 22),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: _textController,
                       focusNode: _focusNode,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                      cursorColor: const Color(0xFF0084FF),
+                      style: const TextStyle(color: Colors.white, fontSize: 14.5),
+                      cursorColor: const Color(0xFF007AFF),
                       decoration: const InputDecoration(
                         hintText: 'Cerca una localitat o lloc...',
-                        hintStyle: TextStyle(color: Colors.white38, fontSize: 13.5),
+                        hintStyle: TextStyle(color: Colors.white38, fontSize: 14),
                         border: InputBorder.none,
                         isDense: true,
                         contentPadding: EdgeInsets.symmetric(vertical: 12),
@@ -108,25 +111,26 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
                   ),
                   if (searchState.isLoading)
                     const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      padding: EdgeInsets.symmetric(horizontal: 12),
                       child: SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFF0084FF),
+                          strokeWidth: 2.2,
+                          color: Color(0xFF60A5FA),
                         ),
                       ),
                     )
                   else if (_textController.text.isNotEmpty)
                     IconButton(
-                      icon: const Icon(Icons.clear_rounded, color: Colors.white54, size: 20),
+                      icon: const Icon(Icons.clear_rounded, color: Colors.white60, size: 20),
+                      splashRadius: 20,
                       onPressed: () {
                         _textController.clear();
                         searchNotifier.clearSearch();
                       },
                     ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 6),
                 ],
               ),
             ),
@@ -135,45 +139,62 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
 
         // Suggestions Dropdown
         if (searchState.suggestions.isNotEmpty) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
               child: Container(
-                constraints: const BoxConstraints(maxHeight: 250),
+                constraints: const BoxConstraints(maxHeight: 260),
                 decoration: BoxDecoration(
-                  color: const Color(0xF0181F28),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white24, width: 0.8),
-                  boxShadow: const [
+                  color: const Color(0x99161D26),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    width: 1.0,
+                  ),
+                  boxShadow: [
                     BoxShadow(
-                      color: Colors.black45,
-                      blurRadius: 14,
-                      offset: Offset(0, 6),
+                      color: Colors.black.withValues(alpha: 0.35),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
                     ),
                   ],
                 ),
                 child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   shrinkWrap: true,
                   itemCount: searchState.suggestions.length,
                   separatorBuilder: (context, index) => const Divider(
                     height: 1,
-                    color: Colors.white10,
+                    color: Colors.white12,
                   ),
                   itemBuilder: (context, index) {
                     final item = searchState.suggestions[index];
                     return ListTile(
-                      dense: true,
-                      leading: const Icon(
-                        Icons.location_on_outlined,
-                        color: Color(0xFF0084FF),
-                        size: 20,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 2,
+                      ),
+                      leading: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF007AFF).withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.location_on_rounded,
+                          color: Color(0xFF60A5FA),
+                          size: 18,
+                        ),
                       ),
                       title: Text(
                         item.displayName,
-                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),

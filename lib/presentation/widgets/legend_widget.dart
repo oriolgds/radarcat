@@ -51,21 +51,24 @@ class LegendWidget extends ConsumerWidget {
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
           width: 320,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xCC1A212B),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white24, width: 0.8),
-            boxShadow: const [
+            color: const Color(0x94161D26),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.18),
+              width: 1.0,
+            ),
+            boxShadow: [
               BoxShadow(
-                color: Colors.black38,
-                blurRadius: 10,
-                offset: Offset(0, 4),
+                color: Colors.black.withValues(alpha: 0.3),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
@@ -76,15 +79,15 @@ class LegendWidget extends ConsumerWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                   color: Colors.white,
-                  letterSpacing: 0.2,
+                  letterSpacing: 0.3,
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 6),
               ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(5),
                 child: SizedBox(
                   height: 12,
                   child: Row(
@@ -98,7 +101,7 @@ class LegendWidget extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 5),
               SizedBox(
                 height: 14,
                 child: LayoutBuilder(
@@ -112,9 +115,9 @@ class LegendWidget extends ConsumerWidget {
                           child: Text(
                             entry.key,
                             style: const TextStyle(
-                              fontSize: 9.5,
+                              fontSize: 10,
                               color: Colors.white70,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         );

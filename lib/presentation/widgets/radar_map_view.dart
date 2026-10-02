@@ -377,8 +377,8 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
 
     return Marker(
       point: LatLng(location.lat, location.lon),
-      width: 230,
-      height: 110,
+      width: 240,
+      height: 114,
       alignment: Alignment.bottomCenter,
       child: Align(
         alignment: Alignment.bottomCenter,
@@ -388,28 +388,28 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
           children: [
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xF2181F28),
-                borderRadius: BorderRadius.circular(14),
+                color: const Color(0x99161D26),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isFav ? const Color(0xCCF5A623) : Colors.white24,
+                  color: isFav ? const Color(0xCCF5A623) : Colors.white.withValues(alpha: 0.18),
                   width: 1,
                 ),
-                boxShadow: const [
+                boxShadow: [
                   BoxShadow(
-                    color: Colors.black54,
-                    blurRadius: 14,
-                    offset: Offset(0, 4),
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(13),
+                borderRadius: BorderRadius.circular(15),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
+                      horizontal: 12,
+                      vertical: 10,
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

@@ -12,6 +12,10 @@ class AppTheme {
   static const Color textSecondary = Color(0xFF9EAAB7);
   static const Color borderLight = Color(0x33FFFFFF);
 
+  static const Color cupertinoBlue = Color(0xFF007AFF);
+  static const Color cupertinoGlassFill = Color(0x9418222E);
+  static const Color cupertinoGlassBorder = Color(0x33FFFFFF);
+
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
@@ -27,17 +31,21 @@ class AppTheme {
         color: surfaceDark,
         elevation: 6,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: borderLight, width: 0.8),
         ),
       ),
       sliderTheme: SliderThemeData(
-        activeTrackColor: primaryBlue,
+        activeTrackColor: cupertinoBlue,
         inactiveTrackColor: Colors.white24,
-        thumbColor: primaryBlue,
-        overlayColor: primaryBlue.withAlpha(50),
-        trackHeight: 4,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+        thumbColor: Colors.white,
+        overlayColor: cupertinoBlue.withAlpha(50),
+        trackHeight: 5,
+        thumbShape: const RoundSliderThumbShape(
+          enabledThumbRadius: 11,
+          pressedElevation: 4,
+        ),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 22),
       ),
       iconTheme: const IconThemeData(color: Colors.white70),
       snackBarTheme: SnackBarThemeData(
@@ -49,7 +57,7 @@ class AppTheme {
         ),
         actionTextColor: const Color(0xFF5BA7FF),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: Colors.white24, width: 0.8),
         ),
         behavior: SnackBarBehavior.floating,

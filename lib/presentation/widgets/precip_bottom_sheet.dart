@@ -38,24 +38,27 @@ class PrecipBottomSheet extends ConsumerWidget {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Padding(
-        padding: const EdgeInsets.only(left: 16, right: 16, bottom: 90),
+        padding: const EdgeInsets.only(left: 16, right: 16, bottom: 96),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: Container(
               width: double.infinity,
               constraints: const BoxConstraints(maxWidth: 420),
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xF2181F28),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.white24, width: 0.8),
-                boxShadow: const [
+                color: const Color(0x99161D26),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  width: 1.0,
+                ),
+                boxShadow: [
                   BoxShadow(
-                    color: Colors.black54,
+                    color: Colors.black.withValues(alpha: 0.35),
                     blurRadius: 20,
-                    offset: Offset(0, 10),
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
@@ -69,7 +72,7 @@ class PrecipBottomSheet extends ConsumerWidget {
                       Expanded(
                         child: Row(
                           children: [
-                            const Text('💧 ', style: TextStyle(fontSize: 16)),
+                            const Text('💧 ', style: TextStyle(fontSize: 18)),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,7 +92,7 @@ class PrecipBottomSheet extends ConsumerWidget {
                                     'Precipitació acumulada',
                                     style: TextStyle(
                                       fontSize: state.locationName != null
-                                          ? 11.5
+                                          ? 12
                                           : 14,
                                       fontWeight: state.locationName != null
                                           ? FontWeight.w500
@@ -114,17 +117,15 @@ class PrecipBottomSheet extends ConsumerWidget {
                                 isFavorite
                                     ? Icons.star_rounded
                                     : Icons.star_border_rounded,
-                                size: 22,
+                                size: 24,
                                 color: isFavorite
                                     ? const Color(0xFFF5A623)
-                                    : Colors.white60,
+                                    : Colors.white70,
                               ),
                               tooltip: isFavorite
                                   ? 'Elimina de preferits'
                                   : 'Desa com a preferit',
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.only(right: 8),
-                              constraints: const BoxConstraints(),
+                              splashRadius: 22,
                               onPressed: () async {
                                 String name;
                                 String displayName;
@@ -154,7 +155,7 @@ class PrecipBottomSheet extends ConsumerWidget {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      backgroundColor: const Color(0xF21E2530),
+                                      backgroundColor: const Color(0xF218202A),
                                       content: Text(
                                         added
                                             ? 'Afegit "$name" als preferits'
@@ -168,7 +169,7 @@ class PrecipBottomSheet extends ConsumerWidget {
                                       duration: const Duration(seconds: 2),
                                       behavior: SnackBarBehavior.floating,
                                       shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(14),
                                         side: const BorderSide(
                                           color: Colors.white24,
                                           width: 0.8,
@@ -182,12 +183,10 @@ class PrecipBottomSheet extends ConsumerWidget {
                           IconButton(
                             icon: const Icon(
                               Icons.close_rounded,
-                              size: 20,
-                              color: Colors.white54,
+                              size: 22,
+                              color: Colors.white70,
                             ),
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                            splashRadius: 22,
                             onPressed: () => notifier.clear(),
                           ),
                         ],
