@@ -1,9 +1,13 @@
+import 'dart:io' show Platform;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'core/theme/app_theme.dart';
 import 'presentation/screens/radar_screen.dart';
@@ -27,6 +31,18 @@ Future<void> main() async {
     ),
   );
 
+  // Unlock maximum display refresh rate on Android (90Hz / 120Hz / 144Hz)
+  if (!kIsWeb && Platform.isAndroid) {
+    try {
+      await FlutterDisplayMode.setHighRefreshRate();
+    } catch (_) {}
+  }
+
+  // Pre-warm Liquid Glass shader pipeline
+  try {
+    await LiquidGlassWidgets.initialize();
+  } catch (_) {}
+
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   FlutterError.onError = (errorDetails) {
@@ -37,7 +53,19 @@ Future<void> main() async {
     FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
     return true;
   };
-  runApp(const ProviderScope(child: RadarCatApp()));
+  runApp(
+    LiquidGlassWidgets.wrap(
+      adaptiveQuality: true,
+      respectSystemAccessibility: true,
+      brightnessResolver: Theme.maybeBrightnessOf,
+      theme: GlassThemeData.simple(
+        blur: 16,
+        thickness: 24,
+        quality: GlassQuality.standard,
+      ),
+      child: const ProviderScope(child: RadarCatApp()),
+    ),
+  );
 }
 
 class RadarCatApp extends StatelessWidget {

@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 /// Interactive tactile pressable wrapper with Apple spring physics scale.
 class BouncyPressable extends StatefulWidget {
@@ -86,8 +87,8 @@ class _BouncyPressableState extends State<BouncyPressable>
   }
 }
 
-/// Standard Cupertino Glass Container featuring frosted blur, translucent tint,
-/// specular highlight gradient border, and smooth continuous squircle corners.
+/// Standard Cupertino Glass Container featuring authentic Apple Liquid Glass rendering,
+/// specular highlight gradient border, realistic refraction, and smooth continuous squircle corners.
 class CupertinoGlassContainer extends StatelessWidget {
   final Widget child;
   final double borderRadius;
@@ -102,6 +103,8 @@ class CupertinoGlassContainer extends StatelessWidget {
   final double blurSigma;
   final List<BoxShadow>? boxShadow;
   final Gradient? borderGradient;
+
+  final Clip clipBehavior;
 
   const CupertinoGlassContainer({
     super.key,
@@ -118,6 +121,7 @@ class CupertinoGlassContainer extends StatelessWidget {
     this.blurSigma = 22.0,
     this.boxShadow,
     this.borderGradient,
+    this.clipBehavior = Clip.antiAlias,
   });
 
   @override
@@ -133,23 +137,47 @@ class CupertinoGlassContainer extends StatelessWidget {
           ),
         ];
 
-    Widget content = ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+    final glassShape = LiquidRoundedSuperellipse(borderRadius: borderRadius);
+    final glassSettings = LiquidGlassSettings(
+      blur: blurSigma,
+      thickness: 24,
+      glassColor: effectiveBg,
+      chromaticAberration: 0.015,
+      refractiveIndex: 1.24,
+      specularSharpness: GlassSpecularSharpness.sharp,
+      lightIntensity: 0.62,
+      glowIntensity: 0.12,
+    );
+
+    Widget content = Container(
+      width: width,
+      height: height,
+      constraints: constraints,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        boxShadow: effectiveShadow,
+      ),
+      child: AdaptiveGlass(
+        shape: glassShape,
+        settings: glassSettings,
+        quality: GlassQuality.premium,
+        useOwnLayer: true,
+        clipBehavior: clipBehavior,
         child: Container(
           width: width,
           height: height,
           constraints: constraints,
           padding: padding,
+          clipBehavior: clipBehavior,
           decoration: BoxDecoration(
-            color: effectiveBg,
             borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(
-              color: effectiveBorder,
-              width: borderWidth,
-            ),
-            boxShadow: effectiveShadow,
+            border: borderGradient != null
+                ? null
+                : Border.all(
+                    color: effectiveBorder,
+                    width: borderWidth,
+                  ),
+            gradient: borderGradient,
           ),
           child: child,
         ),
@@ -425,7 +453,8 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
   }
 }
 
-/// Cupertino Glass Icon Button with spring press physics and comfortable touch area
+/// Cupertino Glass Icon Button with authentic Apple Liquid Glass refraction,
+/// specular rim highlights, and spring press physics.
 class CupertinoGlassIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -452,12 +481,24 @@ class CupertinoGlassIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveBg = backgroundColor ??
         (isActive
-            ? const Color(0xFF007AFF).withValues(alpha: 0.35)
+            ? const Color(0xFF007AFF).withValues(alpha: 0.42)
             : const Color(0x9418222E));
 
     final effectiveBorder = isActive
-        ? const Color(0xFF007AFF).withValues(alpha: 0.7)
-        : Colors.white.withValues(alpha: 0.2);
+        ? const Color(0xFF60A5FA).withValues(alpha: 0.8)
+        : Colors.white.withValues(alpha: 0.22);
+
+    final glassShape = LiquidRoundedSuperellipse(borderRadius: 16);
+    final glassSettings = LiquidGlassSettings(
+      blur: 16,
+      thickness: 20,
+      glassColor: effectiveBg,
+      chromaticAberration: 0.02,
+      refractiveIndex: 1.25,
+      specularSharpness: GlassSpecularSharpness.sharp,
+      lightIntensity: isActive ? 0.85 : 0.55,
+      glowIntensity: isActive ? 0.3 : 0.08,
+    );
 
     return BouncyPressable(
       scaleDown: 0.92,
@@ -468,27 +509,48 @@ class CupertinoGlassIconButton extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: effectiveBg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: effectiveBorder,
-              width: 1.0,
-            ),
             boxShadow: [
               BoxShadow(
                 color: isActive
-                    ? const Color(0xFF007AFF).withValues(alpha: 0.3)
-                    : Colors.black.withValues(alpha: 0.25),
-                blurRadius: isActive ? 14 : 10,
+                    ? const Color(0xFF007AFF).withValues(alpha: 0.38)
+                    : Colors.black.withValues(alpha: 0.28),
+                blurRadius: isActive ? 16 : 10,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: Center(
-            child: Icon(
-              icon,
-              size: iconSize,
-              color: iconColor ?? (isActive ? const Color(0xFF60A5FA) : Colors.white),
+          child: AdaptiveGlass(
+            shape: glassShape,
+            settings: glassSettings,
+            quality: GlassQuality.premium,
+            useOwnLayer: true,
+            isInteractive: true,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: effectiveBorder,
+                  width: 1.0,
+                ),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: isActive ? 0.32 : 0.16),
+                    Colors.white.withValues(alpha: 0.02),
+                  ],
+                ),
+              ),
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: iconSize,
+                  color: iconColor ?? (isActive ? const Color(0xFF60A5FA) : Colors.white),
+                ),
+              ),
             ),
           ),
         ),
@@ -496,3 +558,145 @@ class CupertinoGlassIconButton extends StatelessWidget {
     );
   }
 }
+
+/// Liquid crystal pill badge for tags, status indicators, and quick action chips
+/// featuring Apple-style specular border, real backdrop blur, optional glow, and spring press physics.
+class CupertinoCrystalPill extends StatelessWidget {
+  final Widget child;
+  final Color? backgroundColor;
+  final Color? borderColor;
+  final Color? glowColor;
+  final EdgeInsetsGeometry padding;
+  final double borderRadius;
+  final VoidCallback? onTap;
+
+  const CupertinoCrystalPill({
+    super.key,
+    required this.child,
+    this.backgroundColor,
+    this.borderColor,
+    this.glowColor,
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    this.borderRadius = 14.0,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveBg = backgroundColor ?? Colors.white.withValues(alpha: 0.10);
+    final effectiveBorder = borderColor ?? Colors.white.withValues(alpha: 0.22);
+
+    Widget pill = ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: effectiveBg,
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(color: effectiveBorder, width: 0.8),
+            boxShadow: glowColor != null
+                ? [
+                    BoxShadow(
+                      color: glowColor!.withValues(alpha: 0.40),
+                      blurRadius: 10,
+                      spreadRadius: 1,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: child,
+        ),
+      ),
+    );
+
+    if (onTap != null) {
+      pill = BouncyPressable(
+        scaleDown: 0.92,
+        onTap: onTap,
+        child: pill,
+      );
+    }
+
+    return pill;
+  }
+}
+
+/// Apple Liquid UI fluid page route transition with spring physics,
+/// continuous depth scaling, subtle vertical glide, and frosted defogging.
+class LiquidPageRoute<T> extends PageRouteBuilder<T> {
+  final WidgetBuilder builder;
+
+  LiquidPageRoute({
+    required this.builder,
+    super.settings,
+    super.fullscreenDialog = false,
+  }) : super(
+          pageBuilder: (context, animation, secondaryAnimation) => builder(context),
+          transitionDuration: const Duration(milliseconds: 380),
+          reverseTransitionDuration: const Duration(milliseconds: 300),
+          opaque: false,
+          barrierColor: const Color(0x66000000),
+          barrierDismissible: true,
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            // Apple fluid cubic deceleration curve
+            final forwardCurve = CurvedAnimation(
+              parent: animation,
+              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+              reverseCurve: Curves.easeInCubic,
+            );
+
+            // Scale expansion from 0.92 to 1.00
+            final scaleAnimation = Tween<double>(
+              begin: 0.92,
+              end: 1.0,
+            ).animate(forwardCurve);
+
+            // Subtle vertical glide from 3% below
+            final slideAnimation = Tween<Offset>(
+              begin: const Offset(0.0, 0.03),
+              end: Offset.zero,
+            ).animate(forwardCurve);
+
+            // Defogging opacity curve
+            final fadeAnimation = Tween<double>(
+              begin: 0.0,
+              end: 1.0,
+            ).animate(
+              CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+                reverseCurve: const Interval(0.35, 1.0, curve: Curves.easeIn),
+              ),
+            );
+
+            // Outgoing screen secondary depth pushback (scale 1.0 -> 0.96)
+            final secondaryScale = Tween<double>(
+              begin: 1.0,
+              end: 0.96,
+            ).animate(
+              CurvedAnimation(
+                parent: secondaryAnimation,
+                curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+              ),
+            );
+
+            return SlideTransition(
+              position: slideAnimation,
+              child: ScaleTransition(
+                scale: scaleAnimation,
+                child: FadeTransition(
+                  opacity: fadeAnimation,
+                  child: ScaleTransition(
+                    scale: secondaryScale,
+                    child: child,
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+}
+

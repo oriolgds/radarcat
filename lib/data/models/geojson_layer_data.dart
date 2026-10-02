@@ -73,7 +73,7 @@ class GeoJsonLayerData {
             }
           }
           if (pts.isNotEmpty) {
-            rings.add(GeoJsonPolygonRing(pts));
+            rings.add(GeoJsonPolygonRing(_simplifyRing(pts, 0.0005)));
           }
         }
       } else if (geomType == 'MultiPolygon') {
@@ -93,7 +93,7 @@ class GeoJsonLayerData {
               }
             }
             if (pts.isNotEmpty) {
-              rings.add(GeoJsonPolygonRing(pts));
+              rings.add(GeoJsonPolygonRing(_simplifyRing(pts, 0.0005)));
             }
           }
         }
@@ -112,5 +112,73 @@ class GeoJsonLayerData {
     }
 
     return GeoJsonLayerData(features: parsedFeatures);
+  }
+
+  /// High-performance iterative Ramer-Douglas-Peucker simplification to keep frame rate at 60-120 FPS
+  static List<LatLng> _simplifyRing(List<LatLng> points, double epsilon) {
+    if (points.length <= 4) return points;
+    final epsSq = epsilon * epsilon;
+    final keep = List<bool>.filled(points.length, true);
+
+    // Iterative stack implementation to eliminate recursion overhead and stack overflow risk
+    final stack = <int>[0, points.length - 1];
+
+    while (stack.length >= 2) {
+      final end = stack.removeLast();
+      final start = stack.removeLast();
+      if (end <= start + 1) continue;
+
+      double maxDistSq = 0;
+      int index = start;
+      final p1 = points[start];
+      final p2 = points[end];
+      final dx = p2.longitude - p1.longitude;
+      final dy = p2.latitude - p1.latitude;
+      final l2 = dx * dx + dy * dy;
+
+      for (int i = start + 1; i < end; i++) {
+        final p = points[i];
+        double distSq;
+        if (l2 == 0) {
+          final dX = p.longitude - p1.longitude;
+          final dY = p.latitude - p1.latitude;
+          distSq = dX * dX + dY * dY;
+        } else {
+          final t = ((p.longitude - p1.longitude) * dx + (p.latitude - p1.latitude) * dy) / l2;
+          final clampedT = t.clamp(0.0, 1.0);
+          final projX = p1.longitude + clampedT * dx;
+          final projY = p1.latitude + clampedT * dy;
+          final dX = p.longitude - projX;
+          final dY = p.latitude - projY;
+          distSq = dX * dX + dY * dY;
+        }
+        if (distSq > maxDistSq) {
+          maxDistSq = distSq;
+          index = i;
+        }
+      }
+
+      if (maxDistSq > epsSq) {
+        stack.add(start);
+        stack.add(index);
+        stack.add(index);
+        stack.add(end);
+      } else {
+        for (int i = start + 1; i < end; i++) {
+          keep[i] = false;
+        }
+      }
+    }
+
+    final result = <LatLng>[];
+    for (int i = 0; i < points.length; i++) {
+      if (keep[i]) result.add(points[i]);
+    }
+    if (result.length >= 3 &&
+        (result.first.latitude != result.last.latitude ||
+            result.first.longitude != result.last.longitude)) {
+      result.add(result.first);
+    }
+    return result;
   }
 }

@@ -10,6 +10,7 @@ import '../../core/constants/app_constants.dart';
 import '../../data/datasources/cached_tile_provider.dart';
 import '../../data/datasources/database/app_database.dart';
 import '../../data/datasources/meteocat_tile_provider.dart';
+import '../../data/models/geojson_layer_data.dart';
 import '../../domain/entities/app_entities.dart';
 import '../providers/favorites_providers.dart';
 import '../providers/layers_providers.dart';
@@ -32,25 +33,7 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
 
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(layerSettingsProvider);
-    final comarquesAsync = ref.watch(comarquesDataProvider);
-    final searchState = ref.watch(searchProvider);
-    final searchNotifier = ref.read(searchProvider.notifier);
-    final userPosAsync = ref.watch(userPositionStreamProvider);
-    final compassHeadingAsync = ref.watch(compassHeadingStreamProvider);
     final precipNotifier = ref.read(pointPrecipitationProvider.notifier);
-    final favoritesAsync = ref.watch(favoritesStreamProvider);
-    final favoritesController = ref.read(favoritesControllerProvider);
-
-    // Only load heavy municipis polygons if user enabled them in settings
-    final municipisAsync =
-        (settings.showMunicipis && settings.municipisOpacity > 0.01)
-        ? ref.watch(municipisDataProvider)
-        : null;
-
-    final showComarquesLabels =
-        settings.textOpacity > 0.01 &&
-        _currentZoom >= AppConstants.comarquesLabelMinZoom;
 
     return FlutterMap(
       mapController: widget.mapController,
@@ -77,198 +60,40 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
         },
       ),
       children: [
-        // 1. Basemap Layer (with persistent disk & memory tile cache)
-        RepaintBoundary(child: _buildBasemapLayer(settings.basemap)),
+        // 1. Basemap Layer (memoized, only rebuilds on basemap type switch)
+        const _BasemapLayerWidget(),
 
         // 2. EUMETSAT Satellite Layer (WMS)
-        if (settings.satelliteEnabled)
-          _SatelliteLayerWidget(settings: settings),
+        const _SatelliteLayerWidget(),
 
         // 3. High-Performance Radar Layer
-        _RadarAnimationLayer(settings: settings),
+        const _RadarAnimationLayer(),
 
-        // 4. ICGC Municipis Polygons (lazy-loaded only when enabled)
-        if (municipisAsync != null)
-          RepaintBoundary(
-            child: municipisAsync.when(
-              data: (data) => PolygonLayer(
-                polygons: data.features.expand((f) {
-                  return f.rings.map(
-                    (r) => Polygon(
-                      points: r.points,
-                      color: Colors.transparent,
-                      borderColor: Color.fromRGBO(
-                        100,
-                        100,
-                        100,
-                        settings.municipisOpacity,
-                      ),
-                      borderStrokeWidth: 0.8,
-                    ),
-                  );
-                }).toList(),
-              ),
-              loading: () => const SizedBox.shrink(),
-              error: (e, stack) => const SizedBox.shrink(),
-            ),
-          ),
+        // 4. ICGC Municipis Polygons (isolated, memoized, with hardware simplification)
+        const _MunicipisLayerWidget(),
 
-        // 5. ICGC Comarques Polygons
-        if (settings.comarquesOpacity > 0.01)
-          RepaintBoundary(
-            child: comarquesAsync.when(
-              data: (data) => PolygonLayer(
-                polygons: data.features.expand((f) {
-                  return f.rings.map(
-                    (r) => Polygon(
-                      points: r.points,
-                      color: Colors.transparent,
-                      borderColor: Color.fromRGBO(
-                        34,
-                        34,
-                        34,
-                        settings.comarquesOpacity,
-                      ),
-                      borderStrokeWidth: 1.5,
-                    ),
-                  );
-                }).toList(),
-              ),
-              loading: () => const SizedBox.shrink(),
-              error: (e, stack) => const SizedBox.shrink(),
-            ),
-          ),
+        // 5. ICGC Comarques Polygons (isolated, memoized)
+        const _ComarquesLayerWidget(),
 
         // 6. Comarques Centroid Text Labels (only shown when zoomed in)
-        if (showComarquesLabels)
-          comarquesAsync.when(
-            data: (data) => MarkerLayer(
-              markers: data.features.map((f) {
-                return Marker(
-                  point: f.centroid,
-                  width: 140,
-                  height: 30,
-                  alignment: Alignment.center,
-                  child: IgnorePointer(
-                    child: Center(
-                      child: Text(
-                        f.name,
-                        style: TextStyle(
-                          fontSize: settings.textSize,
-                          fontWeight: FontWeight.w700,
-                          color: Color.fromRGBO(
-                            20,
-                            20,
-                            20,
-                            settings.textOpacity,
-                          ),
-                          shadows: [
-                            Shadow(
-                              color: Color.fromRGBO(
-                                255,
-                                255,
-                                255,
-                                settings.textOpacity * 0.9,
-                              ),
-                              blurRadius: 3,
-                            ),
-                          ],
-                        ),
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            loading: () => const SizedBox.shrink(),
-            error: (e, stack) => const SizedBox.shrink(),
-          ),
+        _ComarquesLabelsWidget(currentZoom: _currentZoom),
 
-        // 7. Favorite Saved Points Markers (Drift database)
-        favoritesAsync.when(
-          data: (favorites) => MarkerLayer(
-            markers: favorites
-                .map((fav) => _buildFavoriteMarker(fav, precipNotifier))
-                .toList(),
-          ),
-          loading: () => const SizedBox.shrink(),
-          error: (e, stack) => const SizedBox.shrink(),
-        ),
+        // 7. Favorite & Search Markers
+        const _SearchAndFavoritesMarkersWidget(),
 
-        // 8. Search Markers (Temporary and Pinned)
-        MarkerLayer(
-          markers: [
-            ...searchState.pinnedMarkers.map(
-              (marker) => _buildSearchMarker(
-                location: marker,
-                notifier: searchNotifier,
-                favorites: favoritesAsync.value ?? const [],
-                favoritesController: favoritesController,
-                precipNotifier: precipNotifier,
-              ),
-            ),
-            if (searchState.tempMarker != null &&
-                !searchState.pinnedMarkers.any(
-                  (m) =>
-                      m.lat == searchState.tempMarker!.lat &&
-                      m.lon == searchState.tempMarker!.lon,
-                ))
-              _buildSearchMarker(
-                location: searchState.tempMarker!,
-                notifier: searchNotifier,
-                favorites: favoritesAsync.value ?? const [],
-                favoritesController: favoritesController,
-                precipNotifier: precipNotifier,
-              ),
-          ],
-        ),
-
-        // 9. User GPS Location & Compass Cone
-        if (settings.showLocation)
-          userPosAsync.when(
-            data: (pos) {
-              if (pos == null) return const SizedBox.shrink();
-              final userPoint = LatLng(pos.latitude, pos.longitude);
-              final heading = compassHeadingAsync.value ?? pos.heading;
-
-              return Stack(
-                children: [
-                  CircleLayer(
-                    circles: [
-                      CircleMarker(
-                        point: userPoint,
-                        radius: pos.accuracy,
-                        useRadiusInMeter: true,
-                        color: const Color(0x1A0084FF),
-                        borderColor: const Color(0x660084FF),
-                        borderStrokeWidth: 1,
-                      ),
-                    ],
-                  ),
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: userPoint,
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        child: _UserLocationMarkerWidget(heading: heading),
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            },
-            loading: () => const SizedBox.shrink(),
-            error: (e, stack) => const SizedBox.shrink(),
-          ),
+        // 8. User GPS Location & Compass Cone (isolated to prevent 60fps full-map rebuilds)
+        const _UserLocationLayerWidget(),
       ],
     );
   }
+}
 
-  Widget _buildBasemapLayer(BasemapType basemap) {
+class _BasemapLayerWidget extends ConsumerWidget {
+  const _BasemapLayerWidget();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final basemap = ref.watch(layerSettingsProvider.select((s) => s.basemap));
     switch (basemap) {
       case BasemapType.carto:
         return TileLayer(
@@ -315,6 +140,268 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
         );
     }
   }
+}
+
+class _MunicipisLayerWidget extends ConsumerStatefulWidget {
+  const _MunicipisLayerWidget();
+
+  @override
+  ConsumerState<_MunicipisLayerWidget> createState() => _MunicipisLayerWidgetState();
+}
+
+class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
+  GeoJsonLayerData? _lastData;
+  List<Polyline>? _cachedPolylines;
+
+  @override
+  Widget build(BuildContext context) {
+    final showMunicipis = ref.watch(layerSettingsProvider.select((s) => s.showMunicipis));
+    final opacity = ref.watch(layerSettingsProvider.select((s) => s.municipisOpacity));
+
+    if (!showMunicipis || opacity <= 0.01) return const SizedBox.shrink();
+
+    final municipisAsync = ref.watch(municipisDataProvider);
+
+    return RepaintBoundary(
+      child: municipisAsync.when(
+        data: (data) {
+          if (_cachedPolylines == null || _lastData != data) {
+            _lastData = data;
+            const color = Color(0xFF646464);
+            _cachedPolylines = data.features.expand((f) {
+              return f.rings.map(
+                (r) => Polyline(
+                  points: r.points,
+                  color: color,
+                  strokeWidth: 0.8,
+                ),
+              );
+            }).toList(growable: false);
+          }
+
+          return Opacity(
+            opacity: opacity.clamp(0.0, 1.0),
+            child: PolylineLayer(
+              polylines: _cachedPolylines!,
+              simplificationTolerance: 0.8,
+              cullingMargin: 10,
+            ),
+          );
+        },
+        loading: () => const SizedBox.shrink(),
+        error: (e, stack) => const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+class _ComarquesLayerWidget extends ConsumerStatefulWidget {
+  const _ComarquesLayerWidget();
+
+  @override
+  ConsumerState<_ComarquesLayerWidget> createState() => _ComarquesLayerWidgetState();
+}
+
+class _ComarquesLayerWidgetState extends ConsumerState<_ComarquesLayerWidget> {
+  GeoJsonLayerData? _lastData;
+  List<Polyline>? _cachedPolylines;
+
+  @override
+  Widget build(BuildContext context) {
+    final opacity = ref.watch(layerSettingsProvider.select((s) => s.comarquesOpacity));
+    if (opacity <= 0.01) return const SizedBox.shrink();
+
+    final comarquesAsync = ref.watch(comarquesDataProvider);
+
+    return RepaintBoundary(
+      child: comarquesAsync.when(
+        data: (data) {
+          if (_cachedPolylines == null || _lastData != data) {
+            _lastData = data;
+            const color = Color(0xFF222222);
+            _cachedPolylines = data.features.expand((f) {
+              return f.rings.map(
+                (r) => Polyline(
+                  points: r.points,
+                  color: color,
+                  strokeWidth: 1.5,
+                ),
+              );
+            }).toList(growable: false);
+          }
+
+          return Opacity(
+            opacity: opacity.clamp(0.0, 1.0),
+            child: PolylineLayer(
+              polylines: _cachedPolylines!,
+              simplificationTolerance: 0.8,
+              cullingMargin: 10,
+            ),
+          );
+        },
+        loading: () => const SizedBox.shrink(),
+        error: (e, stack) => const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
+class _ComarquesLabelsWidget extends ConsumerWidget {
+  final double currentZoom;
+  const _ComarquesLabelsWidget({required this.currentZoom});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textOpacity = ref.watch(layerSettingsProvider.select((s) => s.textOpacity));
+    final textSize = ref.watch(layerSettingsProvider.select((s) => s.textSize));
+
+    if (textOpacity <= 0.01 || currentZoom < AppConstants.comarquesLabelMinZoom) {
+      return const SizedBox.shrink();
+    }
+
+    final comarquesAsync = ref.watch(comarquesDataProvider);
+    return comarquesAsync.when(
+      data: (data) => MarkerLayer(
+        markers: data.features.map((f) {
+          return Marker(
+            point: f.centroid,
+            width: 140,
+            height: 30,
+            alignment: Alignment.center,
+            child: IgnorePointer(
+              child: Center(
+                child: Text(
+                  f.name,
+                  style: TextStyle(
+                    fontSize: textSize,
+                    fontWeight: FontWeight.w700,
+                    color: Color.fromRGBO(20, 20, 20, textOpacity),
+                    shadows: [
+                      Shadow(
+                        color: Color.fromRGBO(255, 255, 255, textOpacity * 0.9),
+                        blurRadius: 3,
+                      ),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+      loading: () => const SizedBox.shrink(),
+      error: (e, stack) => const SizedBox.shrink(),
+    );
+  }
+}
+
+class _SearchAndFavoritesMarkersWidget extends ConsumerWidget {
+  const _SearchAndFavoritesMarkersWidget();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final favoritesAsync = ref.watch(favoritesStreamProvider);
+    final searchState = ref.watch(searchProvider);
+    final searchNotifier = ref.read(searchProvider.notifier);
+    final favoritesController = ref.read(favoritesControllerProvider);
+    final precipNotifier = ref.read(pointPrecipitationProvider.notifier);
+
+    return Stack(
+      children: [
+        favoritesAsync.when(
+          data: (favorites) => MarkerLayer(
+            markers: favorites
+                .map((fav) => _buildFavoriteMarker(fav, precipNotifier))
+                .toList(),
+          ),
+          loading: () => const SizedBox.shrink(),
+          error: (e, stack) => const SizedBox.shrink(),
+        ),
+        MarkerLayer(
+          markers: [
+            ...searchState.pinnedMarkers.map(
+              (marker) => _buildSearchMarker(
+                context: context,
+                location: marker,
+                notifier: searchNotifier,
+                favorites: favoritesAsync.value ?? const [],
+                favoritesController: favoritesController,
+                precipNotifier: precipNotifier,
+              ),
+            ),
+            if (searchState.tempMarker != null &&
+                !searchState.pinnedMarkers.any(
+                  (m) =>
+                      m.lat == searchState.tempMarker!.lat &&
+                      m.lon == searchState.tempMarker!.lon,
+                ))
+              _buildSearchMarker(
+                context: context,
+                location: searchState.tempMarker!,
+                notifier: searchNotifier,
+                favorites: favoritesAsync.value ?? const [],
+                favoritesController: favoritesController,
+                precipNotifier: precipNotifier,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _UserLocationLayerWidget extends ConsumerWidget {
+  const _UserLocationLayerWidget();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showLocation = ref.watch(layerSettingsProvider.select((s) => s.showLocation));
+    if (!showLocation) return const SizedBox.shrink();
+
+    final userPosAsync = ref.watch(userPositionStreamProvider);
+    final compassHeadingAsync = ref.watch(compassHeadingStreamProvider);
+
+    return userPosAsync.when(
+      data: (pos) {
+        if (pos == null) return const SizedBox.shrink();
+        final userPoint = LatLng(pos.latitude, pos.longitude);
+        final heading = compassHeadingAsync.value ?? pos.heading;
+
+        return Stack(
+          children: [
+            CircleLayer(
+              circles: [
+                CircleMarker(
+                  point: userPoint,
+                  radius: pos.accuracy,
+                  useRadiusInMeter: true,
+                  color: const Color(0x1A0084FF),
+                  borderColor: const Color(0x660084FF),
+                  borderStrokeWidth: 1,
+                ),
+              ],
+            ),
+            MarkerLayer(
+              markers: [
+                Marker(
+                  point: userPoint,
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  child: _UserLocationMarkerWidget(heading: heading),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (e, stack) => const SizedBox.shrink(),
+    );
+  }
+}
 
   /// Display all favorites on the map with very little yellow dots.
   /// Tapping a dot opens the precipitation details modal for that favorite.
@@ -363,6 +450,7 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
   /// Modern, phone-sized search marker popup over the searched city.
   /// Features a favorites toggle (replaces old fix button) and an option to open the details modal.
   Marker _buildSearchMarker({
+    required BuildContext context,
     required SearchLocation location,
     required SearchNotifier notifier,
     required List<FavoriteLocation> favorites,
@@ -447,7 +535,7 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
                                       latitude: location.lat,
                                       longitude: location.lon,
                                     );
-                                if (mounted) {
+                                if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       backgroundColor: const Color(0xF21E2530),
@@ -585,30 +673,30 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
       ),
     );
   }
-}
+
 
 /// Dedicated, isolated widget for the animated radar layer.
 /// Only rebuilds when current frame or radar settings change, preventing full map redraws!
 class _RadarAnimationLayer extends ConsumerWidget {
-  final LayerSettings settings;
-
-  const _RadarAnimationLayer({required this.settings});
+  const _RadarAnimationLayer();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final radarMode = ref.watch(layerSettingsProvider.select((s) => s.radarMode));
+    final radarOpacity = ref.watch(layerSettingsProvider.select((s) => s.radarOpacity));
     final currentFrame = ref.watch(
       timelineProvider.select((s) => s.currentFrame),
     );
     if (currentFrame == null) return const SizedBox.shrink();
 
-    final isSnow = settings.radarMode == RadarMode.snow;
+    final isSnow = radarMode == RadarMode.snow;
     final template = isSnow
         ? currentFrame.snowTileUrlTemplate
         : currentFrame.rainTileUrlTemplate;
 
     return RepaintBoundary(
       child: Opacity(
-        opacity: settings.radarOpacity,
+        opacity: radarOpacity,
         child: TileLayer(
           key: ValueKey(template),
           urlTemplate: template,
@@ -628,12 +716,15 @@ class _RadarAnimationLayer extends ConsumerWidget {
 }
 
 class _SatelliteLayerWidget extends ConsumerWidget {
-  final LayerSettings settings;
-
-  const _SatelliteLayerWidget({required this.settings});
+  const _SatelliteLayerWidget();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final satelliteEnabled = ref.watch(layerSettingsProvider.select((s) => s.satelliteEnabled));
+    if (!satelliteEnabled) return const SizedBox.shrink();
+
+    final satelliteOpacity = ref.watch(layerSettingsProvider.select((s) => s.satelliteOpacity));
+    final cloudsOnly = ref.watch(layerSettingsProvider.select((s) => s.cloudsOnly));
     final currentFrame = ref.watch(
       timelineProvider.select((s) => s.currentFrame),
     );
@@ -641,7 +732,7 @@ class _SatelliteLayerWidget extends ConsumerWidget {
 
     return RepaintBoundary(
       child: Opacity(
-        opacity: settings.satelliteOpacity,
+        opacity: satelliteOpacity,
         child: TileLayer(
           wmsOptions: WMSTileLayerOptions(
             baseUrl: 'https://view.eumetsat.int/geoserver/wms?',
@@ -651,7 +742,7 @@ class _SatelliteLayerWidget extends ConsumerWidget {
             transparent: true,
             otherParameters: {'time': currentFrame.eumetsatIsoTime},
           ),
-          tileBuilder: settings.cloudsOnly
+          tileBuilder: cloudsOnly
               ? (context, tileWidget, tile) {
                   return ColorFiltered(
                     colorFilter: const ColorFilter.mode(

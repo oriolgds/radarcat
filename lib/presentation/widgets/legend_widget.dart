@@ -1,9 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/app_entities.dart';
 import '../providers/layers_providers.dart';
+import 'cupertino_glass.dart';
 
 class LegendWidget extends ConsumerWidget {
   const LegendWidget({super.key});
@@ -50,32 +50,35 @@ class LegendWidget extends ConsumerWidget {
         break;
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          width: 320,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: const Color(0x94161D26),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.18),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return CupertinoGlassContainer(
+      width: 320,
+      borderRadius: 18,
+      blurSigma: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      backgroundColor: const Color(0x94161D26),
+      borderColor: Colors.white.withValues(alpha: 0.18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Color(0xFF60A5FA),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0xFF60A5FA),
+                      blurRadius: 4,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
               Text(
                 title,
                 style: const TextStyle(
@@ -85,50 +88,59 @@ class LegendWidget extends ConsumerWidget {
                   letterSpacing: 0.3,
                 ),
               ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(5),
-                child: SizedBox(
-                  height: 12,
-                  child: Row(
-                    children: colors
-                        .map(
-                          (c) => Expanded(
-                            child: Container(color: c),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 5),
-              SizedBox(
-                height: 14,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    return Stack(
-                      children: labels.map((entry) {
-                        final leftPos = (width * entry.value) - 20;
-                        return Positioned(
-                          left: leftPos.clamp(0.0, width - 40),
-                          child: Text(
-                            entry.key,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Colors.white70,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    );
-                  },
-                ),
-              ),
             ],
           ),
-        ),
+          const SizedBox(height: 7),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.2),
+                width: 0.8,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: SizedBox(
+                height: 12,
+                child: Row(
+                  children: colors
+                      .map(
+                        (c) => Expanded(
+                          child: Container(color: c),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
+          SizedBox(
+            height: 14,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                return Stack(
+                  children: labels.map((entry) {
+                    final leftPos = (width * entry.value) - 20;
+                    return Positioned(
+                      left: leftPos.clamp(0.0, width - 40),
+                      child: Text(
+                        entry.key,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

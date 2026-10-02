@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,9 +21,48 @@ class FavoritesScreen extends ConsumerStatefulWidget {
   ConsumerState<FavoritesScreen> createState() => _FavoritesScreenState();
 }
 
-class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
+class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
+    with SingleTickerProviderStateMixin {
   final Map<int, Future<PrecipPointResult?>> _precipFutures = {};
   bool _isLocating = false;
+  late final AnimationController _entranceController;
+  late final Animation<double> _entranceFade;
+  late final Animation<Offset> _headerSlide;
+  late final Animation<Offset> _listSlide;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _entranceFade = CurvedAnimation(
+      parent: _entranceController,
+      curve: Curves.easeOut,
+    );
+    _headerSlide = Tween<Offset>(
+      begin: const Offset(0.0, -0.06),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _entranceController,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+    ));
+    _listSlide = Tween<Offset>(
+      begin: const Offset(0.0, 0.04),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _entranceController,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+    ));
+    _entranceController.forward();
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    super.dispose();
+  }
 
   Future<PrecipPointResult?> _getPrecipForFavorite(FavoriteLocation fav) {
     if (!_precipFutures.containsKey(fav.id)) {
@@ -277,31 +317,38 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
     final isWide = MediaQuery.of(context).size.width >= 720;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1319),
-      body: Stack(
-        children: [
-          // Background soft ambient blur spots
-          Positioned(
-            top: -60,
-            right: -60,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF007AFF).withValues(alpha: 0.08),
+      backgroundColor: const Color(0x99121720),
+      body: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Stack(
+            children: [
+            // Background soft ambient blur spots
+            Positioned(
+              top: -60,
+              right: -60,
+              child: Container(
+                width: 260,
+                height: 260,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF007AFF).withValues(alpha: 0.08),
+                ),
               ),
             ),
-          ),
 
-          // Main Scrollable Content
-          SafeArea(
-            child: Column(
-              children: [
-                // 1. Cupertino Frosted Glass Navigation Bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                  child: CupertinoGlassContainer(
+            // Main Scrollable Content
+            SafeArea(
+              child: Column(
+                children: [
+                  // 1. Cupertino Frosted Glass Navigation Bar
+                  SlideTransition(
+                    position: _headerSlide,
+                    child: FadeTransition(
+                      opacity: _entranceFade,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                        child: CupertinoGlassContainer(
                     height: 58,
                     borderRadius: 18,
                     blurSigma: 24,
@@ -375,17 +422,23 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                       color: Color(0xFF60A5FA),
                                       size: 18,
                                     ),
-                            ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
+            ),
+          ),
 
-                // 2. Favorites List or Empty State
-                Expanded(
-                  child: favoritesAsync.when(
+                  // 2. Favorites List or Empty State
+                  Expanded(
+                    child: SlideTransition(
+                      position: _listSlide,
+                      child: FadeTransition(
+                        opacity: _entranceFade,
+                        child: favoritesAsync.when(
                     data: (favorites) {
                       if (favorites.isEmpty) {
                         return Center(
@@ -480,12 +533,15 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                               ),
                                             ),
                                             const SizedBox(width: 8),
-                                            const Text(
-                                              'Obtenint ubicació...',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
+                                            const Flexible(
+                                              child: Text(
+                                                'Obtenint ubicació...',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
                                           ] else ...[
@@ -495,12 +551,15 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                               color: Colors.white,
                                             ),
                                             const SizedBox(width: 8),
-                                            const Text(
-                                              'Afegir la meva ubicació',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
+                                            const Flexible(
+                                              child: Text(
+                                                'Afegir la meva ubicació',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
                                           ],
@@ -528,7 +587,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                   gridDelegate:
                                       const SliverGridDelegateWithMaxCrossAxisExtent(
                                     maxCrossAxisExtent: 460,
-                                    mainAxisExtent: 156,
+                                    mainAxisExtent: 204,
                                     crossAxisSpacing: 12,
                                     mainAxisSpacing: 12,
                                   ),
@@ -559,12 +618,16 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    );
+    ],
+  ),
+),
+),
+);
   }
 
   Widget _buildFavoriteCard(
@@ -694,16 +757,11 @@ class _FavoriteItemCard extends StatelessWidget {
                       ),
                       if (favorite.note != null && favorite.note!.isNotEmpty) ...[
                         const SizedBox(height: 6),
-                        Container(
+                        CupertinoCrystalPill(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.1),
-                              width: 0.6,
-                            ),
-                          ),
+                          backgroundColor: Colors.white.withValues(alpha: 0.08),
+                          borderColor: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: 8,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -780,16 +838,26 @@ class _FavoriteItemCard extends StatelessWidget {
             const SizedBox(height: 10),
 
             // Live Weather Status Capsule & Coordinates Row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                // Coordinates
-                Text(
-                  '${favorite.latitude.toStringAsFixed(3)}° N, ${favorite.longitude.toStringAsFixed(3)}° E',
-                  style: const TextStyle(
-                    color: Colors.white38,
-                    fontSize: 11,
-                    letterSpacing: 0.1,
+                // Coordinates pill badge
+                CupertinoCrystalPill(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  backgroundColor: Colors.white.withValues(alpha: 0.05),
+                  borderColor: Colors.white.withValues(alpha: 0.09),
+                  borderRadius: 8,
+                  child: Text(
+                    '${favorite.latitude.toStringAsFixed(3)}° N, ${favorite.longitude.toStringAsFixed(3)}° E',
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontSize: 11,
+                      letterSpacing: 0.1,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
 
@@ -798,12 +866,11 @@ class _FavoriteItemCard extends StatelessWidget {
                   future: precipFuture,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return Container(
+                      return CupertinoCrystalPill(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                        backgroundColor: Colors.white.withValues(alpha: 0.06),
+                        borderColor: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: 8,
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -827,12 +894,11 @@ class _FavoriteItemCard extends StatelessWidget {
 
                     final result = snapshot.data;
                     if (result == null) {
-                      return Container(
+                      return CupertinoCrystalPill(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                        backgroundColor: Colors.white.withValues(alpha: 0.06),
+                        borderColor: Colors.white.withValues(alpha: 0.1),
+                        borderRadius: 8,
                         child: const Text(
                           'Sense dades',
                           style: TextStyle(color: Colors.white38, fontSize: 11),
@@ -843,29 +909,16 @@ class _FavoriteItemCard extends StatelessWidget {
                     final total = result.totalMm;
                     final hasRain = total > 0.05;
 
-                    return Container(
+                    return CupertinoCrystalPill(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: hasRain
-                            ? const Color(0xFF007AFF).withValues(alpha: 0.22)
-                            : Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: hasRain
-                              ? const Color(0xFF007AFF).withValues(alpha: 0.6)
-                              : Colors.white.withValues(alpha: 0.12),
-                          width: 0.8,
-                        ),
-                        boxShadow: hasRain
-                            ? [
-                                BoxShadow(
-                                  color: const Color(0xFF007AFF).withValues(alpha: 0.3),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ]
-                            : null,
-                      ),
+                      backgroundColor: hasRain
+                          ? const Color(0xFF007AFF).withValues(alpha: 0.22)
+                          : Colors.white.withValues(alpha: 0.08),
+                      borderColor: hasRain
+                          ? const Color(0xFF007AFF).withValues(alpha: 0.6)
+                          : Colors.white.withValues(alpha: 0.12),
+                      glowColor: hasRain ? const Color(0xFF007AFF) : null,
+                      borderRadius: 10,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

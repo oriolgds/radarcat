@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../providers/favorites_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/search_providers.dart';
+import 'cupertino_glass.dart';
 
 class PrecipBottomSheet extends ConsumerWidget {
   const PrecipBottomSheet({super.key});
@@ -39,205 +38,197 @@ class PrecipBottomSheet extends ConsumerWidget {
       alignment: Alignment.bottomCenter,
       child: Padding(
         padding: const EdgeInsets.only(left: 16, right: 16, bottom: 96),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(maxWidth: 420),
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: const Color(0x99161D26),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: CupertinoGlassContainer(
+          width: double.infinity,
+          constraints: const BoxConstraints(maxWidth: 420),
+          borderRadius: 22,
+          blurSigma: 24,
+          padding: const EdgeInsets.all(18),
+          backgroundColor: const Color(0x99161D26),
+          borderColor: Colors.white.withValues(alpha: 0.18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Text('💧 ', style: TextStyle(fontSize: 18)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (state.locationName != null &&
+                                  state.locationName!.isNotEmpty)
+                                Text(
+                                  state.locationName!,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              Text(
+                                'Precipitació acumulada',
+                                style: TextStyle(
+                                  fontSize: state.locationName != null
+                                      ? 12
+                                      : 14,
+                                  fontWeight: state.locationName != null
+                                      ? FontWeight.w500
+                                      : FontWeight.w700,
+                                  color: state.locationName != null
+                                      ? Colors.white60
+                                      : Colors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            const Text('💧 ', style: TextStyle(fontSize: 18)),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (state.locationName != null &&
-                                      state.locationName!.isNotEmpty)
-                                    Text(
-                                      state.locationName!,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  Text(
-                                    'Precipitació acumulada',
-                                    style: TextStyle(
-                                      fontSize: state.locationName != null
-                                          ? 12
-                                          : 14,
-                                      fontWeight: state.locationName != null
-                                          ? FontWeight.w500
-                                          : FontWeight.w700,
-                                      color: state.locationName != null
-                                          ? Colors.white60
-                                          : Colors.white,
+                      if (point != null)
+                        CupertinoCrystalPill(
+                          padding: const EdgeInsets.all(7),
+                          borderRadius: 18,
+                          backgroundColor: isFavorite
+                              ? const Color(0xFFF5A623).withValues(alpha: 0.22)
+                              : Colors.white.withValues(alpha: 0.08),
+                          borderColor: isFavorite
+                              ? const Color(0xFFF5A623).withValues(alpha: 0.5)
+                              : Colors.white.withValues(alpha: 0.16),
+                          glowColor: isFavorite ? const Color(0xFFF5A623) : null,
+                          onTap: () async {
+                            String name;
+                            String displayName;
+                            if (state.locationName != null &&
+                                state.locationName!.isNotEmpty) {
+                              name = state.locationName!;
+                              displayName = state.locationName!;
+                            } else {
+                              final searchUseCase = ref.read(
+                                searchLocationUseCaseProvider,
+                              );
+                              final resolved = await searchUseCase
+                                  .reverseGeocode(
+                                    point.latitude,
+                                    point.longitude,
+                                  );
+                              name = resolved.name;
+                              displayName = resolved.displayName;
+                            }
+                            final added = await favoritesController
+                                .toggleFavorite(
+                                  name: name,
+                                  displayName: displayName,
+                                  latitude: point.latitude,
+                                  longitude: point.longitude,
+                                );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: const Color(0xF218202A),
+                                  content: Text(
+                                    added
+                                        ? 'Afegit "$name" als preferits'
+                                        : 'Eliminat "$name" dels preferits',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (point != null)
-                            IconButton(
-                              icon: Icon(
-                                isFavorite
-                                    ? Icons.star_rounded
-                                    : Icons.star_border_rounded,
-                                size: 24,
-                                color: isFavorite
-                                    ? const Color(0xFFF5A623)
-                                    : Colors.white70,
-                              ),
-                              tooltip: isFavorite
-                                  ? 'Elimina de preferits'
-                                  : 'Desa com a preferit',
-                              splashRadius: 22,
-                              onPressed: () async {
-                                String name;
-                                String displayName;
-                                if (state.locationName != null &&
-                                    state.locationName!.isNotEmpty) {
-                                  name = state.locationName!;
-                                  displayName = state.locationName!;
-                                } else {
-                                  final searchUseCase = ref.read(
-                                    searchLocationUseCaseProvider,
-                                  );
-                                  final resolved = await searchUseCase
-                                      .reverseGeocode(
-                                        point.latitude,
-                                        point.longitude,
-                                      );
-                                  name = resolved.name;
-                                  displayName = resolved.displayName;
-                                }
-                                final added = await favoritesController
-                                    .toggleFavorite(
-                                      name: name,
-                                      displayName: displayName,
-                                      latitude: point.latitude,
-                                      longitude: point.longitude,
-                                    );
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      backgroundColor: const Color(0xF218202A),
-                                      content: Text(
-                                        added
-                                            ? 'Afegit "$name" als preferits'
-                                            : 'Eliminat "$name" dels preferits',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                      duration: const Duration(seconds: 2),
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                        side: const BorderSide(
-                                          color: Colors.white24,
-                                          width: 0.8,
-                                        ),
-                                      ),
+                                  duration: const Duration(seconds: 2),
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                    side: const BorderSide(
+                                      color: Colors.white24,
+                                      width: 0.8,
                                     ),
-                                  );
-                                }
-                              },
-                            ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              size: 22,
-                              color: Colors.white70,
-                            ),
-                            splashRadius: 22,
-                            onPressed: () => notifier.clear(),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                          child: Icon(
+                            isFavorite
+                                ? Icons.star_rounded
+                                : Icons.star_border_rounded,
+                            size: 19,
+                            color: isFavorite
+                                ? const Color(0xFFF5A623)
+                                : Colors.white70,
                           ),
-                        ],
+                        ),
+                      const SizedBox(width: 8),
+                      CupertinoCrystalPill(
+                        padding: const EdgeInsets.all(7),
+                        borderRadius: 18,
+                        backgroundColor: Colors.white.withValues(alpha: 0.08),
+                        borderColor: Colors.white.withValues(alpha: 0.16),
+                        onTap: () => notifier.clear(),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: Colors.white70,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-
-                  if (state.isLoading) ...[
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(
-                        child: Column(
-                          children: [
-                            SizedBox(
-                              width: 32,
-                              height: 32,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 3,
-                                color: Color(0xFF0084FF),
-                              ),
-                            ),
-                            SizedBox(height: 12),
-                            Text(
-                              'Analitzant 11 imatges del radar...',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ] else if (state.errorMessage != null) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text(
-                        state.errorMessage!,
-                        style: const TextStyle(
-                          color: Color(0xFFFF6B6B),
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                  ] else if (state.result != null) ...[
-                    _buildResultView(state.result!),
-                  ],
                 ],
               ),
-            ),
+              const SizedBox(height: 12),
+
+              if (state.isLoading) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: Color(0xFF0084FF),
+                          ),
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'Analitzant 11 imatges del radar...',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ] else if (state.errorMessage != null) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  child: Text(
+                    state.errorMessage!,
+                    style: const TextStyle(
+                      color: Color(0xFFFF6B6B),
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ] else if (state.result != null) ...[
+                _buildResultView(state.result!),
+              ],
+            ],
           ),
         ),
       ),
@@ -271,9 +262,19 @@ class PrecipBottomSheet extends ConsumerWidget {
               ),
             ),
             const Spacer(),
-            Text(
-              'Última hora${res.incomplete ? ' · dades parcials' : ''}',
-              style: const TextStyle(fontSize: 11.5, color: Colors.white54),
+            CupertinoCrystalPill(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              borderRadius: 8,
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              borderColor: Colors.white.withValues(alpha: 0.16),
+              child: Text(
+                'Última hora${res.incomplete ? ' · dades parcials' : ''}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white70,
+                ),
+              ),
             ),
           ],
         ),

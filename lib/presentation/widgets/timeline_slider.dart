@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_constants.dart';
@@ -194,27 +193,15 @@ class TimelineSlider extends ConsumerWidget {
         ? currentFrame.formattedDisplay
         : (state.isLoading ? 'Cercant dades...' : (state.errorMessage ?? 'Sense dades'));
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-          decoration: BoxDecoration(
-            color: const Color(0x99161D26),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 1.0),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+    return CupertinoGlassContainer(
+      borderRadius: 22,
+      blurSigma: 24,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      backgroundColor: const Color(0x99161D26),
+      borderColor: Colors.white.withValues(alpha: 0.18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
               // Row 1: Header (Play/Pause button, Time & Context Badge, Live / Jump-to-Now button)
               Row(
                 children: [
@@ -292,16 +279,11 @@ class TimelineSlider extends ConsumerWidget {
                         ),
                         if (state.isWaitingToPlay) ...[
                           const SizedBox(width: 8),
-                          Container(
+                          CupertinoCrystalPill(
                             padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0084FF).withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: const Color(0xFF0084FF).withValues(alpha: 0.5),
-                                width: 0.8,
-                              ),
-                            ),
+                            backgroundColor: const Color(0xFF0084FF).withValues(alpha: 0.18),
+                            borderColor: const Color(0xFF0084FF).withValues(alpha: 0.5),
+                            borderRadius: 6,
                             child: Text(
                               'CARREGANT ${(state.preloadProgress * 100).round()}%',
                               style: const TextStyle(
@@ -314,20 +296,16 @@ class TimelineSlider extends ConsumerWidget {
                           ),
                         ] else if (offsetBadgeText.isNotEmpty) ...[
                           const SizedBox(width: 8),
-                          Container(
+                          CupertinoCrystalPill(
                             padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isPrediction
-                                  ? const Color(0x33A855F7)
-                                  : Colors.white.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: isPrediction
-                                    ? const Color(0x80A855F7)
-                                    : Colors.white24,
-                                width: 0.8,
-                              ),
-                            ),
+                            backgroundColor: isPrediction
+                                ? const Color(0x33A855F7)
+                                : Colors.white.withValues(alpha: 0.1),
+                            borderColor: isPrediction
+                                ? const Color(0x80A855F7)
+                                : Colors.white24,
+                            glowColor: isPrediction ? const Color(0xFFA855F7) : null,
+                            borderRadius: 6,
                             child: Text(
                               offsetBadgeText,
                               style: TextStyle(
@@ -347,56 +325,44 @@ class TimelineSlider extends ConsumerWidget {
                   if (hasFrames && !isAtNow && lastObsIdx != -1)
                     Tooltip(
                       message: 'Tornar al moment actual',
-                      child: BouncyPressable(
-                        scaleDown: 0.92,
+                      child: CupertinoCrystalPill(
                         onTap: () {
                           if (state.isPlaying) notifier.togglePlay(false);
                           notifier.setIndex(lastObsIdx);
                         },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: const Color(0xFF007AFF).withValues(alpha: 0.7),
-                              width: 1.0,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.22),
+                        borderColor: const Color(0xFF007AFF).withValues(alpha: 0.7),
+                        glowColor: const Color(0xFF007AFF),
+                        borderRadius: 20,
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.replay_rounded,
+                              size: 14,
+                              color: Color(0xFF60A5FA),
                             ),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.replay_rounded,
-                                size: 14,
-                                color: Color(0xFF60A5FA),
+                            SizedBox(width: 5),
+                            Text(
+                              'Ara',
+                              style: TextStyle(
+                                color: Color(0xFF90CAF9),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.3,
                               ),
-                              SizedBox(width: 5),
-                              Text(
-                                'Ara',
-                                style: TextStyle(
-                                  color: Color(0xFF90CAF9),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.3,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     )
                   else if (isAtNow)
-                    Container(
+                    CupertinoCrystalPill(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF007AFF).withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFF007AFF).withValues(alpha: 0.45),
-                          width: 0.8,
-                        ),
-                      ),
+                      backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.16),
+                      borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                      borderRadius: 20,
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -445,6 +411,7 @@ class TimelineSlider extends ConsumerWidget {
                   value: hasFrames
                       ? state.currentIndex.toDouble().clamp(0.0, (state.frames.length - 1).toDouble())
                       : 0.0,
+                  allowedInteraction: SliderInteraction.slideThumb,
                   min: 0.0,
                   max: hasFrames
                       ? (state.frames.length - 1).toDouble()
@@ -519,8 +486,6 @@ class TimelineSlider extends ConsumerWidget {
                 ),
             ],
           ),
-        ),
-      ),
     );
   }
 }

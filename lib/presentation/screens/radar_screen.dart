@@ -138,7 +138,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
   Future<void> _openFavorites() async {
     final selectedFav = await Navigator.of(context).push<FavoriteLocation?>(
-      MaterialPageRoute(builder: (_) => const FavoritesScreen()),
+      LiquidPageRoute(builder: (_) => const FavoritesScreen()),
     );
 
     if (selectedFav != null && mounted) {

@@ -125,6 +125,18 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
     state = state.copyWith(accumRainOpacity: val.clamp(0.0, 1.0));
   }
 
+  void resetOpacitiesAndSizes() {
+    state = state.copyWith(
+      radarOpacity: 0.8,
+      satelliteOpacity: 0.85,
+      comarquesOpacity: 0.6,
+      municipisOpacity: 0.4,
+      textOpacity: 0.9,
+      textSize: 11.0,
+    );
+    _saveToPrefs();
+  }
+
   void toggleSatellite() {
     state = state.copyWith(satelliteEnabled: !state.satelliteEnabled);
     _saveToPrefs();

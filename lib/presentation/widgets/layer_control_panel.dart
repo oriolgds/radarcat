@@ -257,58 +257,109 @@ class LayerControlPanel extends ConsumerWidget {
 
                   const SizedBox(height: 22),
 
-                  // 3. Opacities Inset Group
-                  const _CupertinoSectionTitle(title: 'OPACITATS I MIDES'),
+                  // 3. Opacities Inset Group with Global and Per-Slider Reset
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const _CupertinoSectionTitle(title: 'OPACITATS I MIDES'),
+                      BouncyPressable(
+                        scaleDown: 0.92,
+                        onTap: () => settingsNotifier.resetOpacitiesAndSizes(),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFF007AFF).withValues(alpha: 0.3),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.arrow_counterclockwise,
+                                size: 12,
+                                color: Color(0xFF60A5FA),
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Restablir',
+                                style: TextStyle(
+                                  color: Color(0xFF60A5FA),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   CupertinoInsetGroup(
                     children: [
                       _CupertinoGroupedSlider(
                         label: 'Opacitat Radar',
                         value: settings.radarOpacity,
+                        defaultValue: 0.8,
                         displayValue: '${(settings.radarOpacity * 100).round()}%',
                         onChanged: (v) => settingsNotifier.setRadarOpacity(v),
+                        onReset: () => settingsNotifier.setRadarOpacity(0.8),
                       ),
                       if (settings.satelliteEnabled) ...[
                         const CupertinoHairlineDivider(indent: 16),
                         _CupertinoGroupedSlider(
                           label: 'Opacitat Satèl·lit',
                           value: settings.satelliteOpacity,
+                          defaultValue: 0.85,
                           displayValue: '${(settings.satelliteOpacity * 100).round()}%',
                           onChanged: (v) => settingsNotifier.setSatelliteOpacity(v),
+                          onReset: () => settingsNotifier.setSatelliteOpacity(0.85),
                         ),
                       ],
                       const CupertinoHairlineDivider(indent: 16),
                       _CupertinoGroupedSlider(
                         label: 'Opacitat Comarques',
                         value: settings.comarquesOpacity,
+                        defaultValue: 0.6,
                         displayValue: '${(settings.comarquesOpacity * 100).round()}%',
                         onChanged: (v) => settingsNotifier.setComarquesOpacity(v),
+                        onReset: () => settingsNotifier.setComarquesOpacity(0.6),
                       ),
                       if (settings.showMunicipis) ...[
                         const CupertinoHairlineDivider(indent: 16),
                         _CupertinoGroupedSlider(
                           label: 'Opacitat Municipis',
                           value: settings.municipisOpacity,
+                          defaultValue: 0.4,
                           displayValue: '${(settings.municipisOpacity * 100).round()}%',
                           onChanged: (v) => settingsNotifier.setMunicipisOpacity(v),
+                          onReset: () => settingsNotifier.setMunicipisOpacity(0.4),
                         ),
                       ],
                       const CupertinoHairlineDivider(indent: 16),
                       _CupertinoGroupedSlider(
                         label: 'Opacitat Text',
                         value: settings.textOpacity,
+                        defaultValue: 0.9,
                         displayValue: '${(settings.textOpacity * 100).round()}%',
                         onChanged: (v) => settingsNotifier.setTextOpacity(v),
+                        onReset: () => settingsNotifier.setTextOpacity(0.9),
                       ),
                       const CupertinoHairlineDivider(indent: 16),
                       _CupertinoGroupedSlider(
                         label: 'Mida Text Comarques',
                         value: (settings.textSize - 6.0) / (24.0 - 6.0),
+                        defaultValue: (11.0 - 6.0) / (24.0 - 6.0),
                         displayValue: '${settings.textSize.round()} px',
                         onChanged: (v) {
                           final size = 6.0 + v * (24.0 - 6.0);
                           settingsNotifier.setTextSize(size);
                         },
+                        onReset: () => settingsNotifier.setTextSize(11.0),
                       ),
                     ],
                   ),
@@ -558,18 +609,26 @@ class _LayerActionTile extends StatelessWidget {
 class _CupertinoGroupedSlider extends StatelessWidget {
   final String label;
   final double value;
+  final double? defaultValue;
   final String displayValue;
   final ValueChanged<double> onChanged;
+  final VoidCallback? onReset;
 
   const _CupertinoGroupedSlider({
     required this.label,
     required this.value,
+    this.defaultValue,
     required this.displayValue,
     required this.onChanged,
+    this.onReset,
   });
 
   @override
   Widget build(BuildContext context) {
+    final showReset = onReset != null &&
+        defaultValue != null &&
+        (value - defaultValue!).abs() > 0.005;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       child: Column(
@@ -587,13 +646,44 @@ class _CupertinoGroupedSlider extends StatelessWidget {
                   letterSpacing: -0.2,
                 ),
               ),
-              Text(
-                displayValue,
-                style: const TextStyle(
-                  color: Color(0xFF60A5FA),
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    displayValue,
+                    style: const TextStyle(
+                      color: Color(0xFF60A5FA),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (showReset) ...[
+                    const SizedBox(width: 8),
+                    BouncyPressable(
+                      scaleDown: 0.88,
+                      onTap: onReset,
+                      child: Tooltip(
+                        message: 'Restablir valor',
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: const Icon(
+                            CupertinoIcons.arrow_counterclockwise,
+                            size: 12,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
@@ -612,6 +702,7 @@ class _CupertinoGroupedSlider extends StatelessWidget {
             ),
             child: Slider(
               value: value.clamp(0.0, 1.0),
+              allowedInteraction: SliderInteraction.slideThumb,
               onChanged: onChanged,
             ),
           ),

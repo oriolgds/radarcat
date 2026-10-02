@@ -78,7 +78,7 @@ void main() {
   group('LayerSettings Entity', () {
     test('copyWith updates fields while preserving defaults', () {
       const initial = LayerSettings();
-      expect(initial.radarOpacity, equals(0.50));
+      expect(initial.radarOpacity, equals(0.80));
       expect(initial.basemap, equals(BasemapType.carto));
       expect(initial.showPrediction, isTrue);
 
@@ -93,7 +93,7 @@ void main() {
       expect(updated.basemap, equals(BasemapType.google));
       expect(updated.satelliteEnabled, isTrue);
       expect(updated.showPrediction, isFalse);
-      expect(updated.comarquesOpacity, equals(0.50));
+      expect(updated.comarquesOpacity, equals(0.60));
     });
   });
 }
