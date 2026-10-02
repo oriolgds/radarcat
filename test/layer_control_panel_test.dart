@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:radarcat/domain/entities/app_entities.dart';
+import 'package:radarcat/presentation/providers/layers_providers.dart';
+import 'package:radarcat/presentation/providers/radar_providers.dart';
+import 'package:radarcat/presentation/widgets/cupertino_glass.dart';
+import 'package:radarcat/presentation/widgets/layer_control_panel.dart';
+
+void main() {
+  testWidgets('LayerControlPanel renders correctly and scrolls smoothly', (
+    tester,
+  ) async {
+    bool closed = false;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          timelineProvider.overrideWith(
+            (ref) => TimelineNotifier(ref, autoPoll: false),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: LayerControlPanel(onClose: () => closed = true)),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Verify header title
+    expect(find.text('Opcions del mapa'), findsOneWidget);
+
+    // Verify sections exist
+    expect(find.text('MAPA BASE'), findsOneWidget);
+    expect(find.text('CAPES I RADAR'), findsOneWidget);
+    expect(find.text('OPACITATS I MIDES'), findsOneWidget);
+
+    // Verify RepaintBoundary wraps the scroll view
+    final singleChildScrollViewFinder = find.byType(SingleChildScrollView);
+    expect(singleChildScrollViewFinder, findsWidgets);
+
+    // Verify vertical scrollability with drag gesture
+    final mainScrollView = singleChildScrollViewFinder.first;
+    await tester.drag(mainScrollView, const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    // After scrolling down, bottom section should be visible
+    expect(find.text('VISUALITZACIÓ'), findsOneWidget);
+    expect(find.text('Mostrar Termes Municipals'), findsOneWidget);
+
+    // Scroll back up
+    await tester.drag(mainScrollView, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(find.text('MAPA BASE'), findsOneWidget);
+
+    // Tap close button
+    expect(closed, isFalse);
+    final xmarkFinder = find.byWidgetPredicate(
+      (w) => w is Icon && w.icon?.codePoint == 0xf375, // CupertinoIcons.xmark
+    );
+    if (xmarkFinder.evaluate().isNotEmpty) {
+      await tester.tap(xmarkFinder);
+    } else {
+      await tester.tap(find.byType(BouncyPressable).first);
+    }
+    await tester.pumpAndSettle();
+    expect(closed, isTrue);
+  });
+
+  testWidgets('LayerControlPanel header vertical drag-down triggers dismiss', (
+    tester,
+  ) async {
+    bool closed = false;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          timelineProvider.overrideWith(
+            (ref) => TimelineNotifier(ref, autoPoll: false),
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(body: LayerControlPanel(onClose: () => closed = true)),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Drag down on the header
+    final headerFinder = find.text('Opcions del mapa');
+    await tester.fling(headerFinder, const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(closed, isTrue);
+  });
+
+  testWidgets(
+    'Basemap selection cards scroll horizontally and change settings',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          timelineProvider.overrideWith(
+            (ref) => TimelineNotifier(ref, autoPoll: false),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: LayerControlPanel())),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(layerSettingsProvider).basemap,
+        equals(BasemapType.carto),
+      );
+
+      // Tap OpenStreetMap card
+      final osmFinder = find.text('OpenStreetMap');
+      expect(osmFinder, findsOneWidget);
+      await tester.tap(osmFinder);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(layerSettingsProvider).basemap,
+        equals(BasemapType.osm),
+      );
+    },
+  );
+
+  testWidgets(
+    'CupertinoGlassContainer isolates glass backdrop and child into separate RepaintBoundary layers',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: CupertinoGlassContainer(
+              width: 200,
+              height: 100,
+              child: Text('Glass Content'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('Glass Content'), findsOneWidget);
+
+      // Verify RepaintBoundaries inside CupertinoGlassContainer
+      final boundaries = tester.widgetList<RepaintBoundary>(
+        find.descendant(
+          of: find.byType(CupertinoGlassContainer),
+          matching: find.byType(RepaintBoundary),
+        ),
+      );
+
+      // Must have at least 2 RepaintBoundaries: one for glass surface, one for content
+      expect(boundaries.length, greaterThanOrEqualTo(2));
+    },
+  );
+}

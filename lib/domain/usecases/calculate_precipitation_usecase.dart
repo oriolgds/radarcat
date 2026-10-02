@@ -1,5 +1,6 @@
 import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/geo_math.dart';
 import '../../data/datasources/meteocat_remote_datasource.dart';
@@ -9,16 +10,22 @@ class CalculatePrecipitationUseCase {
   final MeteocatRemoteDataSource _dataSource;
 
   CalculatePrecipitationUseCase({MeteocatRemoteDataSource? dataSource})
-      : _dataSource = dataSource ?? MeteocatRemoteDataSource();
+    : _dataSource = dataSource ?? MeteocatRemoteDataSource();
 
   Future<PrecipPointResult> execute(LatLng point) async {
-    final latestRain = await _dataSource.findLatestAvailableTimestamp(RadarMode.rain);
+    final latestRain = await _dataSource.findLatestAvailableTimestamp(
+      RadarMode.rain,
+    );
     if (latestRain == null) {
       throw Exception("No s'han trobat dades recents del radar de pluja.");
     }
 
     const z = AppConstants.radarNativeZoom; // Zoom 7
-    final tileFrac = GeoMath.latLngToTileFrac(point.latitude, point.longitude, z);
+    final tileFrac = GeoMath.latLngToTileFrac(
+      point.latitude,
+      point.longitude,
+      z,
+    );
     final xtile = tileFrac.tileX;
     final ytile = tileFrac.tileY;
     final px = tileFrac.pixelX;
@@ -28,7 +35,11 @@ class CalculatePrecipitationUseCase {
     final frameCount = AppConstants.accumFrameCount; // 11 frames = 1 hour
     final dates = <DateTime>[];
     for (var i = frameCount - 1; i >= 0; i--) {
-      dates.add(latestRain.subtract(Duration(minutes: i * AppConstants.intervalMinutes)));
+      dates.add(
+        latestRain.subtract(
+          Duration(minutes: i * AppConstants.intervalMinutes),
+        ),
+      );
     }
 
     // Fetch and process tiles concurrently
@@ -71,11 +82,15 @@ class CalculatePrecipitationUseCase {
     );
 
     // Trapezoidal numerical integration
-    final cumulative = GeoMath.integrateTrapezoidal(intensities, AppConstants.intervalMinutes);
+    final cumulative = GeoMath.integrateTrapezoidal(
+      intensities,
+      AppConstants.intervalMinutes,
+    );
     final totalMm = cumulative.isNotEmpty ? cumulative.last : 0.0;
 
     // Build 10-minute interpolated series for fl_chart
-    final totalMinutes = (frameCount - 1) * AppConstants.intervalMinutes; // 60 minutes
+    final totalMinutes =
+        (frameCount - 1) * AppConstants.intervalMinutes; // 60 minutes
     final series = <PrecipPointSeries>[];
 
     for (var t = 0; t <= totalMinutes; t += 10) {

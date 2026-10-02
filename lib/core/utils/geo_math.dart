@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:latlong2/latlong.dart';
+
 import '../constants/app_constants.dart';
 
 class TileFracCoord {
@@ -21,14 +23,12 @@ class TileFracCoord {
 class GeoMath {
   GeoMath._();
 
-  static final List<List<int>> _rainRgbList = AppConstants.rainHexColors.map((hex) {
+  static final List<List<int>> _rainRgbList = AppConstants.rainHexColors.map((
+    hex,
+  ) {
     final clean = hex.replaceAll('#', '');
     final bigint = int.parse(clean, radix: 16);
-    return [
-      (bigint >> 16) & 255,
-      (bigint >> 8) & 255,
-      bigint & 255,
-    ];
+    return [(bigint >> 16) & 255, (bigint >> 8) & 255, bigint & 255];
   }).toList();
 
   /// Converts latitude/longitude to fractional Web Mercator tile coordinates at a given zoom level.
@@ -36,7 +36,10 @@ class GeoMath {
     final n = math.pow(2.0, z).toDouble();
     final x = (lon + 180.0) / 360.0 * n;
     final latRad = lat * math.pi / 180.0;
-    final y = (1.0 - math.log(math.tan(latRad) + 1.0 / math.cos(latRad)) / math.pi) / 2.0 * n;
+    final y =
+        (1.0 - math.log(math.tan(latRad) + 1.0 / math.cos(latRad)) / math.pi) /
+        2.0 *
+        n;
     return TileFracCoord(x: x, y: y, n: n);
   }
 
@@ -178,7 +181,10 @@ class GeoMath {
 
   /// Numerical trapezoidal integration of rain intensities across frames.
   /// Result is cumulative list of mm at each frame index.
-  static List<double> integrateTrapezoidal(List<double> intensities, int intervalMinutes) {
+  static List<double> integrateTrapezoidal(
+    List<double> intensities,
+    int intervalMinutes,
+  ) {
     if (intensities.isEmpty) return [0.0];
     final cumulative = <double>[0.0];
 
@@ -191,7 +197,11 @@ class GeoMath {
   }
 
   /// Linearly interpolates cumulative mm at a specific minute offset.
-  static double interpolateCumulative(List<double> cumulative, double tMinutes, double intervalMinutes) {
+  static double interpolateCumulative(
+    List<double> cumulative,
+    double tMinutes,
+    double intervalMinutes,
+  ) {
     if (cumulative.isEmpty) return 0.0;
     if (intervalMinutes <= 0) return cumulative.last;
 

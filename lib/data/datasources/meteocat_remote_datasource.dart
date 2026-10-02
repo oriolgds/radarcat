@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/geo_math.dart';
 import '../../domain/entities/app_entities.dart';
@@ -8,16 +10,15 @@ class MeteocatRemoteDataSource {
   final Dio _dio;
 
   MeteocatRemoteDataSource({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 5),
-                receiveTimeout: const Duration(seconds: 5),
-                headers: {
-                  'User-Agent': 'RadarCAT-Flutter/1.0',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 5),
+              receiveTimeout: const Duration(seconds: 5),
+              headers: {'User-Agent': 'RadarCAT-Flutter/1.0'},
+            ),
+          );
 
   /// Checks if a tile image exists for a given timestamp.
   Future<bool> checkTileExists(String url) async {
@@ -43,11 +44,16 @@ class MeteocatRemoteDataSource {
         ? AppConstants.snowUrlTemplate
         : AppConstants.rainUrlTemplate;
 
-    final start = GeoMath.roundDownToInterval(DateTime.now(), AppConstants.intervalMinutes);
+    final start = GeoMath.roundDownToInterval(
+      DateTime.now(),
+      AppConstants.intervalMinutes,
+    );
     final candidates = <DateTime>[];
 
     for (var i = 0; i < 6; i++) {
-      candidates.add(start.subtract(Duration(minutes: i * AppConstants.intervalMinutes)));
+      candidates.add(
+        start.subtract(Duration(minutes: i * AppConstants.intervalMinutes)),
+      );
     }
 
     final results = await Future.wait(
@@ -74,14 +80,18 @@ class MeteocatRemoteDataSource {
 
   /// Finds the latest available base timestamp for advection prediction (rain only).
   /// Tests candidate base timestamps: [latestRadar], then [latestRadar - 6min].
-  Future<DateTime?> findLatestAvailableAdveccioTimestamp(DateTime latestRadar) async {
+  Future<DateTime?> findLatestAvailableAdveccioTimestamp(
+    DateTime latestRadar,
+  ) async {
     final candidates = [
       latestRadar,
       latestRadar.subtract(Duration(minutes: AppConstants.intervalMinutes)),
     ];
 
     for (final base in candidates) {
-      final testTarget = base.add(Duration(minutes: AppConstants.intervalMinutes));
+      final testTarget = base.add(
+        Duration(minutes: AppConstants.intervalMinutes),
+      );
       final testUrl = GeoMath.formatMeteocatAdveccioTileUrl(
         template: AppConstants.adveccioUrlTemplate,
         baseDateUtc: base,

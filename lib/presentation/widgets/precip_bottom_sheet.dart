@@ -105,7 +105,9 @@ class PrecipBottomSheet extends ConsumerWidget {
                           borderColor: isFavorite
                               ? const Color(0xFFF5A623).withValues(alpha: 0.5)
                               : Colors.white.withValues(alpha: 0.16),
-                          glowColor: isFavorite ? const Color(0xFFF5A623) : null,
+                          glowColor: isFavorite
+                              ? const Color(0xFFF5A623)
+                              : null,
                           onTap: () async {
                             String name;
                             String displayName;
@@ -205,10 +207,7 @@ class PrecipBottomSheet extends ConsumerWidget {
                         SizedBox(height: 12),
                         Text(
                           'Analitzant 11 imatges del radar...',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                          ),
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
                         ),
                       ],
                     ),

@@ -6,13 +6,16 @@ import 'package:radarcat/data/models/radar_frame.dart';
 import 'package:radarcat/presentation/providers/radar_providers.dart';
 import 'package:radarcat/presentation/widgets/timeline_slider.dart';
 
-class MockTimelineNotifier extends StateNotifier<TimelineState> implements TimelineNotifier {
+class MockTimelineNotifier extends StateNotifier<TimelineState>
+    implements TimelineNotifier {
   MockTimelineNotifier(super.state);
 
   @override
   void setIndex(int newIndex) {
     if (state.frames.isEmpty) return;
-    state = state.copyWith(currentIndex: newIndex.clamp(0, state.frames.length - 1));
+    state = state.copyWith(
+      currentIndex: newIndex.clamp(0, state.frames.length - 1),
+    );
   }
 
   @override
@@ -45,117 +48,108 @@ void main() {
     ),
   ];
 
-  testWidgets('TimelineSlider displays En directe badge and no jump button when at last observation frame',
-      (WidgetTester tester) async {
-    final mockNotifier = MockTimelineNotifier(
-      TimelineState(
-        frames: frames,
-        currentIndex: 2, // At "Ara"
-        isLoading: false,
-      ),
-    );
+  testWidgets(
+    'TimelineSlider displays En directe badge and no jump button when at last observation frame',
+    (WidgetTester tester) async {
+      final mockNotifier = MockTimelineNotifier(
+        TimelineState(
+          frames: frames,
+          currentIndex: 2, // At "Ara"
+          isLoading: false,
+        ),
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          timelineProvider.overrideWith((ref) => mockNotifier),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 400,
-                child: TimelineSlider(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [timelineProvider.overrideWith((ref) => mockNotifier)],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, child: TimelineSlider()),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    // Should show the En directe status badge
-    expect(find.text('En directe'), findsOneWidget);
-    // Should NOT show the jump-to-now button because we are already at Ara
-    expect(find.byIcon(Icons.replay_rounded), findsNothing);
-    // Should show range indicators with color dots
-    expect(find.text('Observació'), findsOneWidget);
-    expect(find.text('Predicció (+1h)'), findsOneWidget);
-  });
+      // Should show the En directe status badge
+      expect(find.text('En directe'), findsOneWidget);
+      // Should NOT show the jump-to-now button because we are already at Ara
+      expect(find.byIcon(Icons.replay_rounded), findsNothing);
+      // Should show range indicators with color dots
+      expect(find.text('Observació'), findsOneWidget);
+      expect(find.text('Predicció (+1h)'), findsOneWidget);
+    },
+  );
 
-  testWidgets('TimelineSlider displays intuitive Ara jump button and past offset when moved into past',
-      (WidgetTester tester) async {
-    final mockNotifier = MockTimelineNotifier(
-      TimelineState(
-        frames: frames,
-        currentIndex: 0, // 12 minutes in past
-        isLoading: false,
-      ),
-    );
+  testWidgets(
+    'TimelineSlider displays intuitive Ara jump button and past offset when moved into past',
+    (WidgetTester tester) async {
+      final mockNotifier = MockTimelineNotifier(
+        TimelineState(
+          frames: frames,
+          currentIndex: 0, // 12 minutes in past
+          isLoading: false,
+        ),
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          timelineProvider.overrideWith((ref) => mockNotifier),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 400,
-                child: TimelineSlider(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [timelineProvider.overrideWith((ref) => mockNotifier)],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, child: TimelineSlider()),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    // Jump button is visible with replay icon and "Ara" label
-    expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
-    expect(find.text('Ara'), findsOneWidget);
-    // Shows past relative offset badge -12m
-    expect(find.text('-12m'), findsOneWidget);
+      // Jump button is visible with replay icon and "Ara" label
+      expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
+      expect(find.text('Ara'), findsOneWidget);
+      // Shows past relative offset badge -12m
+      expect(find.text('-12m'), findsOneWidget);
 
-    // Tap on the Ara button
-    await tester.tap(find.byIcon(Icons.replay_rounded));
-    await tester.pump();
+      // Tap on the Ara button
+      await tester.tap(find.byIcon(Icons.replay_rounded));
+      await tester.pump();
 
-    // Notifier state should now be at index 2 (last observation)
-    expect(mockNotifier.state.currentIndex, 2);
-  });
+      // Notifier state should now be at index 2 (last observation)
+      expect(mockNotifier.state.currentIndex, 2);
+    },
+  );
 
-  testWidgets('TimelineSlider displays PRED badge and Ara button when in prediction range',
-      (WidgetTester tester) async {
-    final mockNotifier = MockTimelineNotifier(
-      TimelineState(
-        frames: frames,
-        currentIndex: 4, // Prediction frame (+12m)
-        isLoading: false,
-      ),
-    );
+  testWidgets(
+    'TimelineSlider displays PRED badge and Ara button when in prediction range',
+    (WidgetTester tester) async {
+      final mockNotifier = MockTimelineNotifier(
+        TimelineState(
+          frames: frames,
+          currentIndex: 4, // Prediction frame (+12m)
+          isLoading: false,
+        ),
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          timelineProvider.overrideWith((ref) => mockNotifier),
-        ],
-        child: const MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 400,
-                child: TimelineSlider(),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [timelineProvider.overrideWith((ref) => mockNotifier)],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, child: TimelineSlider()),
               ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    // Shows PRED. +12m badge
-    expect(find.text('PRED. +12m'), findsOneWidget);
-    // Jump button is visible
-    expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
-    expect(find.text('Ara'), findsOneWidget);
-  });
+      // Shows PRED. +12m badge
+      expect(find.text('PRED. +12m'), findsOneWidget);
+      // Jump button is visible
+      expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
+      expect(find.text('Ara'), findsOneWidget);
+    },
+  );
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/app_entities.dart';
 import '../providers/layers_providers.dart';
@@ -105,11 +106,7 @@ class LegendWidget extends ConsumerWidget {
                 height: 12,
                 child: Row(
                   children: colors
-                      .map(
-                        (c) => Expanded(
-                          child: Container(color: c),
-                        ),
-                      )
+                      .map((c) => Expanded(child: Container(color: c)))
                       .toList(),
                 ),
               ),

@@ -21,7 +21,10 @@ class MockRadarRepository implements RadarRepository {
   }
 
   @override
-  Future<List<RadarFrame>> fetchTimeline(RadarMode mode, {bool includePrediction = true}) async {
+  Future<List<RadarFrame>> fetchTimeline(
+    RadarMode mode, {
+    bool includePrediction = true,
+  }) async {
     return [RadarFrame(DateTime.utc(2026, 8, 25, 12, 0))];
   }
 }
@@ -31,14 +34,22 @@ void main() {
     dotenv.loadFromString(envString: 'CARTO=test');
   });
 
-  testWidgets('RadarCatApp smoke test renders RadarScreen', (WidgetTester tester) async {
+  testWidgets('RadarCatApp smoke test renders RadarScreen', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           radarRepositoryProvider.overrideWithValue(MockRadarRepository()),
-          timelineProvider.overrideWith((ref) => TimelineNotifier(ref, autoPoll: false)),
-          comarquesDataProvider.overrideWith((ref) async => const GeoJsonLayerData(features: [])),
-          municipisDataProvider.overrideWith((ref) async => const GeoJsonLayerData(features: [])),
+          timelineProvider.overrideWith(
+            (ref) => TimelineNotifier(ref, autoPoll: false),
+          ),
+          comarquesDataProvider.overrideWith(
+            (ref) async => const GeoJsonLayerData(features: []),
+          ),
+          municipisDataProvider.overrideWith(
+            (ref) async => const GeoJsonLayerData(features: []),
+          ),
           locationPermissionProvider.overrideWith((ref) async => false),
           favoritesStreamProvider.overrideWith((ref) => Stream.value([])),
         ],
@@ -52,9 +63,27 @@ void main() {
     expect(find.byType(RadarCatApp), findsOneWidget);
 
     final flutterMap = tester.widget<FlutterMap>(find.byType(FlutterMap));
-    expect(InteractiveFlag.hasFlag(flutterMap.options.interactionOptions.flags, InteractiveFlag.rotate), isFalse);
-    expect(InteractiveFlag.hasFlag(flutterMap.options.interactionOptions.flags, InteractiveFlag.drag), isTrue);
-    expect(InteractiveFlag.hasFlag(flutterMap.options.interactionOptions.flags, InteractiveFlag.pinchZoom), isTrue);
+    expect(
+      InteractiveFlag.hasFlag(
+        flutterMap.options.interactionOptions.flags,
+        InteractiveFlag.rotate,
+      ),
+      isFalse,
+    );
+    expect(
+      InteractiveFlag.hasFlag(
+        flutterMap.options.interactionOptions.flags,
+        InteractiveFlag.drag,
+      ),
+      isTrue,
+    );
+    expect(
+      InteractiveFlag.hasFlag(
+        flutterMap.options.interactionOptions.flags,
+        InteractiveFlag.pinchZoom,
+      ),
+      isTrue,
+    );
     expect(flutterMap.options.initialRotation, equals(0.0));
   });
 }

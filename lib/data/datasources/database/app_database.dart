@@ -25,14 +25,16 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Stream<List<FavoriteLocation>> watchAllFavorites() {
-    return (select(favoriteLocations)
-          ..orderBy([(t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc)]))
+    return (select(favoriteLocations)..orderBy([
+          (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+        ]))
         .watch();
   }
 
   Future<List<FavoriteLocation>> getAllFavorites() {
-    return (select(favoriteLocations)
-          ..orderBy([(t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc)]))
+    return (select(favoriteLocations)..orderBy([
+          (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+        ]))
         .get();
   }
 
@@ -48,10 +50,15 @@ class AppDatabase extends _$AppDatabase {
     return (delete(favoriteLocations)..where((t) => t.id.equals(id))).go();
   }
 
-  Future<FavoriteLocation?> findByCoordinates(double lat, double lon, {double tolerance = 0.005}) async {
+  Future<FavoriteLocation?> findByCoordinates(
+    double lat,
+    double lon, {
+    double tolerance = 0.005,
+  }) async {
     final list = await getAllFavorites();
     for (final fav in list) {
-      if ((fav.latitude - lat).abs() < tolerance && (fav.longitude - lon).abs() < tolerance) {
+      if ((fav.latitude - lat).abs() < tolerance &&
+          (fav.longitude - lon).abs() < tolerance) {
         return fav;
       }
     }

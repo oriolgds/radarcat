@@ -45,7 +45,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
   }
 
   void _showLayerOptions() {
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
     final isWide = MediaQuery.of(context).size.width >= 720;
     if (isLandscape || isWide) {
       setState(() => _isLayerPanelOpen = !_isLayerPanelOpen);
@@ -57,6 +58,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
+      enableDrag: false,
       builder: (context) => const LayerControlPanel(),
     );
   }
@@ -178,7 +180,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
     final isWide = MediaQuery.of(context).size.width >= 720;
     final useLateralLayout = isLandscape || isWide;
     final layerSettings = ref.watch(layerSettingsProvider);
@@ -205,7 +208,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       width: 66,
                       borderRadius: 22,
                       blurSigma: 20,
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 8,
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -214,7 +220,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                             icon: CupertinoIcons.search,
                             tooltip: 'Cerca municipis',
                             isActive: _isLandscapeSearchOpen,
-                            onPressed: () => setState(() => _isLandscapeSearchOpen = !_isLandscapeSearchOpen),
+                            onPressed: () => setState(
+                              () => _isLandscapeSearchOpen =
+                                  !_isLandscapeSearchOpen,
+                            ),
                           ),
                           const SizedBox(height: 12),
 
@@ -248,7 +257,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                             icon: CupertinoIcons.chart_bar_alt_fill,
                             tooltip: 'Llegenda de colors',
                             isActive: layerSettings.showLegend,
-                            onPressed: () => ref.read(layerSettingsProvider.notifier).toggleLegend(),
+                            onPressed: () => ref
+                                .read(layerSettingsProvider.notifier)
+                                .toggleLegend(),
                           ),
                         ],
                       ),
@@ -261,7 +272,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
               if (_isLandscapeSearchOpen)
                 SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 92, top: 12, right: 380),
+                    padding: const EdgeInsets.only(
+                      left: 92,
+                      top: 12,
+                      right: 380,
+                    ),
                     child: Align(
                       alignment: Alignment.topLeft,
                       child: ConstrainedBox(

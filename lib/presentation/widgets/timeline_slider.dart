@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../providers/radar_providers.dart';
 import 'cupertino_glass.dart';
@@ -54,7 +55,10 @@ class PredictionSliderTrackShape extends RoundedRectSliderTrackShape {
     final trackRadius = Radius.circular(trackRect.height / 2);
     final hasSplit = splitFraction > 0.0 && splitFraction < 1.0;
     final splitX = hasSplit
-        ? (trackRect.left + trackRect.width * splitFraction).clamp(trackRect.left, trackRect.right)
+        ? (trackRect.left + trackRect.width * splitFraction).clamp(
+            trackRect.left,
+            trackRect.right,
+          )
         : trackRect.right;
     final thumbX = thumbCenter.dx.clamp(trackRect.left, trackRect.right);
 
@@ -88,14 +92,24 @@ class PredictionSliderTrackShape extends RoundedRectSliderTrackShape {
         // Only observation active
         final obsActivePaint = Paint()..color = observationActiveColor;
         canvas.drawRect(
-          Rect.fromLTRB(trackRect.left, trackRect.top, thumbX, trackRect.bottom),
+          Rect.fromLTRB(
+            trackRect.left,
+            trackRect.top,
+            thumbX,
+            trackRect.bottom,
+          ),
           obsActivePaint,
         );
       } else {
         // Observation fully active up to split, then prediction active up to thumb
         final obsActivePaint = Paint()..color = observationActiveColor;
         canvas.drawRect(
-          Rect.fromLTRB(trackRect.left, trackRect.top, splitX, trackRect.bottom),
+          Rect.fromLTRB(
+            trackRect.left,
+            trackRect.top,
+            splitX,
+            trackRect.bottom,
+          ),
           obsActivePaint,
         );
 
@@ -168,17 +182,24 @@ class TimelineSlider extends ConsumerWidget {
     final isPrediction = currentFrame?.isPrediction ?? false;
     final hasPredictionFrames = state.frames.any((f) => f.isPrediction);
     final lastObsIdx = state.lastObservationIndex;
-    final isAtNow = hasFrames && lastObsIdx != -1 && state.currentIndex == lastObsIdx;
+    final isAtNow =
+        hasFrames && lastObsIdx != -1 && state.currentIndex == lastObsIdx;
 
-    final splitFraction = (hasPredictionFrames && lastObsIdx != -1 && totalCount > 1)
+    final splitFraction =
+        (hasPredictionFrames && lastObsIdx != -1 && totalCount > 1)
         ? (lastObsIdx / (totalCount - 1)).clamp(0.0, 1.0)
         : 1.0;
 
-    final lastObsFrame = (hasFrames && lastObsIdx >= 0 && lastObsIdx < state.frames.length)
+    final lastObsFrame =
+        (hasFrames && lastObsIdx >= 0 && lastObsIdx < state.frames.length)
         ? state.frames[lastObsIdx]
         : null;
 
-    final pastOffsetMinutes = (!isPrediction && !isAtNow && lastObsFrame != null && currentFrame != null)
+    final pastOffsetMinutes =
+        (!isPrediction &&
+            !isAtNow &&
+            lastObsFrame != null &&
+            currentFrame != null)
         ? lastObsFrame.dateUtc.difference(currentFrame.dateUtc).inMinutes
         : null;
 
@@ -191,7 +212,9 @@ class TimelineSlider extends ConsumerWidget {
 
     final displayTime = currentFrame != null
         ? currentFrame.formattedDisplay
-        : (state.isLoading ? 'Cercant dades...' : (state.errorMessage ?? 'Sense dades'));
+        : (state.isLoading
+              ? 'Cercant dades...'
+              : (state.errorMessage ?? 'Sense dades'));
 
     return CupertinoGlassContainer(
       borderRadius: 22,
@@ -202,290 +225,319 @@ class TimelineSlider extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-              // Row 1: Header (Play/Pause button, Time & Context Badge, Live / Jump-to-Now button)
-              Row(
-                children: [
-                  // Play/Pause button with BouncyPressable spring scale
-                  BouncyPressable(
-                    scaleDown: 0.90,
-                    onTap: hasFrames ? () => notifier.togglePlay() : null,
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: hasFrames
-                            ? (state.isPlaying
-                                ? const Color(0xFF007AFF)
-                                : (state.isWaitingToPlay
+          // Row 1: Header (Play/Pause button, Time & Context Badge, Live / Jump-to-Now button)
+          Row(
+            children: [
+              // Play/Pause button with BouncyPressable spring scale
+              BouncyPressable(
+                scaleDown: 0.90,
+                onTap: hasFrames ? () => notifier.togglePlay() : null,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: hasFrames
+                        ? (state.isPlaying
+                              ? const Color(0xFF007AFF)
+                              : (state.isWaitingToPlay
                                     ? const Color(0xFF1E3A5F)
                                     : Colors.white.withValues(alpha: 0.14)))
-                            : Colors.white10,
-                        border: Border.all(
-                          color: state.isPlaying
-                              ? const Color(0xFF60A5FA)
-                              : (state.isWaitingToPlay
-                                  ? const Color(0xFF007AFF)
-                                  : Colors.white24),
-                          width: 1.0,
-                        ),
-                        boxShadow: state.isPlaying
-                            ? [
-                                BoxShadow(
-                                  color: const Color(0xFF007AFF).withValues(alpha: 0.5),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: state.isWaitingToPlay
-                          ? const Center(
-                              child: SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.4,
-                                  color: Color(0xFF60A5FA),
-                                ),
-                              ),
-                            )
-                          : Icon(
-                              state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                              color: hasFrames ? Colors.white : Colors.white30,
-                              size: 28,
-                            ),
+                        : Colors.white10,
+                    border: Border.all(
+                      color: state.isPlaying
+                          ? const Color(0xFF60A5FA)
+                          : (state.isWaitingToPlay
+                                ? const Color(0xFF007AFF)
+                                : Colors.white24),
+                      width: 1.0,
                     ),
+                    boxShadow: state.isPlaying
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFF007AFF)
+                                  .withValues(alpha: 0.5),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : null,
                   ),
-                  const SizedBox(width: 12),
+                  child: state.isWaitingToPlay
+                      ? const Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: Color(0xFF60A5FA),
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          state.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: hasFrames ? Colors.white : Colors.white30,
+                          size: 28,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
 
-                  // Timestamp & Dynamic Context Badge (-Xm, PRED. +Xm, or CARREGANT)
-                  Expanded(
-                    child: Row(
+              // Timestamp & Dynamic Context Badge (-Xm, PRED. +Xm, or CARREGANT)
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        displayTime,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                    if (state.isWaitingToPlay) ...[
+                      const SizedBox(width: 8),
+                      CupertinoCrystalPill(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6.5,
+                          vertical: 2,
+                        ),
+                        backgroundColor: const Color(0xFF0084FF)
+                            .withValues(alpha: 0.18),
+                        borderColor: const Color(0xFF0084FF)
+                            .withValues(alpha: 0.5),
+                        borderRadius: 6,
+                        child: Text(
+                          'CARREGANT ${(state.preloadProgress * 100).round()}%',
+                          style: const TextStyle(
+                            color: Color(0xFF90CAF9),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ),
+                    ] else if (offsetBadgeText.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      CupertinoCrystalPill(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6.5,
+                          vertical: 2,
+                        ),
+                        backgroundColor: isPrediction
+                            ? const Color(0x33A855F7)
+                            : Colors.white.withValues(alpha: 0.1),
+                        borderColor: isPrediction
+                            ? const Color(0x80A855F7)
+                            : Colors.white24,
+                        glowColor: isPrediction
+                            ? const Color(0xFFA855F7)
+                            : null,
+                        borderRadius: 6,
+                        child: Text(
+                          offsetBadgeText,
+                          style: TextStyle(
+                            color: isPrediction
+                                ? const Color(0xFFD8B4FE)
+                                : Colors.white70,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              // Right side: Dedicated "Ara" jump button when moved, or "En directe" live badge
+              if (hasFrames && !isAtNow && lastObsIdx != -1)
+                Tooltip(
+                  message: 'Tornar al moment actual',
+                  child: CupertinoCrystalPill(
+                    onTap: () {
+                      if (state.isPlaying) notifier.togglePlay(false);
+                      notifier.setIndex(lastObsIdx);
+                    },
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    backgroundColor: const Color(0xFF007AFF)
+                        .withValues(alpha: 0.22),
+                    borderColor: const Color(0xFF007AFF).withValues(alpha: 0.7),
+                    glowColor: const Color(0xFF007AFF),
+                    borderRadius: 20,
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Flexible(
-                          child: Text(
-                            displayTime,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.2,
-                            ),
+                        Icon(
+                          Icons.replay_rounded,
+                          size: 14,
+                          color: Color(0xFF60A5FA),
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          'Ara',
+                          style: TextStyle(
+                            color: Color(0xFF90CAF9),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.3,
                           ),
                         ),
-                        if (state.isWaitingToPlay) ...[
-                          const SizedBox(width: 8),
-                          CupertinoCrystalPill(
-                            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                            backgroundColor: const Color(0xFF0084FF).withValues(alpha: 0.18),
-                            borderColor: const Color(0xFF0084FF).withValues(alpha: 0.5),
-                            borderRadius: 6,
-                            child: Text(
-                              'CARREGANT ${(state.preloadProgress * 100).round()}%',
-                              style: const TextStyle(
-                                color: Color(0xFF90CAF9),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ),
-                        ] else if (offsetBadgeText.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          CupertinoCrystalPill(
-                            padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                            backgroundColor: isPrediction
-                                ? const Color(0x33A855F7)
-                                : Colors.white.withValues(alpha: 0.1),
-                            borderColor: isPrediction
-                                ? const Color(0x80A855F7)
-                                : Colors.white24,
-                            glowColor: isPrediction ? const Color(0xFFA855F7) : null,
-                            borderRadius: 6,
-                            child: Text(
-                              offsetBadgeText,
-                              style: TextStyle(
-                                color: isPrediction ? const Color(0xFFD8B4FE) : Colors.white70,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
-
-                  // Right side: Dedicated "Ara" jump button when moved, or "En directe" live badge
-                  if (hasFrames && !isAtNow && lastObsIdx != -1)
-                    Tooltip(
-                      message: 'Tornar al moment actual',
-                      child: CupertinoCrystalPill(
-                        onTap: () {
-                          if (state.isPlaying) notifier.togglePlay(false);
-                          notifier.setIndex(lastObsIdx);
-                        },
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.22),
-                        borderColor: const Color(0xFF007AFF).withValues(alpha: 0.7),
-                        glowColor: const Color(0xFF007AFF),
-                        borderRadius: 20,
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.replay_rounded,
-                              size: 14,
-                              color: Color(0xFF60A5FA),
-                            ),
-                            SizedBox(width: 5),
-                            Text(
-                              'Ara',
-                              style: TextStyle(
-                                color: Color(0xFF90CAF9),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  else if (isAtNow)
-                    CupertinoCrystalPill(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.16),
-                      borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
-                      borderRadius: 20,
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _PulsingLiveDot(),
-                          SizedBox(width: 6),
-                          Text(
-                            'En directe',
-                            style: TextStyle(
-                              color: Color(0xFF90CAF9),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
-
-              // Row 2: Full-width Slider Track with custom shape
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 5.5,
-                  trackShape: PredictionSliderTrackShape(
-                    splitFraction: splitFraction,
-                    observationActiveColor: const Color(0xFF007AFF),
-                    predictionActiveColor: const Color(0xFFA855F7),
-                    observationInactiveColor: Colors.white.withValues(alpha: 0.16),
-                    predictionInactiveColor: const Color(0x38A855F7),
-                    dividerColor: Colors.white,
+                )
+              else if (isAtNow)
+                CupertinoCrystalPill(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
                   ),
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 11.5,
-                    pressedElevation: 4,
-                  ),
-                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 22),
-                  activeTrackColor: const Color(0xFF007AFF),
-                  inactiveTrackColor: Colors.white24,
-                  thumbColor: isPrediction ? const Color(0xFFA855F7) : Colors.white,
-                  overlayColor: (isPrediction ? const Color(0xFFA855F7) : const Color(0xFF007AFF))
-                      .withValues(alpha: 0.2),
-                ),
-                child: Slider(
-                  value: hasFrames
-                      ? state.currentIndex.toDouble().clamp(0.0, (state.frames.length - 1).toDouble())
-                      : 0.0,
-                  allowedInteraction: SliderInteraction.slideThumb,
-                  min: 0.0,
-                  max: hasFrames
-                      ? (state.frames.length - 1).toDouble()
-                      : (AppConstants.timelineLength - 1).toDouble(),
-                  divisions: hasFrames && state.frames.length > 1
-                      ? state.frames.length - 1
-                      : null,
-                  onChanged: hasFrames
-                      ? (val) {
-                          if (state.isPlaying) {
-                            notifier.togglePlay(false);
-                          }
-                          notifier.setIndex(val.round());
-                        }
-                      : null,
-                ),
-              ),
-
-              // Row 3: Color-coded Range Indicators (Observation & Prediction)
-              if (hasPredictionFrames)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  backgroundColor: const Color(0xFF007AFF)
+                      .withValues(alpha: 0.16),
+                  borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                  borderRadius: 20,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: Color(0xFF0084FF),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          SizedBox(width: 5),
-                          Text(
-                            'Observació',
-                            style: TextStyle(
-                              color: Color(0xFF90CAF9),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: Color(0xFFA855F7),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          SizedBox(width: 5),
-                          Text(
-                            'Predicció (+1h)',
-                            style: TextStyle(
-                              color: Color(0xFFC084FC),
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                      _PulsingLiveDot(),
+                      SizedBox(width: 6),
+                      Text(
+                        'En directe',
+                        style: TextStyle(
+                          color: Color(0xFF90CAF9),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.3,
+                        ),
                       ),
                     ],
                   ),
                 ),
             ],
           ),
+          const SizedBox(height: 4),
+
+          // Row 2: Full-width Slider Track with custom shape
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 5.5,
+              trackShape: PredictionSliderTrackShape(
+                splitFraction: splitFraction,
+                observationActiveColor: const Color(0xFF007AFF),
+                predictionActiveColor: const Color(0xFFA855F7),
+                observationInactiveColor: Colors.white.withValues(alpha: 0.16),
+                predictionInactiveColor: const Color(0x38A855F7),
+                dividerColor: Colors.white,
+              ),
+              thumbShape: const RoundSliderThumbShape(
+                enabledThumbRadius: 11.5,
+                pressedElevation: 4,
+              ),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 22),
+              activeTrackColor: const Color(0xFF007AFF),
+              inactiveTrackColor: Colors.white24,
+              thumbColor: isPrediction ? const Color(0xFFA855F7) : Colors.white,
+              overlayColor:
+                  (isPrediction
+                          ? const Color(0xFFA855F7)
+                          : const Color(0xFF007AFF))
+                      .withValues(alpha: 0.2),
+            ),
+            child: Slider(
+              value: hasFrames
+                  ? state.currentIndex.toDouble().clamp(
+                      0.0,
+                      (state.frames.length - 1).toDouble(),
+                    )
+                  : 0.0,
+              allowedInteraction: SliderInteraction.slideThumb,
+              min: 0.0,
+              max: hasFrames
+                  ? (state.frames.length - 1).toDouble()
+                  : (AppConstants.timelineLength - 1).toDouble(),
+              divisions: hasFrames && state.frames.length > 1
+                  ? state.frames.length - 1
+                  : null,
+              onChanged: hasFrames
+                  ? (val) {
+                      if (state.isPlaying) {
+                        notifier.togglePlay(false);
+                      }
+                      notifier.setIndex(val.round());
+                    }
+                  : null,
+            ),
+          ),
+
+          // Row 3: Color-coded Range Indicators (Observation & Prediction)
+          if (hasPredictionFrames)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: Color(0xFF0084FF),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      SizedBox(width: 5),
+                      Text(
+                        'Observació',
+                        style: TextStyle(
+                          color: Color(0xFF90CAF9),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: Color(0xFFA855F7),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      SizedBox(width: 5),
+                      Text(
+                        'Predicció (+1h)',
+                        style: TextStyle(
+                          color: Color(0xFFC084FC),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -530,7 +582,8 @@ class _PulsingLiveDotState extends State<_PulsingLiveDot>
             color: const Color(0xFF007AFF),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF007AFF).withValues(alpha: 0.4 + val * 0.5),
+                color: const Color(0xFF007AFF)
+                    .withValues(alpha: 0.4 + val * 0.5),
                 blurRadius: 3 + val * 5,
                 spreadRadius: val * 1.5,
               ),

@@ -25,7 +25,10 @@ void main() {
 
       // Searching "cerdanyola" finds "Cerdanyola del Vallès"
       final cerdanyola = CataloniaCitiesDataSource.searchCities('cerdanyola');
-      expect(cerdanyola.any((c) => c.shortName == 'Cerdanyola del Vallès'), isTrue);
+      expect(
+        cerdanyola.any((c) => c.shortName == 'Cerdanyola del Vallès'),
+        isTrue,
+      );
     });
 
     test('short names with 2 characters match (e.g. Vic)', () {

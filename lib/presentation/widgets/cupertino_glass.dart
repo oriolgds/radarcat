@@ -1,4 +1,5 @@
 import 'dart:ui';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -42,9 +43,7 @@ class _BouncyPressableState extends State<BouncyPressable>
     _scaleAnimation = Tween<double>(
       begin: 1.0,
       end: widget.scaleDown,
-    ).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
-    );
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
   }
 
   @override
@@ -65,7 +64,13 @@ class _BouncyPressableState extends State<BouncyPressable>
   }
 
   void _onTapCancel() {
-    if (widget.onTap != null) _controller.reverse();
+    if (widget.onTap != null) {
+      if (_controller.value < 0.25) {
+        _controller.reset();
+      } else {
+        _controller.reverse();
+      }
+    }
   }
 
   @override
@@ -77,10 +82,8 @@ class _BouncyPressableState extends State<BouncyPressable>
       onTapCancel: _onTapCancel,
       child: AnimatedBuilder(
         animation: _scaleAnimation,
-        builder: (context, child) => Transform.scale(
-          scale: _scaleAnimation.value,
-          child: child,
-        ),
+        builder: (context, child) =>
+            Transform.scale(scale: _scaleAnimation.value, child: child),
         child: widget.child,
       ),
     );
@@ -103,6 +106,7 @@ class CupertinoGlassContainer extends StatelessWidget {
   final double blurSigma;
   final List<BoxShadow>? boxShadow;
   final Gradient? borderGradient;
+  final GlassQuality quality;
 
   final Clip clipBehavior;
 
@@ -121,6 +125,7 @@ class CupertinoGlassContainer extends StatelessWidget {
     this.blurSigma = 22.0,
     this.boxShadow,
     this.borderGradient,
+    this.quality = GlassQuality.standard,
     this.clipBehavior = Clip.antiAlias,
   });
 
@@ -128,7 +133,8 @@ class CupertinoGlassContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveBg = backgroundColor ?? const Color(0x8C161E28);
     final effectiveBorder = borderColor ?? Colors.white.withValues(alpha: 0.18);
-    final effectiveShadow = boxShadow ??
+    final effectiveShadow =
+        boxShadow ??
         [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.35),
@@ -157,29 +163,58 @@ class CupertinoGlassContainer extends StatelessWidget {
         borderRadius: BorderRadius.circular(borderRadius),
         boxShadow: effectiveShadow,
       ),
-      child: AdaptiveGlass(
-        shape: glassShape,
-        settings: glassSettings,
-        quality: GlassQuality.premium,
-        useOwnLayer: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
         clipBehavior: clipBehavior,
-        child: Container(
-          width: width,
-          height: height,
-          constraints: constraints,
-          padding: padding,
-          clipBehavior: clipBehavior,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: borderGradient != null
-                ? null
-                : Border.all(
-                    color: effectiveBorder,
-                    width: borderWidth,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            // Layer 0: Isolated glass backdrop on its own GPU compositor layer
+            // When blurSigma > 0, renders AdaptiveGlass. When blurSigma <= 0, renders a high-performance solid/tinted container with zero GPU blur passes.
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: blurSigma > 0
+                    ? AdaptiveGlass(
+                        shape: glassShape,
+                        settings: glassSettings,
+                        quality: quality,
+                        useOwnLayer: true,
+                        clipBehavior: clipBehavior,
+                        child: const SizedBox.expand(),
+                      )
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: effectiveBg,
+                          borderRadius: BorderRadius.circular(borderRadius),
+                        ),
+                      ),
+              ),
+            ),
+
+            // Layer 1: Specular highlight border overlay
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(borderRadius),
+                    border: borderGradient != null
+                        ? null
+                        : Border.all(
+                            color: effectiveBorder,
+                            width: borderWidth,
+                          ),
+                    gradient: borderGradient,
                   ),
-            gradient: borderGradient,
-          ),
-          child: child,
+                ),
+              ),
+            ),
+
+            // Layer 2: Isolated child content on its own GPU compositor layer
+            // Scrolling or interacting inside child never invalidates the glass backdrop
+            RepaintBoundary(
+              child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+            ),
+          ],
         ),
       ),
     );
@@ -222,10 +257,7 @@ class CupertinoInsetGroup extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: children,
-        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
       ),
     );
 
@@ -289,7 +321,9 @@ class CupertinoSlidingPillControl<T> extends StatelessWidget {
         builder: (context, constraints) {
           final count = options.length;
           final itemWidth = (constraints.maxWidth - (count - 1) * 4) / count;
-          final selectedIndex = options.indexWhere((o) => o.value == selectedValue);
+          final selectedIndex = options.indexWhere(
+            (o) => o.value == selectedValue,
+          );
 
           return Stack(
             children: [
@@ -297,7 +331,8 @@ class CupertinoSlidingPillControl<T> extends StatelessWidget {
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutBack,
-                left: (selectedIndex >= 0 ? selectedIndex : 0) * (itemWidth + 4),
+                left:
+                    (selectedIndex >= 0 ? selectedIndex : 0) * (itemWidth + 4),
                 top: 0,
                 bottom: 0,
                 width: itemWidth,
@@ -332,16 +367,22 @@ class CupertinoSlidingPillControl<T> extends StatelessWidget {
                               Icon(
                                 option.icon,
                                 size: 18,
-                                color: isSelected ? Colors.white : Colors.white60,
+                                color: isSelected
+                                    ? Colors.white
+                                    : Colors.white60,
                               ),
                               const SizedBox(width: 8),
                             ],
                             Text(
                               option.label,
                               style: TextStyle(
-                                color: isSelected ? Colors.white : Colors.white70,
+                                color: isSelected
+                                    ? Colors.white
+                                    : Colors.white70,
                                 fontSize: 14.5,
-                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                               ),
                             ),
                           ],
@@ -407,7 +448,9 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
                   Icon(
                     icon,
                     size: 20,
-                    color: value ? (activeColor ?? const Color(0xFF007AFF)) : Colors.white54,
+                    color: value
+                        ? (activeColor ?? const Color(0xFF007AFF))
+                        : Colors.white54,
                   ),
                   const SizedBox(width: 14),
                 ],
@@ -479,7 +522,8 @@ class CupertinoGlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBg = backgroundColor ??
+    final effectiveBg =
+        backgroundColor ??
         (isActive
             ? const Color(0xFF007AFF).withValues(alpha: 0.42)
             : const Color(0x9418222E));
@@ -531,10 +575,7 @@ class CupertinoGlassIconButton extends StatelessWidget {
               height: size,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: effectiveBorder,
-                  width: 1.0,
-                ),
+                border: Border.all(color: effectiveBorder, width: 1.0),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -548,7 +589,9 @@ class CupertinoGlassIconButton extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: iconSize,
-                  color: iconColor ?? (isActive ? const Color(0xFF60A5FA) : Colors.white),
+                  color:
+                      iconColor ??
+                      (isActive ? const Color(0xFF60A5FA) : Colors.white),
                 ),
               ),
             ),
@@ -613,11 +656,7 @@ class CupertinoCrystalPill extends StatelessWidget {
     );
 
     if (onTap != null) {
-      pill = BouncyPressable(
-        scaleDown: 0.92,
-        onTap: onTap,
-        child: pill,
-      );
+      pill = BouncyPressable(scaleDown: 0.92, onTap: onTap, child: pill);
     }
 
     return pill;
@@ -634,69 +673,60 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
     super.settings,
     super.fullscreenDialog = false,
   }) : super(
-          pageBuilder: (context, animation, secondaryAnimation) => builder(context),
-          transitionDuration: const Duration(milliseconds: 380),
-          reverseTransitionDuration: const Duration(milliseconds: 300),
-          opaque: false,
-          barrierColor: const Color(0x66000000),
-          barrierDismissible: true,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Apple fluid cubic deceleration curve
-            final forwardCurve = CurvedAnimation(
-              parent: animation,
-              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-              reverseCurve: Curves.easeInCubic,
-            );
+         pageBuilder: (context, animation, secondaryAnimation) =>
+             builder(context),
+         transitionDuration: const Duration(milliseconds: 380),
+         reverseTransitionDuration: const Duration(milliseconds: 300),
+         opaque: false,
+         barrierColor: const Color(0x66000000),
+         barrierDismissible: true,
+         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+           // Apple fluid cubic deceleration curve
+           final forwardCurve = CurvedAnimation(
+             parent: animation,
+             curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+             reverseCurve: Curves.easeInCubic,
+           );
 
-            // Scale expansion from 0.92 to 1.00
-            final scaleAnimation = Tween<double>(
-              begin: 0.92,
-              end: 1.0,
-            ).animate(forwardCurve);
+           // Scale expansion from 0.92 to 1.00
+           final scaleAnimation = Tween<double>(
+             begin: 0.92,
+             end: 1.0,
+           ).animate(forwardCurve);
 
-            // Subtle vertical glide from 3% below
-            final slideAnimation = Tween<Offset>(
-              begin: const Offset(0.0, 0.03),
-              end: Offset.zero,
-            ).animate(forwardCurve);
+           // Subtle vertical glide from 3% below
+           final slideAnimation = Tween<Offset>(
+             begin: const Offset(0.0, 0.03),
+             end: Offset.zero,
+           ).animate(forwardCurve);
 
-            // Defogging opacity curve
-            final fadeAnimation = Tween<double>(
-              begin: 0.0,
-              end: 1.0,
-            ).animate(
-              CurvedAnimation(
-                parent: animation,
-                curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
-                reverseCurve: const Interval(0.35, 1.0, curve: Curves.easeIn),
-              ),
-            );
+           // Defogging opacity curve
+           final fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+             CurvedAnimation(
+               parent: animation,
+               curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+               reverseCurve: const Interval(0.35, 1.0, curve: Curves.easeIn),
+             ),
+           );
 
-            // Outgoing screen secondary depth pushback (scale 1.0 -> 0.96)
-            final secondaryScale = Tween<double>(
-              begin: 1.0,
-              end: 0.96,
-            ).animate(
-              CurvedAnimation(
-                parent: secondaryAnimation,
-                curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-              ),
-            );
+           // Outgoing screen secondary depth pushback (scale 1.0 -> 0.96)
+           final secondaryScale = Tween<double>(begin: 1.0, end: 0.96).animate(
+             CurvedAnimation(
+               parent: secondaryAnimation,
+               curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+             ),
+           );
 
-            return SlideTransition(
-              position: slideAnimation,
-              child: ScaleTransition(
-                scale: scaleAnimation,
-                child: FadeTransition(
-                  opacity: fadeAnimation,
-                  child: ScaleTransition(
-                    scale: secondaryScale,
-                    child: child,
-                  ),
-                ),
-              ),
-            );
-          },
-        );
+           return SlideTransition(
+             position: slideAnimation,
+             child: ScaleTransition(
+               scale: scaleAnimation,
+               child: FadeTransition(
+                 opacity: fadeAnimation,
+                 child: ScaleTransition(scale: secondaryScale, child: child),
+               ),
+             ),
+           );
+         },
+       );
 }
-

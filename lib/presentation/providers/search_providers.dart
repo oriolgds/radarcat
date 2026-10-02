@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
 import '../../domain/entities/app_entities.dart';
 import '../../domain/usecases/search_location_usecase.dart';
 
@@ -87,8 +89,11 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
     if (!isPinned) {
       // Pinning: add to pinnedMarkers and remove from tempMarker if same
-      final newPinned = List<SearchLocation>.from(state.pinnedMarkers)..add(updated);
-      final newTemp = (state.tempMarker?.lat == marker.lat && state.tempMarker?.lon == marker.lon)
+      final newPinned = List<SearchLocation>.from(state.pinnedMarkers)
+        ..add(updated);
+      final newTemp =
+          (state.tempMarker?.lat == marker.lat &&
+              state.tempMarker?.lon == marker.lon)
           ? null
           : state.tempMarker;
       state = state.copyWith(
@@ -101,10 +106,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
       final newPinned = state.pinnedMarkers
           .where((m) => !(m.lat == marker.lat && m.lon == marker.lon))
           .toList();
-      state = state.copyWith(
-        pinnedMarkers: newPinned,
-        tempMarker: updated,
-      );
+      state = state.copyWith(pinnedMarkers: newPinned, tempMarker: updated);
     }
   }
 
@@ -112,12 +114,11 @@ class SearchNotifier extends StateNotifier<SearchState> {
     final newPinned = state.pinnedMarkers
         .where((m) => !(m.lat == marker.lat && m.lon == marker.lon))
         .toList();
-    final isTemp = state.tempMarker?.lat == marker.lat && state.tempMarker?.lon == marker.lon;
+    final isTemp =
+        state.tempMarker?.lat == marker.lat &&
+        state.tempMarker?.lon == marker.lon;
 
-    state = state.copyWith(
-      pinnedMarkers: newPinned,
-      clearTempMarker: isTemp,
-    );
+    state = state.copyWith(pinnedMarkers: newPinned, clearTempMarker: isTemp);
   }
 
   @override
@@ -127,6 +128,8 @@ class SearchNotifier extends StateNotifier<SearchState> {
   }
 }
 
-final searchProvider = StateNotifierProvider<SearchNotifier, SearchState>((ref) {
+final searchProvider = StateNotifierProvider<SearchNotifier, SearchState>((
+  ref,
+) {
   return SearchNotifier(ref);
 });

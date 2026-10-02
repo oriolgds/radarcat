@@ -114,7 +114,10 @@ void main() {
     test('interpolateCumulative linear interpolation', () {
       final cumulative = [0.0, 2.0, 4.0, 6.0]; // intervals of 6 min
       expect(GeoMath.interpolateCumulative(cumulative, 0, 6), equals(0.0));
-      expect(GeoMath.interpolateCumulative(cumulative, 3, 6), closeTo(1.0, 0.001));
+      expect(
+        GeoMath.interpolateCumulative(cumulative, 3, 6),
+        closeTo(1.0, 0.001),
+      );
       expect(GeoMath.interpolateCumulative(cumulative, 6, 6), equals(2.0));
       expect(GeoMath.interpolateCumulative(cumulative, 18, 6), equals(6.0));
       expect(GeoMath.interpolateCumulative(cumulative, 25, 6), equals(6.0));

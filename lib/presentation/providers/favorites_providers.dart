@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../data/datasources/database/app_database.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
@@ -41,12 +42,14 @@ class FavoritesController {
   }
 
   Future<void> updateFavoriteNote(FavoriteLocation fav, String? newNote) async {
-    await _db.updateFavoriteLocation(
-      fav.copyWith(note: Value(newNote)),
-    );
+    await _db.updateFavoriteLocation(fav.copyWith(note: Value(newNote)));
   }
 
-  Future<FavoriteLocation?> findFavoriteNear(double lat, double lon, {double tolerance = 0.005}) async {
+  Future<FavoriteLocation?> findFavoriteNear(
+    double lat,
+    double lon, {
+    double tolerance = 0.005,
+  }) async {
     return _db.findByCoordinates(lat, lon, tolerance: tolerance);
   }
 

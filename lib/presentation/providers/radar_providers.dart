@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../data/datasources/cache/tile_cache_manager.dart';
 import '../../data/models/radar_frame.dart';
@@ -43,8 +45,8 @@ class TimelineState {
 
   RadarFrame? get currentFrame =>
       (frames.isNotEmpty && currentIndex >= 0 && currentIndex < frames.length)
-          ? frames[currentIndex]
-          : null;
+      ? frames[currentIndex]
+      : null;
 
   int get lastObservationIndex => frames.lastIndexWhere((f) => !f.isPrediction);
   bool get isCurrentPrediction => currentFrame?.isPrediction ?? false;
@@ -84,11 +86,8 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   int _preloadEpoch = 0;
   bool _playWhenReady = false;
 
-  TimelineNotifier(
-    this._ref, {
-    bool autoPoll = true,
-    this._autoPreload = true,
-  }) : super(const TimelineState(isLoading: true)) {
+  TimelineNotifier(this._ref, {bool autoPoll = true, this._autoPreload = true})
+    : super(const TimelineState(isLoading: true)) {
     initTimeline();
     if (autoPoll) {
       _startPolling();
@@ -104,17 +103,24 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     final settings = _ref.read(layerSettingsProvider);
     final useCase = _ref.read(fetchTimelineUseCaseProvider);
     try {
-      final frames = await useCase(mode, includePrediction: settings.showPrediction);
+      final frames = await useCase(
+        mode,
+        includePrediction: settings.showPrediction,
+      );
       if (frames.isNotEmpty) {
         final lastObsIndex = frames.lastIndexWhere((f) => !f.isPrediction);
-        final defaultIndex = lastObsIndex != -1 ? lastObsIndex : (frames.length - 1);
+        final defaultIndex = lastObsIndex != -1
+            ? lastObsIndex
+            : (frames.length - 1);
 
         final previousFrames = state.frames;
         int newIndex;
         if (previousFrames.isEmpty) {
           newIndex = defaultIndex;
         } else {
-          final prevLastObsIndex = previousFrames.lastIndexWhere((f) => !f.isPrediction);
+          final prevLastObsIndex = previousFrames.lastIndexWhere(
+            (f) => !f.isPrediction,
+          );
           final wasAtLastObs = state.currentIndex == prevLastObsIndex;
           final wasAtEnd = state.currentIndex == (previousFrames.length - 1);
           if (wasAtLastObs) {
@@ -160,16 +166,20 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
 
     final urls = <String>[];
     for (final frame in frames) {
-      final template = isSnow ? frame.snowTileUrlTemplate : frame.rainTileUrlTemplate;
+      final template = isSnow
+          ? frame.snowTileUrlTemplate
+          : frame.rainTileUrlTemplate;
       for (var x = 63; x <= 65; x++) {
         for (var yTms = 79; yTms <= 81; yTms++) {
           final zStr = '07';
           final xStr = x.toString().padLeft(3, '0');
           final yStr = yTms.toString().padLeft(3, '0');
-          urls.add(template
-              .replaceAll('{z}', zStr)
-              .replaceAll('{x}', xStr)
-              .replaceAll('{y}', yStr));
+          urls.add(
+            template
+                .replaceAll('{z}', zStr)
+                .replaceAll('{x}', xStr)
+                .replaceAll('{y}', yStr),
+          );
         }
       }
     }
@@ -222,7 +232,10 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
       final success = await refreshTimeline(mode);
       _pollDelayMs = success
           ? AppConstants.radarPollBaseMs
-          : (_pollDelayMs * 2).clamp(AppConstants.radarPollBaseMs, AppConstants.radarPollMaxMs);
+          : (_pollDelayMs * 2).clamp(
+              AppConstants.radarPollBaseMs,
+              AppConstants.radarPollMaxMs,
+            );
       _startPolling();
     });
   }
@@ -257,7 +270,11 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
 
     // If already at the end, restart from beginning
     if (state.currentIndex >= state.frames.length - 1) {
-      state = state.copyWith(currentIndex: 0, isPlaying: true, isWaitingToPlay: false);
+      state = state.copyWith(
+        currentIndex: 0,
+        isPlaying: true,
+        isWaitingToPlay: false,
+      );
     } else {
       state = state.copyWith(isPlaying: true, isWaitingToPlay: false);
     }
@@ -305,6 +322,8 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   }
 }
 
-final timelineProvider = StateNotifierProvider<TimelineNotifier, TimelineState>((ref) {
-  return TimelineNotifier(ref);
-});
+final timelineProvider = StateNotifierProvider<TimelineNotifier, TimelineState>(
+  (ref) {
+    return TimelineNotifier(ref);
+  },
+);

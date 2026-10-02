@@ -1,6 +1,7 @@
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+
 import 'layers_providers.dart';
 
 class LocationHelper {
@@ -35,7 +36,9 @@ final locationPermissionProvider = FutureProvider<bool>((ref) async {
 });
 
 final userPositionStreamProvider = StreamProvider<Position?>((ref) async* {
-  final showLocation = ref.watch(layerSettingsProvider.select((s) => s.showLocation));
+  final showLocation = ref.watch(
+    layerSettingsProvider.select((s) => s.showLocation),
+  );
   if (!showLocation) {
     yield null;
     return;
@@ -63,11 +66,14 @@ final userPositionStreamProvider = StreamProvider<Position?>((ref) async* {
 });
 
 final compassHeadingStreamProvider = StreamProvider<double?>((ref) async* {
-  final showLocation = ref.watch(layerSettingsProvider.select((s) => s.showLocation));
+  final showLocation = ref.watch(
+    layerSettingsProvider.select((s) => s.showLocation),
+  );
   if (!showLocation) {
     yield null;
     return;
   }
 
-  yield* FlutterCompass.events?.map((event) => event.heading) ?? const Stream.empty();
+  yield* FlutterCompass.events?.map((event) => event.heading) ??
+      const Stream.empty();
 });

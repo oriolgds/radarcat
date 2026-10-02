@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -19,16 +20,16 @@ class TileCacheManager {
   Completer<Directory>? _initCompleter;
 
   TileCacheManager._internal()
-      : _maxMemoryEntries = 1000,
-        _memoryCache = LinkedHashMap<String, Uint8List>(),
-        _dio = Dio(
-          BaseOptions(
-            connectTimeout: const Duration(seconds: 6),
-            receiveTimeout: const Duration(seconds: 6),
-            responseType: ResponseType.bytes,
-            validateStatus: (status) => status != null && status < 400,
-          ),
-        );
+    : _maxMemoryEntries = 1000,
+      _memoryCache = LinkedHashMap<String, Uint8List>(),
+      _dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 6),
+          receiveTimeout: const Duration(seconds: 6),
+          responseType: ResponseType.bytes,
+          validateStatus: (status) => status != null && status < 400,
+        ),
+      );
 
   Future<Directory> _getCacheDirectory() async {
     if (_cacheDir != null) return _cacheDir!;
@@ -96,7 +97,12 @@ class TileCacheManager {
       return _inFlightRequests[key];
     }
 
-    final downloadFuture = _downloadAndCache(url, key, headers: headers, sourceKey: sourceKey);
+    final downloadFuture = _downloadAndCache(
+      url,
+      key,
+      headers: headers,
+      sourceKey: sourceKey,
+    );
     _inFlightRequests[key] = downloadFuture;
 
     try {
@@ -115,10 +121,7 @@ class TileCacheManager {
     try {
       final response = await _dio.get<List<int>>(
         url,
-        options: Options(
-          headers: headers,
-          responseType: ResponseType.bytes,
-        ),
+        options: Options(headers: headers, responseType: ResponseType.bytes),
       );
 
       if (response.statusCode == 200 &&

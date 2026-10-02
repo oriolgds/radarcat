@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/app_entities.dart';
 
@@ -6,17 +7,18 @@ class NominatimRemoteDataSource {
   final Dio _dio;
 
   NominatimRemoteDataSource({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 8),
-                receiveTimeout: const Duration(seconds: 8),
-                headers: {
-                  'User-Agent': 'RadarCAT-Flutter-App/1.0',
-                  'Accept': 'application/json',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 8),
+              receiveTimeout: const Duration(seconds: 8),
+              headers: {
+                'User-Agent': 'RadarCAT-Flutter-App/1.0',
+                'Accept': 'application/json',
+              },
+            ),
+          );
 
   Future<List<SearchLocation>> searchPlaces(String query) async {
     if (query.trim().length < 3) return [];
@@ -75,7 +77,10 @@ class NominatimRemoteDataSource {
   }
 
   /// Reverse geocodes coordinates to a municipality/town name in Catalan.
-  Future<({String name, String displayName})?> reverseGeocode(double lat, double lon) async {
+  Future<({String name, String displayName})?> reverseGeocode(
+    double lat,
+    double lon,
+  ) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         'https://nominatim.openstreetmap.org/reverse',
@@ -89,7 +94,8 @@ class NominatimRemoteDataSource {
       );
       if (response.data != null) {
         final address = response.data!['address'] as Map<String, dynamic>?;
-        final name = address?['city'] ??
+        final name =
+            address?['city'] ??
             address?['town'] ??
             address?['village'] ??
             address?['municipality'] ??

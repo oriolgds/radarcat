@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+
 import '../../domain/entities/app_entities.dart';
 import '../providers/search_providers.dart';
 import 'cupertino_glass.dart';
@@ -39,10 +40,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
 
     if (location.boundingBox != null && location.boundingBox!.length == 4) {
       final b = location.boundingBox!;
-      final bounds = LatLngBounds(
-        LatLng(b[0], b[2]),
-        LatLng(b[1], b[3]),
-      );
+      final bounds = LatLngBounds(LatLng(b[0], b[2]), LatLng(b[1], b[3]));
       widget.mapController.fitCamera(
         CameraFit.bounds(
           bounds: bounds,
@@ -51,10 +49,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
         ),
       );
     } else {
-      widget.mapController.move(
-        LatLng(location.lat, location.lon),
-        13.0,
-      );
+      widget.mapController.move(LatLng(location.lat, location.lon), 13.0);
     }
   }
 
@@ -109,7 +104,11 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
                 )
               else if (_textController.text.isNotEmpty)
                 IconButton(
-                  icon: const Icon(Icons.clear_rounded, color: Colors.white60, size: 20),
+                  icon: const Icon(
+                    Icons.clear_rounded,
+                    color: Colors.white60,
+                    size: 20,
+                  ),
                   splashRadius: 20,
                   onPressed: () {
                     _textController.clear();
@@ -135,10 +134,8 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
               padding: const EdgeInsets.symmetric(vertical: 6),
               shrinkWrap: true,
               itemCount: searchState.suggestions.length,
-              separatorBuilder: (context, index) => const Divider(
-                height: 1,
-                color: Colors.white12,
-              ),
+              separatorBuilder: (context, index) =>
+                  const Divider(height: 1, color: Colors.white12),
               itemBuilder: (context, index) {
                 final item = searchState.suggestions[index];
                 return ListTile(

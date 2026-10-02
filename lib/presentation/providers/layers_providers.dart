@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../data/datasources/icgc_remote_datasource.dart';
 import '../../data/models/geojson_layer_data.dart';
 import '../../domain/entities/app_entities.dart';
@@ -44,7 +45,8 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       final showPrediction = prefs.getBool('$_prefsKey.showPrediction');
 
       state = state.copyWith(
-        basemap: basemapIndex != null && basemapIndex < BasemapType.values.length
+        basemap:
+            basemapIndex != null && basemapIndex < BasemapType.values.length
             ? BasemapType.values[basemapIndex]
             : state.basemap,
         radarOpacity: radarOpacity ?? state.radarOpacity,
@@ -68,12 +70,24 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('$_prefsKey.basemap', state.basemap.index);
       await prefs.setDouble('$_prefsKey.radarOpacity', state.radarOpacity);
-      await prefs.setDouble('$_prefsKey.satelliteOpacity', state.satelliteOpacity);
-      await prefs.setDouble('$_prefsKey.comarquesOpacity', state.comarquesOpacity);
-      await prefs.setDouble('$_prefsKey.municipisOpacity', state.municipisOpacity);
+      await prefs.setDouble(
+        '$_prefsKey.satelliteOpacity',
+        state.satelliteOpacity,
+      );
+      await prefs.setDouble(
+        '$_prefsKey.comarquesOpacity',
+        state.comarquesOpacity,
+      );
+      await prefs.setDouble(
+        '$_prefsKey.municipisOpacity',
+        state.municipisOpacity,
+      );
       await prefs.setDouble('$_prefsKey.textOpacity', state.textOpacity);
       await prefs.setDouble('$_prefsKey.textSize', state.textSize);
-      await prefs.setBool('$_prefsKey.satelliteEnabled', state.satelliteEnabled);
+      await prefs.setBool(
+        '$_prefsKey.satelliteEnabled',
+        state.satelliteEnabled,
+      );
       await prefs.setBool('$_prefsKey.cloudsOnly', state.cloudsOnly);
       await prefs.setBool('$_prefsKey.showMunicipis', state.showMunicipis);
       await prefs.setBool('$_prefsKey.showLocation', state.showLocation);
@@ -180,5 +194,5 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
 
 final layerSettingsProvider =
     StateNotifierProvider<LayerSettingsNotifier, LayerSettings>((ref) {
-  return LayerSettingsNotifier();
-});
+      return LayerSettingsNotifier();
+    });

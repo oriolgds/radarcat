@@ -56,11 +56,7 @@ void main() {
     test('watchAllFavorites emits updates reactively', () async {
       final expectation = expectLater(
         db.watchAllFavorites(),
-        emitsInOrder([
-          isEmpty,
-          hasLength(1),
-          isEmpty,
-        ]),
+        emitsInOrder([isEmpty, hasLength(1), isEmpty]),
       );
 
       await Future<void>.delayed(const Duration(milliseconds: 20));

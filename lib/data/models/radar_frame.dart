@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/geo_math.dart';
 
@@ -55,7 +56,10 @@ class RadarFrame {
 
   /// Formats the ISO string rounded for EUMETSAT satellite WMS TIME parameter.
   String get eumetsatIsoTime {
-    final rounded = GeoMath.roundDownToInterval(dateUtc, AppConstants.satelliteStepMinutes);
+    final rounded = GeoMath.roundDownToInterval(
+      dateUtc,
+      AppConstants.satelliteStepMinutes,
+    );
     return rounded.toIso8601String().replaceAll(RegExp(r'\.\d{3}Z$'), 'Z');
   }
 
@@ -64,15 +68,16 @@ class RadarFrame {
       identical(this, other) ||
       other is RadarFrame &&
           runtimeType == other.runtimeType &&
-          dateUtc.millisecondsSinceEpoch == other.dateUtc.millisecondsSinceEpoch &&
+          dateUtc.millisecondsSinceEpoch ==
+              other.dateUtc.millisecondsSinceEpoch &&
           isPrediction == other.isPrediction &&
           predictionBaseDateUtc?.millisecondsSinceEpoch ==
               other.predictionBaseDateUtc?.millisecondsSinceEpoch;
 
   @override
   int get hashCode => Object.hash(
-        dateUtc.millisecondsSinceEpoch,
-        isPrediction,
-        predictionBaseDateUtc?.millisecondsSinceEpoch,
-      );
+    dateUtc.millisecondsSinceEpoch,
+    isPrediction,
+    predictionBaseDateUtc?.millisecondsSinceEpoch,
+  );
 }

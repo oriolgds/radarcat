@@ -1,7 +1,9 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+
 import 'cache/tile_cache_manager.dart';
 import 'meteocat_tile_provider.dart' show kTransparentTileBytes;
 
@@ -9,10 +11,8 @@ import 'meteocat_tile_provider.dart' show kTransparentTileBytes;
 class CachedTileProvider extends TileProvider {
   final String sourceKey;
 
-  CachedTileProvider({
-    Map<String, String>? headers,
-    this.sourceKey = 'general',
-  }) : super(headers: headers != null ? Map<String, String>.from(headers) : {});
+  CachedTileProvider({Map<String, String>? headers, this.sourceKey = 'general'})
+    : super(headers: headers != null ? Map<String, String>.from(headers) : {});
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
@@ -29,7 +29,8 @@ class CachedTileProvider extends TileProvider {
   String getTileUrl(TileCoordinates coordinates, TileLayer options) {
     var url = options.urlTemplate ?? '';
     if (options.subdomains.isNotEmpty) {
-      final index = (coordinates.x + coordinates.y).abs() % options.subdomains.length;
+      final index =
+          (coordinates.x + coordinates.y).abs() % options.subdomains.length;
       url = url.replaceAll('{s}', options.subdomains[index]);
     }
     final isRetina = options.resolvedRetinaMode == RetinaMode.server;
@@ -67,9 +68,7 @@ class CachedTileImageProvider extends ImageProvider<CachedTileImageProvider> {
       codec: _loadAsync(key, decode),
       scale: 1.0,
       debugLabel: key.url,
-      informationCollector: () => [
-        DiagnosticsProperty('Tile URL', key.url),
-      ],
+      informationCollector: () => [DiagnosticsProperty('Tile URL', key.url)],
     );
   }
 
@@ -91,7 +90,9 @@ class CachedTileImageProvider extends ImageProvider<CachedTileImageProvider> {
     } catch (_) {}
 
     // Graceful fallback to 1x1 transparent PNG if download/decode fails
-    final fallbackBuffer = await ui.ImmutableBuffer.fromUint8List(kTransparentTileBytes);
+    final fallbackBuffer = await ui.ImmutableBuffer.fromUint8List(
+      kTransparentTileBytes,
+    );
     return await decode(fallbackBuffer);
   }
 
