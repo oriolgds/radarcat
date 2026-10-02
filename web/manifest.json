@@ -1,13 +1,20 @@
 {
-    "name": "radarcat",
-    "short_name": "radarcat",
+    "name": "RadarCAT",
+    "short_name": "RadarCAT",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#181F28",
+    "theme_color": "#181F28",
+    "description": "Radar meteorològic de Catalunya en temps real, satèl·lit i predicció.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
+    "related_applications": [
+        {
+            "platform": "play",
+            "id": "cat.radarcat.app",
+            "url": "https://play.google.com/store/apps/details?id=cat.radarcat.app"
+        }
+    ],
     "icons": [
         {
             "src": "icons/Icon-192.png",

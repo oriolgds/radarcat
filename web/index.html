@@ -18,21 +18,134 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Radar meteorològic de Catalunya en temps real, satèl·lit i predicció.">
+
+  <!-- Android & Google Play app banner metadata -->
+  <meta name="google-play-app" content="app-id=cat.radarcat.app">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="radarcat">
+  <meta name="apple-mobile-web-app-title" content="RadarCAT">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>radarcat</title>
+  <title>RadarCAT</title>
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* Floating download button for Android App */
+    .download-app-btn {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 999999;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: rgba(24, 31, 40, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      text-decoration: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      transition: all 0.2s ease-in-out;
+      user-select: none;
+    }
+    .download-app-btn:hover {
+      background: rgba(30, 39, 50, 0.95);
+      border-color: rgba(0, 132, 255, 0.6);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 132, 255, 0.25);
+    }
+    .download-app-btn svg {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .download-app-btn .btn-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      text-align: left;
+    }
+    .download-app-btn .btn-text small {
+      font-size: 10px;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.7);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .download-app-btn .btn-text span {
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .download-app-btn .close-btn {
+      margin-left: 6px;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 16px;
+      line-height: 1;
+      padding: 2px 4px;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: color 0.15s ease;
+    }
+    .download-app-btn .close-btn:hover {
+      color: #ffffff;
+    }
+  </style>
 </head>
 <body>
+  <!-- Download Android App Floating Banner Button -->
+  <aside id="download-app-container" style="display: none;">
+    <a
+      id="download-app-link"
+      class="download-app-btn"
+      href="https://play.google.com/store/apps/details?id=cat.radarcat.app"
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Descarrega RadarCAT a Google Play"
+    >
+      <!-- Google Play Logo SVG -->
+      <svg viewBox="0 0 512 512" width="24" height="24">
+        <path fill="#4285F4" d="M47.1 26.3C45 28.5 43.8 31.8 43.8 36v440c0 4.2 1.2 7.5 3.3 9.7l2.2 2.1 246.3-246.3v-5.8L49.3 24.2l-2.2 2.1z"/>
+        <path fill="#FBBC04" d="M377.6 329.8l-82-82v-5.8l82-82 1.9 1.1 97.1 55.2c27.7 15.7 27.7 41.5 0 57.3l-97.1 55.2-1.9 1z"/>
+        <path fill="#EA4335" d="M379.5 328.7L295.6 244.8 47.1 487.8c9.2 9.7 24.3 10.9 41.2 1.3l291.2-160.4z"/>
+        <path fill="#34A853" d="M379.5 183.3L88.3 22.9C71.4 13.3 56.3 14.5 47.1 24.2l248.5 243 83.9-83.9z"/>
+      </svg>
+      <div class="btn-text">
+        <small>Disponible a</small>
+        <span>Google Play</span>
+      </div>
+      <span
+        class="close-btn"
+        title="Tancar"
+        onclick="event.preventDefault(); event.stopPropagation(); document.getElementById('download-app-container').remove();"
+      >&times;</span>
+    </a>
+  </aside>
+
+  <script>
+    // Only display the banner button if not already in standalone/PWA mode and not closed previously
+    try {
+      var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      if (!isStandalone) {
+        document.getElementById('download-app-container').style.display = 'block';
+      }
+    } catch (e) {
+      document.getElementById('download-app-container').style.display = 'block';
+    }
+  </script>
+
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
