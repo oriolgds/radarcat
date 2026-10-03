@@ -21,7 +21,7 @@ class AppConstants {
       10; // 10 frames * 6min = 60 min (1 hour prediction)
   static const int accumFrameCount =
       11; // 11 frames = 10 intervals * 6min = 60 min (1 hour)
-  static const int animationSpeedMs = 200; // 200ms per frame
+  static const int animationSpeedMs = 280; // 280ms per frame for smooth interpolation
   static const int loopPauseMs = 1000; // 1s pause at the end of loop
   static const int radarPollBaseMs = 60000; // 60s
   static const int radarPollMaxMs = 300000; // 5 min

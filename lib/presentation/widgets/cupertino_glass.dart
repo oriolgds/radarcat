@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
@@ -364,8 +365,9 @@ class CupertinoHairlineDivider extends StatelessWidget {
   }
 }
 
-/// Apple-style sliding segmented control pill with authentic Liquid Crystal styling and spring physics
-class CupertinoSlidingPillControl<T> extends StatelessWidget {
+/// Apple-style sliding segmented control pill with authentic Liquid Crystal styling,
+/// organic jelly stretch dynamics, and dynamic specular refraction glint.
+class CupertinoSlidingPillControl<T> extends StatefulWidget {
   final T selectedValue;
   final ValueChanged<T> onValueChanged;
   final List<CupertinoPillOption<T>> options;
@@ -378,6 +380,60 @@ class CupertinoSlidingPillControl<T> extends StatelessWidget {
   });
 
   @override
+  State<CupertinoSlidingPillControl<T>> createState() =>
+      _CupertinoSlidingPillControlState<T>();
+}
+
+class _CupertinoSlidingPillControlState<T>
+    extends State<CupertinoSlidingPillControl<T>>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _slideController;
+  late final Animation<double> _slideAnimation;
+  int _previousIndex = 0;
+  int _targetIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _targetIndex = widget.options.indexWhere(
+      (o) => o.value == widget.selectedValue,
+    );
+    if (_targetIndex < 0) _targetIndex = 0;
+    _previousIndex = _targetIndex;
+
+    _slideController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+    _slideAnimation = CurvedAnimation(
+      parent: _slideController,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+    );
+    _slideController.value = 1.0;
+  }
+
+  @override
+  void didUpdateWidget(covariant CupertinoSlidingPillControl<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedValue != widget.selectedValue) {
+      final newIndex = widget.options.indexWhere(
+        (o) => o.value == widget.selectedValue,
+      );
+      if (newIndex >= 0 && newIndex != _targetIndex) {
+        _previousIndex = _targetIndex;
+        _targetIndex = newIndex;
+        _slideController.forward(from: 0.0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _slideController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Container(
       height: 48,
@@ -387,8 +443,8 @@ class CupertinoSlidingPillControl<T> extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.20),
-            blurRadius: 8,
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 10,
             offset: const Offset(0, 2),
           ),
         ],
@@ -416,108 +472,225 @@ class CupertinoSlidingPillControl<T> extends StatelessWidget {
           ),
           LayoutBuilder(
             builder: (context, constraints) {
-              final count = options.length;
-              final itemWidth = (constraints.maxWidth - (count - 1) * 4) / count;
-              final selectedIndex = options.indexWhere(
-                (o) => o.value == selectedValue,
-              );
+              final count = widget.options.length;
+              final itemWidth =
+                  (constraints.maxWidth - (count - 1) * 4) / count;
 
-              return Stack(
-                children: [
-                  // Animated sliding liquid glass pill background
-                  AnimatedPositioned(
-                    duration: const Duration(milliseconds: 240),
-                    curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-                    left:
-                        (selectedIndex >= 0 ? selectedIndex : 0) * (itemWidth + 4),
-                    top: 0,
-                    bottom: 0,
-                    width: itemWidth,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0xFF2997FF),
-                            Color(0xFF0071E3),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.50),
-                            blurRadius: 14,
-                            spreadRadius: 1,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: CustomPaint(
-                        painter: _SpecularBorderPainter(
-                          borderRadius: 12,
-                          borderWidth: 1.0,
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.white.withValues(alpha: 0.60),
-                              Colors.white.withValues(alpha: 0.15),
+              return AnimatedBuilder(
+                animation: _slideAnimation,
+                builder: (context, _) {
+                  final progress = _slideAnimation.value;
+                  final startX = _previousIndex * (itemWidth + 4);
+                  final endX = _targetIndex * (itemWidth + 4);
+                  final isMovingRight = endX > startX;
+                  final hasMovement = (endX - startX).abs() > 0.1;
+
+                  // Organic liquid crystal jelly stretch dynamics
+                  final rawStretch =
+                      hasMovement ? math.sin(progress * math.pi) : 0.0;
+                  final stretch = rawStretch * 10.0;
+
+                  final double currentLeft;
+                  if (hasMovement) {
+                    final baseLeft = lerpDouble(startX, endX, progress)!;
+                    currentLeft = isMovingRight
+                        ? baseLeft - (rawStretch * 2.0)
+                        : baseLeft - (rawStretch * 8.0);
+                  } else {
+                    currentLeft = endX;
+                  }
+                  final currentWidth = itemWidth + stretch;
+
+                  // Specular glint sweep across the glass surface during motion
+                  final glintSweepX = isMovingRight
+                      ? lerpDouble(-1.2, 1.4, progress)!
+                      : lerpDouble(1.4, -1.2, progress)!;
+
+                  return Stack(
+                    children: [
+                      // Liquid Crystal Sliding Pill
+                      Positioned(
+                        left: currentLeft,
+                        top: 0,
+                        bottom: 0,
+                        width: currentWidth,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            // Liquid Crystal Gradient: Deep sapphire to luminous cyan-tinted core
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xFF2997FF),
+                                Color(0xFF0071E3),
+                                Color(0xFF0051B3),
+                              ],
+                            ),
+                            boxShadow: [
+                              // Outer liquid bloom glow
+                              BoxShadow(
+                                color: const Color(0xFF007AFF)
+                                    .withValues(alpha: 0.55),
+                                blurRadius: 16,
+                                spreadRadius: 1,
+                                offset: const Offset(0, 2),
+                              ),
+                              // Core electric cyan reflection
+                              BoxShadow(
+                                color: const Color(0xFF00D4FF)
+                                    .withValues(alpha: 0.35),
+                                blurRadius: 8,
+                                offset: const Offset(0, 1),
+                              ),
                             ],
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Labels / Icons
-                  Row(
-                    children: options.map((option) {
-                      final isSelected = option.value == selectedValue;
-                      return Expanded(
-                        child: BouncyPressable(
-                          scaleDown: 0.96,
-                          onTap: () {
-                            if (!isSelected) {
-                              HapticFeedback.selectionClick();
-                            }
-                            onValueChanged(option.value);
-                          },
-                          child: Center(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Stack(
                               children: [
-                                if (option.icon != null) ...[
-                                  Icon(
-                                    option.icon,
-                                    size: 18,
-                                    color: isSelected
-                                        ? Colors.white
-                                        : Colors.white60,
+                                // Layer 1: Top Bevel Specular Sheen (authentic Apple curved glass reflection)
+                                Positioned(
+                                  top: 0,
+                                  left: 0,
+                                  right: 0,
+                                  height: 20,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.white.withValues(alpha: 0.50),
+                                          Colors.white.withValues(alpha: 0.05),
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                  const SizedBox(width: 8),
-                                ],
-                                Text(
-                                  option.label,
-                                  style: TextStyle(
-                                    color: isSelected
-                                        ? Colors.white
-                                        : Colors.white70,
-                                    fontSize: 14.5,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    letterSpacing: -0.2,
+                                ),
+
+                                // Layer 2: Moving Specular Glint Sweep (refracts across crystal as it slides)
+                                if (_slideController.isAnimating)
+                                  Positioned.fill(
+                                    child: Transform.translate(
+                                      offset: Offset(glintSweepX * itemWidth, 0),
+                                      child: Transform.rotate(
+                                        angle: 0.45,
+                                        child: Container(
+                                          width: 30,
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: [
+                                                Colors.transparent,
+                                                Colors.white
+                                                    .withValues(alpha: 0.40),
+                                                Colors.transparent,
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+
+                                // Layer 3: Physical Specular Gradient Border
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _SpecularBorderPainter(
+                                        borderRadius: 12,
+                                        borderWidth: 1.2,
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [
+                                            Colors.white.withValues(alpha: 0.90),
+                                            const Color(0xFF60A5FA)
+                                                .withValues(alpha: 0.60),
+                                            const Color(0xFF003882)
+                                                .withValues(alpha: 0.30),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      );
-                    }).toList(),
-                  ),
-                ],
+                      ),
+
+                      // Interactive Labels / Icons Row
+                      Row(
+                        children: widget.options.asMap().entries.map((entry) {
+                          final option = entry.value;
+                          final isSelected =
+                              option.value == widget.selectedValue;
+
+                          return Expanded(
+                            child: BouncyPressable(
+                              scaleDown: 0.94,
+                              onTap: () {
+                                if (!isSelected) {
+                                  HapticFeedback.lightImpact();
+                                }
+                                widget.onValueChanged(option.value);
+                              },
+                              child: Center(
+                                child: AnimatedScale(
+                                  scale: isSelected ? 1.02 : 0.98,
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (option.icon != null) ...[
+                                        Icon(
+                                          option.icon,
+                                          size: 17,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : Colors.white60,
+                                        ),
+                                        const SizedBox(width: 7),
+                                      ],
+                                      Text(
+                                        option.label,
+                                        style: TextStyle(
+                                          color: isSelected
+                                              ? Colors.white
+                                              : Colors.white70,
+                                          fontSize: 14,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          letterSpacing: -0.2,
+                                          shadows: isSelected
+                                              ? [
+                                                  Shadow(
+                                                    color:
+                                                        const Color(0xFF007AFF)
+                                                            .withValues(
+                                                              alpha: 0.60,
+                                                            ),
+                                                    blurRadius: 6,
+                                                  ),
+                                                ]
+                                              : null,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  );
+                },
               );
             },
           ),
