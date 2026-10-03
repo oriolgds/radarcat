@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../data/datasources/cache/tile_cache_manager.dart';
+import '../../data/datasources/cached_tile_provider.dart';
 import '../../data/models/radar_frame.dart';
 import '../../data/repositories/radar_repository_impl.dart';
 import '../../domain/entities/app_entities.dart';
@@ -209,6 +211,14 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
       );
 
       if (epoch != _preloadEpoch) return;
+
+      // Pre-warm Flutter's decoded image cache for all tiles
+      for (final url in urls) {
+        CachedTileImageProvider(
+          url: url,
+          sourceKey: 'meteocat_radar',
+        ).resolve(ImageConfiguration.empty);
+      }
 
       state = state.copyWith(
         isPreloading: false,

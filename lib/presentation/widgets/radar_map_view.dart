@@ -13,6 +13,7 @@ import '../../data/datasources/cached_tile_provider.dart';
 import '../../data/datasources/database/app_database.dart';
 import '../../data/datasources/meteocat_tile_provider.dart';
 import '../../data/models/geojson_layer_data.dart';
+import '../../data/models/radar_frame.dart';
 import '../../domain/entities/app_entities.dart';
 import '../providers/favorites_providers.dart';
 import '../providers/layers_providers.dart';
@@ -712,7 +713,10 @@ class _TriangleNeedlePainter extends CustomPainter {
 /// Dedicated, isolated widget for the animated radar layer.
 /// Employs a double-buffered ping-pong tile layer with continuous temporal
 /// cross-fade interpolation to eliminate visual blinking and produce fluid
-/// cloud motion between radar scans.
+/// Dedicated, isolated widget for the animated radar layer.
+/// Employs a double-buffered ping-pong tile layer with continuous temporal
+/// cross-fade interpolation, lookahead pre-warming, and instantaneous tile
+/// display to eliminate all visual blinking and produce fluid cloud motion.
 class _RadarAnimationLayer extends ConsumerStatefulWidget {
   const _RadarAnimationLayer();
 
@@ -737,19 +741,55 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
     super.initState();
     _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 240),
+      duration: const Duration(milliseconds: 280),
     );
     _fadeAnimation = CurvedAnimation(
       parent: _fadeController,
       curve: Curves.linear,
     );
     _fadeController.value = 1.0;
+
+    _fadeController.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _prewarmLookaheadFrame();
+      }
+    });
   }
 
   @override
   void dispose() {
     _fadeController.dispose();
     super.dispose();
+  }
+
+  void _prewarmLookaheadFrame() {
+    final timelineState = ref.read(timelineProvider);
+    if (!timelineState.isPlaying || timelineState.frames.isEmpty) return;
+
+    final radarMode = ref.read(layerSettingsProvider).radarMode;
+    final isSnow = radarMode == RadarMode.snow;
+    final nextIndex =
+        (timelineState.currentIndex + 1) % timelineState.frames.length;
+    final nextFrame = timelineState.frames[nextIndex];
+    final nextTemplate = isSnow
+        ? nextFrame.snowTileUrlTemplate
+        : nextFrame.rainTileUrlTemplate;
+
+    if (mounted) {
+      setState(() {
+        if (_activeSlotIsB) {
+          _slotATemplate = nextTemplate;
+        } else {
+          _slotBTemplate = nextTemplate;
+        }
+      });
+    }
+  }
+
+  String _getFrameTemplate(RadarFrame frame, RadarMode mode) {
+    return mode == RadarMode.snow
+        ? frame.snowTileUrlTemplate
+        : frame.rainTileUrlTemplate;
   }
 
   @override
@@ -769,21 +809,25 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
     final isPlaying = ref.watch(
       timelineProvider.select((s) => s.isPlaying),
     );
+    final frames = ref.watch(
+      timelineProvider.select((s) => s.frames),
+    );
 
     if (currentFrame == null) return const SizedBox.shrink();
 
-    final isSnow = radarMode == RadarMode.snow;
-    final targetTemplate = isSnow
-        ? currentFrame.snowTileUrlTemplate
-        : currentFrame.rainTileUrlTemplate;
+    final targetTemplate = _getFrameTemplate(currentFrame, radarMode);
 
     if (_slotATemplate == null || _lastRadarMode != radarMode) {
       _slotATemplate = targetTemplate;
-      _slotBTemplate = null;
       _activeSlotIsB = false;
       _lastFrameIndex = currentIndex;
       _lastRadarMode = radarMode;
       _fadeController.value = 1.0;
+
+      if (frames.isNotEmpty) {
+        final nextIdx = (currentIndex + 1) % frames.length;
+        _slotBTemplate = _getFrameTemplate(frames[nextIdx], radarMode);
+      }
     } else {
       final currentActiveTemplate =
           _activeSlotIsB ? _slotBTemplate : _slotATemplate;
@@ -793,23 +837,35 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
         _lastFrameIndex = currentIndex;
 
         if (isPlaying) {
-          _fadeController.duration = const Duration(milliseconds: 240);
+          _fadeController.duration = const Duration(milliseconds: 280);
         } else if (stepDelta <= 1) {
           _fadeController.duration = const Duration(milliseconds: 80);
         } else {
           _fadeController.duration = Duration.zero;
         }
 
+        final inactiveHasTarget = _activeSlotIsB
+            ? (_slotATemplate == targetTemplate)
+            : (_slotBTemplate == targetTemplate);
+
         if (_activeSlotIsB) {
-          _slotATemplate = targetTemplate;
+          if (!inactiveHasTarget) _slotATemplate = targetTemplate;
           _activeSlotIsB = false;
         } else {
-          _slotBTemplate = targetTemplate;
+          if (!inactiveHasTarget) _slotBTemplate = targetTemplate;
           _activeSlotIsB = true;
         }
 
         if (_fadeController.duration == Duration.zero) {
           _fadeController.value = 1.0;
+          if (frames.isNotEmpty) {
+            final nextIdx = (currentIndex + 1) % frames.length;
+            if (_activeSlotIsB) {
+              _slotATemplate = _getFrameTemplate(frames[nextIdx], radarMode);
+            } else {
+              _slotBTemplate = _getFrameTemplate(frames[nextIdx], radarMode);
+            }
+          }
         } else {
           _fadeController.forward(from: 0.0);
         }
@@ -832,51 +888,53 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
             opacityA = progress * radarOpacity;
           }
 
-          final children = <Widget>[];
-
-          if (_slotATemplate != null && opacityA > 0.005) {
-            children.add(
-              Opacity(
-                opacity: opacityA.clamp(0.0, 1.0),
-                child: TileLayer(
-                  key: ValueKey('radar_slotA_$_slotATemplate'),
-                  urlTemplate: _slotATemplate!,
-                  tileProvider: MeteocatTileProvider(
-                    headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
+          return Stack(
+            children: [
+              // Slot A: Permanent mounted TileLayer with instantaneous tile rendering
+              if (_slotATemplate != null)
+                Opacity(
+                  opacity: opacityA.clamp(0.0, 1.0),
+                  child: TileLayer(
+                    key: ValueKey('radar_slotA_$_slotATemplate'),
+                    urlTemplate: _slotATemplate!,
+                    tileDisplay: const TileDisplay.instantaneous(),
+                    keepBuffer: 3,
+                    panBuffer: 1,
+                    tileProvider: MeteocatTileProvider(
+                      headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
+                    ),
+                    minNativeZoom: AppConstants.radarNativeZoom,
+                    maxNativeZoom: AppConstants.radarNativeZoom,
+                    maxZoom: 18,
+                    errorImage: MemoryImage(kTransparentTileBytes),
+                    errorTileCallback: (tile, error, stackTrace) {},
+                    userAgentPackageName: 'cat.radarcat.app',
                   ),
-                  minNativeZoom: AppConstants.radarNativeZoom,
-                  maxNativeZoom: AppConstants.radarNativeZoom,
-                  maxZoom: 18,
-                  errorImage: MemoryImage(kTransparentTileBytes),
-                  errorTileCallback: (tile, error, stackTrace) {},
-                  userAgentPackageName: 'cat.radarcat.app',
                 ),
-              ),
-            );
-          }
 
-          if (_slotBTemplate != null && opacityB > 0.005) {
-            children.add(
-              Opacity(
-                opacity: opacityB.clamp(0.0, 1.0),
-                child: TileLayer(
-                  key: ValueKey('radar_slotB_$_slotBTemplate'),
-                  urlTemplate: _slotBTemplate!,
-                  tileProvider: MeteocatTileProvider(
-                    headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
+              // Slot B: Permanent mounted TileLayer with instantaneous tile rendering
+              if (_slotBTemplate != null)
+                Opacity(
+                  opacity: opacityB.clamp(0.0, 1.0),
+                  child: TileLayer(
+                    key: ValueKey('radar_slotB_$_slotBTemplate'),
+                    urlTemplate: _slotBTemplate!,
+                    tileDisplay: const TileDisplay.instantaneous(),
+                    keepBuffer: 3,
+                    panBuffer: 1,
+                    tileProvider: MeteocatTileProvider(
+                      headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
+                    ),
+                    minNativeZoom: AppConstants.radarNativeZoom,
+                    maxNativeZoom: AppConstants.radarNativeZoom,
+                    maxZoom: 18,
+                    errorImage: MemoryImage(kTransparentTileBytes),
+                    errorTileCallback: (tile, error, stackTrace) {},
+                    userAgentPackageName: 'cat.radarcat.app',
                   ),
-                  minNativeZoom: AppConstants.radarNativeZoom,
-                  maxNativeZoom: AppConstants.radarNativeZoom,
-                  maxZoom: 18,
-                  errorImage: MemoryImage(kTransparentTileBytes),
-                  errorTileCallback: (tile, error, stackTrace) {},
-                  userAgentPackageName: 'cat.radarcat.app',
                 ),
-              ),
-            );
-          }
-
-          return Stack(children: children);
+            ],
+          );
         },
       ),
     );

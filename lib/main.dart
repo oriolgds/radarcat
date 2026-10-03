@@ -40,7 +40,7 @@ Future<void> main() async {
 
   // Pre-warm Liquid Glass shader pipeline
   try {
-    await LiquidGlassWidgets.initialize();
+    await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
   } catch (_) {}
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
