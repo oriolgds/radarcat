@@ -89,41 +89,86 @@ class PredictionSliderTrackShape extends RoundedRectSliderTrackShape {
     // 2. Active track segments (up to thumbX)
     if (thumbX > trackRect.left) {
       if (!hasSplit || thumbX <= splitX) {
-        // Only observation active
-        final obsActivePaint = Paint()..color = observationActiveColor;
-        canvas.drawRect(
-          Rect.fromLTRB(
-            trackRect.left,
-            trackRect.top,
-            thumbX,
-            trackRect.bottom,
-          ),
-          obsActivePaint,
+        // Only observation active with liquid blue gradient
+        final obsRect = Rect.fromLTRB(
+          trackRect.left,
+          trackRect.top,
+          thumbX,
+          trackRect.bottom,
+        );
+        final obsActivePaint = Paint()
+          ..shader = const LinearGradient(
+            colors: [Color(0xFF007AFF), Color(0xFF00C7FF)],
+          ).createShader(obsRect);
+        canvas.drawRect(obsRect, obsActivePaint);
+
+        // Specular top highlight line
+        final specularPaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.35)
+          ..strokeWidth = 1.0
+          ..style = PaintingStyle.stroke;
+        canvas.drawLine(
+          Offset(trackRect.left, trackRect.top + 0.5),
+          Offset(thumbX, trackRect.top + 0.5),
+          specularPaint,
         );
       } else {
-        // Observation fully active up to split, then prediction active up to thumb
-        final obsActivePaint = Paint()..color = observationActiveColor;
-        canvas.drawRect(
-          Rect.fromLTRB(
-            trackRect.left,
-            trackRect.top,
-            splitX,
-            trackRect.bottom,
-          ),
-          obsActivePaint,
+        // Observation fully active up to split
+        final obsRect = Rect.fromLTRB(
+          trackRect.left,
+          trackRect.top,
+          splitX,
+          trackRect.bottom,
         );
+        final obsActivePaint = Paint()
+          ..shader = const LinearGradient(
+            colors: [Color(0xFF007AFF), Color(0xFF00C7FF)],
+          ).createShader(obsRect);
+        canvas.drawRect(obsRect, obsActivePaint);
 
-        final predActivePaint = Paint()..color = predictionActiveColor;
-        canvas.drawRect(
-          Rect.fromLTRB(splitX, trackRect.top, thumbX, trackRect.bottom),
-          predActivePaint,
+        // Prediction active from split up to thumb with liquid purple gradient
+        final predRect = Rect.fromLTRB(
+          splitX,
+          trackRect.top,
+          thumbX,
+          trackRect.bottom,
+        );
+        final predActivePaint = Paint()
+          ..shader = const LinearGradient(
+            colors: [Color(0xFFA855F7), Color(0xFFE879F9)],
+          ).createShader(predRect);
+        canvas.drawRect(predRect, predActivePaint);
+
+        // Specular top highlight line across entire active length
+        final specularPaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.35)
+          ..strokeWidth = 1.0
+          ..style = PaintingStyle.stroke;
+        canvas.drawLine(
+          Offset(trackRect.left, trackRect.top + 0.5),
+          Offset(thumbX, trackRect.top + 0.5),
+          specularPaint,
         );
       }
     }
 
     canvas.restore();
 
-    // 3. Crisp vertical notch divider at the "Ara" split point
+    // 3. Specular conduit rim border
+    final borderPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.white.withValues(alpha: 0.28),
+          Colors.white.withValues(alpha: 0.05),
+        ],
+      ).createShader(trackRect);
+    canvas.drawRRect(RRect.fromRectAndRadius(trackRect, trackRadius), borderPaint);
+
+    // 4. Crisp vertical notch divider at the "Ara" split point
     if (hasSplit) {
       final notchPaint = Paint()
         ..color = dividerColor
@@ -142,6 +187,7 @@ class PredictionSliderTrackShape extends RoundedRectSliderTrackShape {
     }
   }
 }
+
 
 class TimelineSlider extends ConsumerWidget {
   const TimelineSlider({super.key});
@@ -220,8 +266,7 @@ class TimelineSlider extends ConsumerWidget {
       borderRadius: 22,
       blurSigma: 24,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      backgroundColor: const Color(0x99161D26),
-      borderColor: Colors.white.withValues(alpha: 0.18),
+      backgroundColor: const Color(0x40141E2B),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -237,31 +282,38 @@ class TimelineSlider extends ConsumerWidget {
                   height: 48,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: hasFrames
+                    gradient: hasFrames
                         ? (state.isPlaying
-                              ? const Color(0xFF007AFF)
-                              : (state.isWaitingToPlay
-                                    ? const Color(0xFF1E3A5F)
-                                    : Colors.white.withValues(alpha: 0.14)))
-                        : Colors.white10,
+                            ? const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFF2997FF), Color(0xFF0071E3)],
+                              )
+                            : LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.22),
+                                  Colors.white.withValues(alpha: 0.08),
+                                ],
+                              ))
+                        : null,
+                    color: hasFrames ? null : Colors.white10,
                     border: Border.all(
                       color: state.isPlaying
                           ? const Color(0xFF60A5FA)
-                          : (state.isWaitingToPlay
-                                ? const Color(0xFF007AFF)
-                                : Colors.white24),
+                          : Colors.white.withValues(alpha: 0.28),
                       width: 1.0,
                     ),
-                    boxShadow: state.isPlaying
-                        ? [
-                            BoxShadow(
-                              color: const Color(0xFF007AFF)
-                                  .withValues(alpha: 0.5),
-                              blurRadius: 12,
-                              offset: const Offset(0, 3),
-                            ),
-                          ]
-                        : null,
+                    boxShadow: [
+                      BoxShadow(
+                        color: state.isPlaying
+                            ? const Color(0xFF007AFF).withValues(alpha: 0.55)
+                            : Colors.black.withValues(alpha: 0.22),
+                        blurRadius: state.isPlaying ? 14 : 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
                   child: state.isWaitingToPlay
                       ? const Center(
@@ -442,14 +494,14 @@ class TimelineSlider extends ConsumerWidget {
                 predictionInactiveColor: const Color(0x38A855F7),
                 dividerColor: Colors.white,
               ),
-              thumbShape: const RoundSliderThumbShape(
+              thumbShape: LiquidCrystalThumbShape(
                 enabledThumbRadius: 11.5,
-                pressedElevation: 4,
+                thumbColor: isPrediction ? const Color(0xFFE879F9) : Colors.white,
               ),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 22),
               activeTrackColor: const Color(0xFF007AFF),
               inactiveTrackColor: Colors.white24,
-              thumbColor: isPrediction ? const Color(0xFFA855F7) : Colors.white,
+              thumbColor: isPrediction ? const Color(0xFFE879F9) : Colors.white,
               overlayColor:
                   (isPrediction
                           ? const Color(0xFFA855F7)

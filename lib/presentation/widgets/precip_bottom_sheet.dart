@@ -43,9 +43,7 @@ class PrecipBottomSheet extends ConsumerWidget {
           constraints: const BoxConstraints(maxWidth: 420),
           borderRadius: 22,
           blurSigma: 24,
-          padding: const EdgeInsets.all(18),
-          backgroundColor: const Color(0x99161D26),
-          borderColor: Colors.white.withValues(alpha: 0.18),
+          backgroundColor: const Color(0x40162232),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

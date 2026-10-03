@@ -166,4 +166,114 @@ void main() {
       expect(boundaries.length, greaterThanOrEqualTo(2));
     },
   );
+
+  testWidgets('CupertinoGlassSwitchRow renders and responds to taps', (
+    tester,
+  ) async {
+    bool switchVal = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => CupertinoGlassSwitchRow(
+              label: 'Test Switch',
+              subtitle: 'Test Subtitle',
+              value: switchVal,
+              onChanged: (val) => setState(() => switchVal = val),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Test Switch'), findsOneWidget);
+    expect(find.text('Test Subtitle'), findsOneWidget);
+
+    // Tap on row
+    await tester.tap(find.text('Test Switch'));
+    await tester.pumpAndSettle();
+
+    expect(switchVal, isTrue);
+  });
+
+  testWidgets('CupertinoLiquidSlider renders value and triggers reset', (
+    tester,
+  ) async {
+    double sliderVal = 0.8;
+    bool resetTriggered = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => CupertinoLiquidSlider(
+              label: 'Opacitat Test',
+              value: sliderVal,
+              defaultValue: 0.5,
+              displayValue: '${(sliderVal * 100).round()}%',
+              onChanged: (val) => setState(() => sliderVal = val),
+              onReset: () {
+                resetTriggered = true;
+                setState(() => sliderVal = 0.5);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Opacitat Test'), findsOneWidget);
+    expect(find.text('80%'), findsOneWidget);
+
+    // Reset button should be visible since value != defaultValue
+    final resetFinder = find.byTooltip('Restablir valor');
+    expect(resetFinder, findsOneWidget);
+
+    await tester.tap(resetFinder);
+    await tester.pumpAndSettle();
+
+    expect(resetTriggered, isTrue);
+    expect(sliderVal, equals(0.5));
+    expect(find.text('50%'), findsOneWidget);
+  });
+
+  testWidgets('CupertinoSlidingPillControl selects options with spring animation', (
+    tester,
+  ) async {
+    String selected = 'A';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => CupertinoSlidingPillControl<String>(
+              selectedValue: selected,
+              onValueChanged: (val) => setState(() => selected = val),
+              options: const [
+                CupertinoPillOption(value: 'A', label: 'Opció A'),
+                CupertinoPillOption(value: 'B', label: 'Opció B'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Opció A'), findsOneWidget);
+    expect(find.text('Opció B'), findsOneWidget);
+
+    // Tap option B
+    await tester.tap(find.text('Opció B'));
+    await tester.pumpAndSettle();
+
+    expect(selected, equals('B'));
+  });
 }
+

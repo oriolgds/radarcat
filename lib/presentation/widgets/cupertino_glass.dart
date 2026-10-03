@@ -2,12 +2,14 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 /// Interactive tactile pressable wrapper with Apple spring physics scale.
 class BouncyPressable extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final double scaleDown;
   final Duration duration;
   final HitTestBehavior behavior;
@@ -16,6 +18,7 @@ class BouncyPressable extends StatefulWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onLongPress,
     this.scaleDown = 0.94,
     this.duration = const Duration(milliseconds: 140),
     this.behavior = HitTestBehavior.opaque,
@@ -53,7 +56,7 @@ class _BouncyPressableState extends State<BouncyPressable>
   }
 
   void _onTapDown(TapDownDetails details) {
-    if (widget.onTap != null) _controller.forward();
+    if (widget.onTap != null || widget.onLongPress != null) _controller.forward();
   }
 
   void _onTapUp(TapUpDetails details) {
@@ -64,12 +67,19 @@ class _BouncyPressableState extends State<BouncyPressable>
   }
 
   void _onTapCancel() {
-    if (widget.onTap != null) {
+    if (widget.onTap != null || widget.onLongPress != null) {
       if (_controller.value < 0.25) {
         _controller.reset();
       } else {
         _controller.reverse();
       }
+    }
+  }
+
+  void _onLongPress() {
+    if (widget.onLongPress != null) {
+      _controller.reverse();
+      widget.onLongPress!();
     }
   }
 
@@ -80,6 +90,7 @@ class _BouncyPressableState extends State<BouncyPressable>
       onTapDown: _onTapDown,
       onTapUp: _onTapUp,
       onTapCancel: _onTapCancel,
+      onLongPress: widget.onLongPress != null ? _onLongPress : null,
       child: AnimatedBuilder(
         animation: _scaleAnimation,
         builder: (context, child) =>
@@ -90,8 +101,43 @@ class _BouncyPressableState extends State<BouncyPressable>
   }
 }
 
+/// Directional specular highlight rim painter simulating Apple's physical top-left light incidence.
+class _SpecularBorderPainter extends CustomPainter {
+  final double borderRadius;
+  final double borderWidth;
+  final Gradient gradient;
+
+  const _SpecularBorderPainter({
+    required this.borderRadius,
+    required this.borderWidth,
+    required this.gradient,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || borderWidth <= 0) return;
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(borderWidth / 2),
+      Radius.circular(borderRadius),
+    );
+    final paint = Paint()
+      ..shader = gradient.createShader(rect)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = borderWidth;
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpecularBorderPainter oldDelegate) {
+    return oldDelegate.borderRadius != borderRadius ||
+        oldDelegate.borderWidth != borderWidth ||
+        oldDelegate.gradient != gradient;
+  }
+}
+
 /// Standard Cupertino Glass Container featuring authentic Apple Liquid Glass rendering,
-/// specular highlight gradient border, realistic refraction, and smooth continuous squircle corners.
+/// directional specular highlight gradient border, realistic refraction, and smooth continuous squircle corners.
 class CupertinoGlassContainer extends StatelessWidget {
   final Widget child;
   final double borderRadius;
@@ -131,13 +177,21 @@ class CupertinoGlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBg = backgroundColor ?? const Color(0x8C161E28);
-    final effectiveBorder = borderColor ?? Colors.white.withValues(alpha: 0.18);
+    final effectiveBg = backgroundColor ?? const Color(0x38162232);
+    final effectiveGradient = borderGradient ??
+        LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            borderColor ?? Colors.white.withValues(alpha: 0.42),
+            Colors.white.withValues(alpha: 0.08),
+          ],
+        );
     final effectiveShadow =
         boxShadow ??
         [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
+            color: Colors.black.withValues(alpha: 0.28),
             blurRadius: 24,
             offset: const Offset(0, 8),
           ),
@@ -146,13 +200,13 @@ class CupertinoGlassContainer extends StatelessWidget {
     final glassShape = LiquidRoundedSuperellipse(borderRadius: borderRadius);
     final glassSettings = LiquidGlassSettings(
       blur: blurSigma,
-      thickness: 24,
+      thickness: 28,
       glassColor: effectiveBg,
-      chromaticAberration: 0.015,
-      refractiveIndex: 1.24,
+      chromaticAberration: 0.018,
+      refractiveIndex: 1.30,
       specularSharpness: GlassSpecularSharpness.sharp,
-      lightIntensity: 0.62,
-      glowIntensity: 0.12,
+      lightIntensity: 0.76,
+      glowIntensity: 0.16,
     );
 
     Widget content = Container(
@@ -170,7 +224,6 @@ class CupertinoGlassContainer extends StatelessWidget {
           fit: StackFit.passthrough,
           children: [
             // Layer 0: Isolated glass backdrop on its own GPU compositor layer
-            // When blurSigma > 0, renders AdaptiveGlass. When blurSigma <= 0, renders a high-performance solid/tinted container with zero GPU blur passes.
             Positioned.fill(
               child: RepaintBoundary(
                 child: blurSigma > 0
@@ -191,26 +244,20 @@ class CupertinoGlassContainer extends StatelessWidget {
               ),
             ),
 
-            // Layer 1: Specular highlight border overlay
+            // Layer 1: Directional specular highlight border overlay
             Positioned.fill(
               child: IgnorePointer(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(borderRadius),
-                    border: borderGradient != null
-                        ? null
-                        : Border.all(
-                            color: effectiveBorder,
-                            width: borderWidth,
-                          ),
-                    gradient: borderGradient,
+                child: CustomPaint(
+                  painter: _SpecularBorderPainter(
+                    borderRadius: borderRadius,
+                    borderWidth: borderWidth,
+                    gradient: effectiveGradient,
                   ),
                 ),
               ),
             ),
 
             // Layer 2: Isolated child content on its own GPU compositor layer
-            // Scrolling or interacting inside child never invalidates the glass backdrop
             RepaintBoundary(
               child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
             ),
@@ -227,7 +274,7 @@ class CupertinoGlassContainer extends StatelessWidget {
   }
 }
 
-/// Inset Grouped card container (iOS Settings / Apple Maps style)
+/// Inset Grouped card container (iOS Settings / Apple Maps style) with liquid crystal depth
 class CupertinoInsetGroup extends StatelessWidget {
   final List<Widget> children;
   final EdgeInsetsGeometry? padding;
@@ -240,24 +287,50 @@ class CupertinoInsetGroup extends StatelessWidget {
     required this.children,
     this.padding,
     this.margin,
-    this.borderRadius = 16.0,
+    this.borderRadius = 18.0,
     this.backgroundColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final effectiveBg = backgroundColor ?? const Color(0x28182436);
     final content = Container(
       decoration: BoxDecoration(
-        color: backgroundColor ?? Colors.white.withValues(alpha: 0.08),
+        color: effectiveBg,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 0.8,
-        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.16),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _SpecularBorderPainter(
+                  borderRadius: borderRadius,
+                  borderWidth: 0.8,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.28),
+                      Colors.white.withValues(alpha: 0.05),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(borderRadius),
+            child: Column(mainAxisSize: MainAxisSize.min, children: children),
+          ),
+        ],
       ),
     );
 
@@ -291,7 +364,7 @@ class CupertinoHairlineDivider extends StatelessWidget {
   }
 }
 
-/// Apple-style sliding segmented control pill with physics animation
+/// Apple-style sliding segmented control pill with authentic Liquid Crystal styling and spring physics
 class CupertinoSlidingPillControl<T> extends StatelessWidget {
   final T selectedValue;
   final ValueChanged<T> onValueChanged;
@@ -310,91 +383,145 @@ class CupertinoSlidingPillControl<T> extends StatelessWidget {
       height: 48,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: const Color(0x35141E2B),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 0.8,
-        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.20),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final count = options.length;
-          final itemWidth = (constraints.maxWidth - (count - 1) * 4) / count;
-          final selectedIndex = options.indexWhere(
-            (o) => o.value == selectedValue,
-          );
-
-          return Stack(
-            children: [
-              // Animated sliding glass pill background
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutBack,
-                left:
-                    (selectedIndex >= 0 ? selectedIndex : 0) * (itemWidth + 4),
-                top: 0,
-                bottom: 0,
-                width: itemWidth,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF007AFF),
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF007AFF).withValues(alpha: 0.45),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
+      child: Stack(
+        children: [
+          // Directional specular border for the track well
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _SpecularBorderPainter(
+                  borderRadius: 16,
+                  borderWidth: 0.8,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.28),
+                      Colors.white.withValues(alpha: 0.05),
                     ],
                   ),
                 ),
               ),
+            ),
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final count = options.length;
+              final itemWidth = (constraints.maxWidth - (count - 1) * 4) / count;
+              final selectedIndex = options.indexWhere(
+                (o) => o.value == selectedValue,
+              );
 
-              // Labels / Icons
-              Row(
-                children: options.map((option) {
-                  final isSelected = option.value == selectedValue;
-                  return Expanded(
-                    child: BouncyPressable(
-                      scaleDown: 0.96,
-                      onTap: () => onValueChanged(option.value),
-                      child: Center(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (option.icon != null) ...[
-                              Icon(
-                                option.icon,
-                                size: 18,
-                                color: isSelected
-                                    ? Colors.white
-                                    : Colors.white60,
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Text(
-                              option.label,
-                              style: TextStyle(
-                                color: isSelected
-                                    ? Colors.white
-                                    : Colors.white70,
-                                fontSize: 14.5,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                            ),
+              return Stack(
+                children: [
+                  // Animated sliding liquid glass pill background
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 240),
+                    curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+                    left:
+                        (selectedIndex >= 0 ? selectedIndex : 0) * (itemWidth + 4),
+                    top: 0,
+                    bottom: 0,
+                    width: itemWidth,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xFF2997FF),
+                            Color(0xFF0071E3),
                           ],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.50),
+                            blurRadius: 14,
+                            spreadRadius: 1,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: CustomPaint(
+                        painter: _SpecularBorderPainter(
+                          borderRadius: 12,
+                          borderWidth: 1.0,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.60),
+                              Colors.white.withValues(alpha: 0.15),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  );
-                }).toList(),
-              ),
-            ],
-          );
-        },
+                  ),
+
+                  // Labels / Icons
+                  Row(
+                    children: options.map((option) {
+                      final isSelected = option.value == selectedValue;
+                      return Expanded(
+                        child: BouncyPressable(
+                          scaleDown: 0.96,
+                          onTap: () {
+                            if (!isSelected) {
+                              HapticFeedback.selectionClick();
+                            }
+                            onValueChanged(option.value);
+                          },
+                          child: Center(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (option.icon != null) ...[
+                                  Icon(
+                                    option.icon,
+                                    size: 18,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.white60,
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Text(
+                                  option.label,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.white70,
+                                    fontSize: 14.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -412,8 +539,8 @@ class CupertinoPillOption<T> {
   });
 }
 
-/// Cupertino-styled Switch Row with generous touch target (min 50px)
-/// and full-row tap support.
+/// Cupertino-styled Switch Row with authentic GlassSwitch, generous touch target,
+/// and full-row tap support with spring physics.
 class CupertinoGlassSwitchRow extends StatelessWidget {
   final String label;
   final String? subtitle;
@@ -437,7 +564,10 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => onChanged(!value),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onChanged(!value);
+        },
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 52),
           child: Padding(
@@ -482,10 +612,14 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                CupertinoSwitch(
+                GlassSwitch(
                   value: value,
-                  activeTrackColor: activeColor ?? const Color(0xFF007AFF),
                   onChanged: onChanged,
+                  activeColor: activeColor ?? const Color(0xFF007AFF),
+                  thumbColor: Colors.white,
+                  width: 52,
+                  height: 28,
+                  enableHaptics: true,
                 ),
               ],
             ),
@@ -495,6 +629,280 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
     );
   }
 }
+
+/// Custom slider track shape rendering a liquid crystal conduit with radiant active glow
+class LiquidCrystalSliderTrackShape extends RoundedRectSliderTrackShape {
+  final Color activeColorStart;
+  final Color activeColorEnd;
+  final Color inactiveColor;
+
+  const LiquidCrystalSliderTrackShape({
+    this.activeColorStart = const Color(0xFF007AFF),
+    this.activeColorEnd = const Color(0xFF00C7FF),
+    this.inactiveColor = const Color(0x28FFFFFF),
+  });
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+    double additionalActiveTrackHeight = 0,
+  }) {
+    if (sliderTheme.trackHeight == null || sliderTheme.trackHeight! <= 0) return;
+
+    final Rect trackRect = getPreferredRect(
+      parentBox: parentBox,
+      offset: offset,
+      sliderTheme: sliderTheme,
+      isEnabled: isEnabled,
+      isDiscrete: isDiscrete,
+    );
+
+    final canvas = context.canvas;
+    final trackRadius = Radius.circular(trackRect.height / 2);
+    final rrect = RRect.fromRectAndRadius(trackRect, trackRadius);
+
+    canvas.save();
+    canvas.clipRRect(rrect);
+
+    // 1. Inactive conduit background
+    final inactivePaint = Paint()..color = inactiveColor;
+    canvas.drawRect(trackRect, inactivePaint);
+
+    // 2. Active liquid reservoir (up to thumbX)
+    final thumbX = thumbCenter.dx.clamp(trackRect.left, trackRect.right);
+    if (thumbX > trackRect.left) {
+      final activeRect = Rect.fromLTRB(trackRect.left, trackRect.top, thumbX, trackRect.bottom);
+      final activePaint = Paint()
+        ..shader = LinearGradient(
+          colors: [activeColorStart, activeColorEnd],
+        ).createShader(activeRect);
+      canvas.drawRect(activeRect, activePaint);
+
+      // Specular highlight line along top edge of active liquid
+      final specularPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.35)
+        ..strokeWidth = 1.0
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(
+        Offset(trackRect.left, trackRect.top + 0.5),
+        Offset(thumbX, trackRect.top + 0.5),
+        specularPaint,
+      );
+    }
+
+    canvas.restore();
+
+    // 3. Specular rim outline around the conduit
+    final borderPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          Colors.white.withValues(alpha: 0.28),
+          Colors.white.withValues(alpha: 0.05),
+        ],
+      ).createShader(trackRect);
+    canvas.drawRRect(rrect, borderPaint);
+  }
+}
+
+/// Custom slider thumb shape with liquid crystal depth, specular highlight, and soft shadow
+class LiquidCrystalThumbShape extends SliderComponentShape {
+  final double enabledThumbRadius;
+  final Color thumbColor;
+
+  const LiquidCrystalThumbShape({
+    this.enabledThumbRadius = 11.5,
+    this.thumbColor = Colors.white,
+  });
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) {
+    return Size.fromRadius(enabledThumbRadius);
+  }
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    final radius = enabledThumbRadius;
+
+    // Ambient drop shadow
+    final shadowPaint = Paint()
+      ..color = Colors.black.withValues(alpha: 0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+    canvas.drawCircle(center.translate(0, 2), radius, shadowPaint);
+
+    // Glowing rim
+    final glowPaint = Paint()
+      ..color = const Color(0xFF007AFF).withValues(alpha: 0.25)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    canvas.drawCircle(center, radius + 1.5, glowPaint);
+
+    // Core liquid crystal thumb
+    final thumbPaint = Paint()..color = thumbColor;
+    canvas.drawCircle(center, radius, thumbPaint);
+
+    // Specular top highlight ring
+    final highlightPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Colors.white,
+          Colors.white.withValues(alpha: 0.4),
+        ],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawCircle(center, radius, highlightPaint);
+  }
+}
+
+/// Apple-style Liquid Crystal Slider with translucent conduit track,
+/// radiant gradient liquid active fill, and organic jelly thumb.
+class CupertinoLiquidSlider extends StatelessWidget {
+  final double value;
+  final ValueChanged<double> onChanged;
+  final double? defaultValue;
+  final String? label;
+  final String? displayValue;
+  final VoidCallback? onReset;
+  final Color? activeColor;
+
+  const CupertinoLiquidSlider({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.defaultValue,
+    this.label,
+    this.displayValue,
+    this.onReset,
+    this.activeColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final showReset =
+        onReset != null &&
+        defaultValue != null &&
+        (value - defaultValue!).abs() > 0.005;
+
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (label != null || displayValue != null)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (label != null)
+                    Text(
+                      label!,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (displayValue != null)
+                        Text(
+                          displayValue!,
+                          style: const TextStyle(
+                            color: Color(0xFF60A5FA),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      if (showReset) ...[
+                        const SizedBox(width: 8),
+                        BouncyPressable(
+                          scaleDown: 0.88,
+                          onTap: onReset,
+                          child: Tooltip(
+                            message: 'Restablir valor',
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.1),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: const Icon(
+                                CupertinoIcons.arrow_counterclockwise,
+                                size: 12,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            const SizedBox(height: 6),
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 6,
+                trackShape: LiquidCrystalSliderTrackShape(
+                  activeColorStart: activeColor ?? const Color(0xFF007AFF),
+                  activeColorEnd: activeColor != null
+                      ? activeColor!.withValues(alpha: 0.8)
+                      : const Color(0xFF00C7FF),
+                  inactiveColor: Colors.white.withValues(alpha: 0.14),
+                ),
+                thumbShape: const LiquidCrystalThumbShape(),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
+                activeTrackColor: activeColor ?? const Color(0xFF007AFF),
+                inactiveTrackColor: Colors.white.withValues(alpha: 0.14),
+                thumbColor: Colors.white,
+              ),
+              child: Slider(
+                value: value.clamp(0.0, 1.0),
+                allowedInteraction: SliderInteraction.slideThumb,
+                onChanged: onChanged,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 
 /// Cupertino Glass Icon Button with authentic Apple Liquid Glass refraction,
 /// specular rim highlights, and spring press physics.

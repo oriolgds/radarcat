@@ -56,8 +56,7 @@ class LegendWidget extends ConsumerWidget {
       borderRadius: 18,
       blurSigma: 22,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      backgroundColor: const Color(0x94161D26),
-      borderColor: Colors.white.withValues(alpha: 0.18),
+      backgroundColor: const Color(0x38162232),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

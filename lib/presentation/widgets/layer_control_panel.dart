@@ -36,11 +36,11 @@ class LayerControlPanel extends ConsumerWidget {
     return CupertinoGlassContainer(
       width: panelWidth,
       borderRadius: isDocked ? 0 : 28.0,
-      blurSigma: 0,
-      backgroundColor: const Color(0xF2161E28),
+      blurSigma: 24.0,
+      backgroundColor: const Color(0x66162232),
       borderColor: isDocked
           ? Colors.white.withValues(alpha: 0.12)
-          : Colors.white.withValues(alpha: 0.2),
+          : Colors.white.withValues(alpha: 0.28),
       constraints: BoxConstraints(maxHeight: maxHeight),
       padding: EdgeInsets.zero,
       child: Column(
@@ -579,19 +579,21 @@ class _BasemapVisualCard extends StatelessWidget {
           width: 96,
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: isSelected
+                ? const Color(0xFF007AFF).withValues(alpha: 0.22)
+                : const Color(0x30182436),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected
-                  ? const Color(0xFF007AFF)
-                  : Colors.white.withValues(alpha: 0.12),
-              width: isSelected ? 2.0 : 0.8,
+                  ? const Color(0xFF60A5FA)
+                  : Colors.white.withValues(alpha: 0.16),
+              width: isSelected ? 1.8 : 0.8,
             ),
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF007AFF).withValues(alpha: 0.4),
-                      blurRadius: 10,
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                      blurRadius: 12,
                       offset: const Offset(0, 2),
                     ),
                   ]
@@ -659,9 +661,24 @@ class _LayerActionTile extends StatelessWidget {
                 height: 32,
                 decoration: BoxDecoration(
                   color: isActive
-                      ? const Color(0xFF007AFF).withValues(alpha: 0.25)
-                      : Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(9),
+                      ? const Color(0xFF007AFF).withValues(alpha: 0.30)
+                      : const Color(0x30182436),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isActive
+                        ? const Color(0xFF60A5FA).withValues(alpha: 0.7)
+                        : Colors.white.withValues(alpha: 0.14),
+                    width: 0.8,
+                  ),
+                  boxShadow: isActive
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.35),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Center(
                   child: Icon(
@@ -708,7 +725,22 @@ class _LayerActionTile extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: isActive
                       ? const Color(0xFF007AFF)
-                      : Colors.white.withValues(alpha: 0.1),
+                      : Colors.white.withValues(alpha: 0.08),
+                  border: Border.all(
+                    color: isActive
+                        ? const Color(0xFF60A5FA)
+                        : Colors.white.withValues(alpha: 0.15),
+                    width: 0.8,
+                  ),
+                  boxShadow: isActive
+                      ? [
+                          BoxShadow(
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                            blurRadius: 8,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: Center(
                   child: Icon(
@@ -745,92 +777,14 @@ class _CupertinoGroupedSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showReset =
-        onReset != null &&
-        defaultValue != null &&
-        (value - defaultValue!).abs() > 0.005;
-
-    return RepaintBoundary(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      displayValue,
-                      style: const TextStyle(
-                        color: Color(0xFF60A5FA),
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (showReset) ...[
-                      const SizedBox(width: 8),
-                      BouncyPressable(
-                        scaleDown: 0.88,
-                        onTap: onReset,
-                        child: Tooltip(
-                          message: 'Restablir valor',
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: const Icon(
-                              CupertinoIcons.arrow_counterclockwise,
-                              size: 12,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 5,
-                thumbShape: const RoundSliderThumbShape(
-                  enabledThumbRadius: 11,
-                  pressedElevation: 4,
-                ),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
-                activeTrackColor: const Color(0xFF007AFF),
-                inactiveTrackColor: Colors.white.withValues(alpha: 0.14),
-                thumbColor: Colors.white,
-              ),
-              child: Slider(
-                value: value.clamp(0.0, 1.0),
-                allowedInteraction: SliderInteraction.slideThumb,
-                onChanged: onChanged,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return CupertinoLiquidSlider(
+      label: label,
+      value: value,
+      defaultValue: defaultValue,
+      displayValue: displayValue,
+      onChanged: onChanged,
+      onReset: onReset,
     );
   }
 }
+

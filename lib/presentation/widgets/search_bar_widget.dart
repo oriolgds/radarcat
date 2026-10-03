@@ -66,9 +66,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
           height: 50,
           borderRadius: 16,
           blurSigma: 22,
-          padding: EdgeInsets.zero,
-          backgroundColor: const Color(0x99161D26),
-          borderColor: Colors.white.withValues(alpha: 0.18),
+          backgroundColor: const Color(0x40141E2B),
           child: Row(
             children: [
               const SizedBox(width: 14),
@@ -126,9 +124,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
           CupertinoGlassContainer(
             borderRadius: 18,
             blurSigma: 24,
-            padding: EdgeInsets.zero,
-            backgroundColor: const Color(0x99161D26),
-            borderColor: Colors.white.withValues(alpha: 0.18),
+            backgroundColor: const Color(0x50141E2B),
             constraints: const BoxConstraints(maxHeight: 260),
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(vertical: 6),

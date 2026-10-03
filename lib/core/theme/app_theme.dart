@@ -13,8 +13,20 @@ class AppTheme {
   static const Color borderLight = Color(0x33FFFFFF);
 
   static const Color cupertinoBlue = Color(0xFF007AFF);
-  static const Color cupertinoGlassFill = Color(0x9418222E);
-  static const Color cupertinoGlassBorder = Color(0x33FFFFFF);
+  static const Color cupertinoGlassFill = Color(0x40162232);
+  static const Color cupertinoGlassBorder = Color(0x40FFFFFF);
+  static const Color liquidBlueGlow = Color(0x55007AFF);
+  static const Color liquidCyanGlow = Color(0x5500D4FF);
+  static const Color liquidPurpleGlow = Color(0x55A855F7);
+
+  static const LinearGradient liquidGlassBorderGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color(0x66FFFFFF),
+      Color(0x14FFFFFF),
+    ],
+  );
 
   static ThemeData get darkTheme {
     return ThemeData(
