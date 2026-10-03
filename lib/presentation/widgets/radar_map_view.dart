@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -479,6 +481,8 @@ Marker _buildFavoriteMarker(
 
 /// Modern, phone-sized search marker popup over the searched city.
 /// Features a favorites toggle (replaces old fix button) and an option to open the details modal.
+/// Apple Liquid Crystal glowing pin marker for searched and pinned cities.
+/// Stays accurately pinned to coordinates without jumping or blocking the map during zoom.
 Marker _buildSearchMarker({
   required BuildContext context,
   required SearchLocation location,
@@ -495,212 +499,213 @@ Marker _buildSearchMarker({
 
   return Marker(
     point: LatLng(location.lat, location.lon),
-    width: 240,
-    height: 114,
+    width: 44,
+    height: 52,
     alignment: Alignment.bottomCenter,
-    child: Align(
-      alignment: Alignment.bottomCenter,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
+    child: Tooltip(
+      message: location.shortName,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          precipNotifier.calculateForPoint(
+            LatLng(location.lat, location.lon),
+            locationName: location.shortName,
+          );
+        },
+        child: _LiquidCrystalMapPin(
+          name: location.shortName,
+          isFavorite: isFav,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Animated liquid crystal pin marker with a subtle pulsating radar target halo,
+/// directional specular rim border, and vibrant drop pin aesthetic.
+class _LiquidCrystalMapPin extends StatefulWidget {
+  final String name;
+  final bool isFavorite;
+
+  const _LiquidCrystalMapPin({
+    required this.name,
+    this.isFavorite = false,
+  });
+
+  @override
+  State<_LiquidCrystalMapPin> createState() => _LiquidCrystalMapPinState();
+}
+
+class _LiquidCrystalMapPinState extends State<_LiquidCrystalMapPin>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseScale;
+  late final Animation<double> _pulseOpacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..repeat();
+
+    _pulseScale = Tween<double>(begin: 1.0, end: 1.7).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeOutCubic),
+    );
+    _pulseOpacity = Tween<double>(begin: 0.65, end: 0.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeOutCubic),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final primaryColor =
+        widget.isFavorite ? const Color(0xFFF5A623) : const Color(0xFF007AFF);
+    final secondaryColor =
+        widget.isFavorite ? const Color(0xFFE65100) : const Color(0xFF0051B3);
+
+    return SizedBox(
+      width: 44,
+      height: 52,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        clipBehavior: Clip.none,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0x99161D26),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isFav
-                    ? const Color(0xCCF5A623)
-                    : Colors.white.withValues(alpha: 0.18),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(15),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Top row: Location name + Favorite toggle + Close button
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.location_on_rounded,
-                            size: 16,
-                            color: Color(0xFF0084FF),
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              location.shortName,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          // Favorite star button (replaces old "fix/pin" button)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () async {
-                              final added = await favoritesController
-                                  .toggleFavorite(
-                                    name: location.shortName,
-                                    displayName: location.displayName,
-                                    latitude: location.lat,
-                                    longitude: location.lon,
-                                  );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: const Color(0xF21E2530),
-                                    content: Text(
-                                      added
-                                          ? 'Afegit "${location.shortName}" als preferits'
-                                          : 'Eliminat "${location.shortName}" dels preferits',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    duration: const Duration(seconds: 2),
-                                    behavior: SnackBarBehavior.floating,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                      side: const BorderSide(
-                                        color: Colors.white24,
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Icon(
-                                isFav
-                                    ? Icons.star_rounded
-                                    : Icons.star_border_rounded,
-                                size: 22,
-                                color: isFav
-                                    ? const Color(0xFFF5A623)
-                                    : Colors.white60,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          // Dismiss / remove search marker
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => notifier.removeMarker(location),
-                            child: const Padding(
-                              padding: EdgeInsets.all(4),
-                              child: Icon(
-                                Icons.close_rounded,
-                                size: 19,
-                                color: Colors.white54,
-                              ),
-                            ),
+          // 1. Pulsing radar target ground halo
+          Positioned(
+            bottom: 0,
+            child: AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, child) {
+                return Transform.scale(
+                  scale: _pulseScale.value,
+                  child: Opacity(
+                    opacity: _pulseOpacity.value,
+                    child: Container(
+                      width: 22,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: primaryColor.withValues(alpha: 0.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: primaryColor,
+                            blurRadius: 8,
+                            spreadRadius: 2,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      // Option to open details modal ("Veure detalls")
-                      Material(
-                        color: const Color(0x1FFFFFFF),
-                        borderRadius: BorderRadius.circular(8),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () {
-                            precipNotifier.calculateForPoint(
-                              LatLng(location.lat, location.lon),
-                              locationName: location.shortName,
-                            );
-                          },
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6.5,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.water_drop_rounded,
-                                      size: 14,
-                                      color: Color(0xFF0084FF),
-                                    ),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'Veure detalls',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Icon(
-                                  Icons.arrow_forward_ios_rounded,
-                                  size: 11,
-                                  color: Colors.white60,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                );
+              },
+            ),
+          ),
+
+          // 2. Ground contact shadow
+          Positioned(
+            bottom: 2,
+            child: Container(
+              width: 14,
+              height: 6,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.black.withValues(alpha: 0.45),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black38,
+                    blurRadius: 4,
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 4),
-          // Pin dot pointing to exact location
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: isFav ? const Color(0xFFF5A623) : const Color(0xFF0084FF),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black45,
-                  blurRadius: 4,
-                  offset: Offset(0, 2),
+
+          // 3. Liquid Crystal Drop Pin Body
+          Positioned(
+            bottom: 5,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Head: Crystal Gem Squircle
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [primaryColor, secondaryColor],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      width: 0.9,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: primaryColor.withValues(alpha: 0.45),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Icon(
+                      widget.isFavorite
+                          ? CupertinoIcons.star_fill
+                          : CupertinoIcons.location_fill,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ),
+                ),
+
+                // Pointer needle tip pointing directly at coordinates
+                CustomPaint(
+                  size: const Size(10, 6),
+                  painter: _TriangleNeedlePainter(color: secondaryColor),
                 ),
               ],
             ),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _TriangleNeedlePainter extends CustomPainter {
+  final Color color;
+
+  const _TriangleNeedlePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TriangleNeedlePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// Dedicated, isolated widget for the animated radar layer.

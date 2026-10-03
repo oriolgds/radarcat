@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../domain/entities/app_entities.dart';
+import '../providers/precipitation_providers.dart';
 import '../providers/search_providers.dart';
 import 'cupertino_glass.dart';
 
@@ -34,6 +36,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
   }
 
   void _onSelectLocation(SearchLocation location) {
+    HapticFeedback.lightImpact();
     _textController.text = location.shortName;
     ref.read(searchProvider.notifier).selectSuggestion(location);
     _focusNode.unfocus();
@@ -51,6 +54,12 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
     } else {
       widget.mapController.move(LatLng(location.lat, location.lon), 13.0);
     }
+
+    // Automatically calculate live precipitation analysis for the searched city
+    ref.read(pointPrecipitationProvider.notifier).calculateForPoint(
+      LatLng(location.lat, location.lon),
+      locationName: location.shortName,
+    );
   }
 
   @override
@@ -111,6 +120,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
                   onPressed: () {
                     _textController.clear();
                     searchNotifier.clearSearch();
+                    ref.read(pointPrecipitationProvider.notifier).clear();
                   },
                 ),
               const SizedBox(width: 6),

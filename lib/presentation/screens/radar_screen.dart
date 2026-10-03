@@ -14,7 +14,6 @@ import '../providers/radar_providers.dart';
 import '../widgets/cupertino_glass.dart';
 import '../widgets/layer_control_panel.dart';
 import '../widgets/legend_widget.dart';
-import '../widgets/precip_bottom_sheet.dart';
 import '../widgets/radar_map_view.dart';
 import '../widgets/search_bar_widget.dart';
 import '../widgets/timeline_slider.dart';
@@ -359,15 +358,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
               ),
             ),
 
-            // 4. Point Precipitation Bottom Sheet (when tapped)
-            Positioned(
-              left: useLateralLayout ? 92 : 0,
-              right: (useLateralLayout && _isLayerPanelOpen) ? 370 : 0,
-              bottom: 0,
-              child: const PrecipBottomSheet(),
-            ),
-
-            // 5. Bottom Timeline Slider Bar (Centered, constrained in landscape)
+            // 4. Bottom Control Dock (Timeline Player & City Weather Extension)
             Positioned(
               left: useLateralLayout ? 92 : 14,
               right: (useLateralLayout && _isLayerPanelOpen) ? 370 : 14,

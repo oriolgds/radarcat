@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_constants.dart';
 import '../providers/radar_providers.dart';
 import 'cupertino_glass.dart';
+import 'precip_bottom_sheet.dart';
 
 /// Custom slider track shape that visually differentiates between
 /// observation frames (blue) and nowcasting prediction frames (purple),
@@ -263,14 +264,20 @@ class TimelineSlider extends ConsumerWidget {
               : (state.errorMessage ?? 'Sense dades'));
 
     return CupertinoGlassContainer(
-      borderRadius: 22,
-      blurSigma: 24,
+      borderRadius: 24,
+      blurSigma: 26,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       backgroundColor: const Color(0x40141E2B),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Row 1: Header (Play/Pause button, Time & Context Badge, Live / Jump-to-Now button)
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.bottomCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const PrecipExtension(),
+
+            // Row 1: Header (Play/Pause button, Time & Context Badge, Live / Jump-to-Now button)
           Row(
             children: [
               // Play/Pause button with BouncyPressable spring scale
@@ -589,6 +596,7 @@ class TimelineSlider extends ConsumerWidget {
               ),
             ),
         ],
+        ),
       ),
     );
   }
