@@ -26,6 +26,13 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>tg</string>
+		<string>instagram</string>
+		<string>twitter</string>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>RadarCAT necessita accés a la teva ubicació per mostrar la teva posició al mapa meteorològic.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

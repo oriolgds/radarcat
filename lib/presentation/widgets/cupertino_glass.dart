@@ -56,11 +56,24 @@ class _BouncyPressableState extends State<BouncyPressable>
     super.dispose();
   }
 
+  bool _tapped = false;
+
   void _onTapDown(TapDownDetails details) {
+    _tapped = false;
     if (widget.onTap != null || widget.onLongPress != null) _controller.forward();
   }
 
   void _onTapUp(TapUpDetails details) {
+    _handleTap();
+  }
+
+  void _onTap() {
+    _handleTap();
+  }
+
+  void _handleTap() {
+    if (_tapped) return;
+    _tapped = true;
     if (widget.onTap != null) {
       _controller.reverse();
       widget.onTap!();
@@ -88,6 +101,7 @@ class _BouncyPressableState extends State<BouncyPressable>
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: widget.behavior,
+      onTap: widget.onTap != null ? _onTap : null,
       onTapDown: _onTapDown,
       onTapUp: _onTapUp,
       onTapCancel: _onTapCancel,

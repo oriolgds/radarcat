@@ -18,6 +18,7 @@ import '../widgets/radar_map_view.dart';
 import '../widgets/search_bar_widget.dart';
 import '../widgets/timeline_slider.dart';
 import 'favorites_screen.dart';
+import 'social_media_screen.dart';
 
 class RadarScreen extends ConsumerStatefulWidget {
   const RadarScreen({super.key});
@@ -151,6 +152,12 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
     }
   }
 
+  Future<void> _openSocialMedia() async {
+    await Navigator.of(context).push(
+      LiquidPageRoute(builder: (_) => const SocialMediaScreen()),
+    );
+  }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
@@ -242,6 +249,14 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                           ),
                           const SizedBox(height: 12),
 
+                          // Community & Social Media button
+                          CupertinoGlassIconButton(
+                            icon: CupertinoIcons.paperplane_fill,
+                            tooltip: 'Comunitat & Xarxes',
+                            onPressed: _openSocialMedia,
+                          ),
+                          const SizedBox(height: 12),
+
                           // Layers button
                           CupertinoGlassIconButton(
                             icon: CupertinoIcons.layers_alt_fill,
@@ -320,6 +335,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       CupertinoGlassIconButton(
                         icon: CupertinoIcons.location_fill,
                         tooltip: 'La meva ubicació',
+                        size: 48,
                         onPressed: _centerOnUserLocation,
                       ),
                       const SizedBox(width: 8),
@@ -328,7 +344,17 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       CupertinoGlassIconButton(
                         icon: CupertinoIcons.star_fill,
                         tooltip: 'Punts Preferits',
+                        size: 48,
                         onPressed: _openFavorites,
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Community & Social Media Button
+                      CupertinoGlassIconButton(
+                        icon: CupertinoIcons.paperplane_fill,
+                        tooltip: 'Comunitat & Xarxes',
+                        size: 48,
+                        onPressed: _openSocialMedia,
                       ),
                       const SizedBox(width: 8),
 
@@ -336,6 +362,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       CupertinoGlassIconButton(
                         icon: CupertinoIcons.layers_alt_fill,
                         tooltip: 'Opcions del Mapa',
+                        size: 48,
                         onPressed: _showLayerOptions,
                       ),
                     ],

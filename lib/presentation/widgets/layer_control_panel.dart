@@ -2,11 +2,13 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/app_entities.dart';
 import '../providers/layers_providers.dart';
 import '../providers/radar_providers.dart';
+import '../screens/social_media_screen.dart';
 import 'cupertino_glass.dart';
 
 class LayerControlPanel extends ConsumerWidget {
@@ -510,6 +512,127 @@ class LayerControlPanel extends ConsumerWidget {
                                 value: settings.showLegend,
                                 onChanged: (_) =>
                                     settingsNotifier.toggleLegend(),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // 5. Comunitat & Xarxes Inset Group
+                    RepaintBoundary(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const _CupertinoSectionTitle(
+                            title: 'COMUNITAT I XARXES',
+                          ),
+                          const SizedBox(height: 10),
+                          CupertinoInsetGroup(
+                            children: [
+                              Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    if (!isDocked) Navigator.of(context).pop();
+                                    Navigator.of(context).push(
+                                      LiquidPageRoute(
+                                        builder: (_) =>
+                                            const SocialMediaScreen(),
+                                      ),
+                                    );
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 13,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 42,
+                                          height: 42,
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(13),
+                                            gradient: const LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [
+                                                Color(0xFF2AABEE),
+                                                Color(0xFF007AFF),
+                                              ],
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: const Color(0xFF2AABEE)
+                                                    .withValues(alpha: 0.35),
+                                                blurRadius: 10,
+                                                offset: const Offset(0, 2),
+                                              ),
+                                            ],
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              CupertinoIcons.paperplane_fill,
+                                              color: Colors.white,
+                                              size: 20,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        const Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Text(
+                                                    'Comunitat RadarCAT',
+                                                    style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      letterSpacing: -0.2,
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: 6),
+                                                  Text(
+                                                    'NOU',
+                                                    style: TextStyle(
+                                                      color: Color(0xFF52B6FF),
+                                                      fontSize: 10.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              SizedBox(height: 2),
+                                              Text(
+                                                'Envia fotos al Bot de Telegram i xarxes',
+                                                style: TextStyle(
+                                                  color: Colors.white54,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const Icon(
+                                          CupertinoIcons.chevron_forward,
+                                          size: 16,
+                                          color: Colors.white38,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
                           ),
