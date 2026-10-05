@@ -13,9 +13,9 @@ import '../widgets/cupertino_glass.dart';
 class SocialMediaScreen extends StatefulWidget {
   const SocialMediaScreen({super.key});
 
-  static const String telegramBotUrl = 'https://t.me/radarcat_manager_bot';
-  static const String telegramBotHandle = '@radarcat_manager_bot';
-  static const String telegramBotShortUrl = 't.me/radarcat_manager_bot';
+  static const String telegramBotUrl = 'https://t.me/radarcat_fotos_bot';
+  static const String telegramBotHandle = '@radarcat_fotos_bot';
+  static const String telegramBotShortUrl = 't.me/radarcat_fotos_bot';
 
   static const String instagramUrl = 'https://www.instagram.com/radarcat_ai/';
   static const String instagramHandle = '@radarcat_ai';
@@ -142,59 +142,67 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
 
     return Scaffold(
       backgroundColor: const Color(0x99121720),
-      body: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Stack(
-            children: [
-              // Ambient Liquid Lighting Glow Spots (Decoupled from cards)
-              Positioned(
-                top: -80,
-                right: -60,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 320,
-                    height: 320,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF2AABEE).withValues(alpha: 0.12),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 260,
-                left: -90,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 280,
-                    height: 280,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFE1306C).withValues(alpha: 0.08),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: -60,
-                right: 30,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 260,
-                    height: 260,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF007AFF).withValues(alpha: 0.09),
-                    ),
-                  ),
-                ),
-              ),
-
-              // Main Screen Scaffold Content
-              SafeArea(
-                child: Column(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                child: Stack(
                   children: [
+                    // Ambient Liquid Lighting Glow Spots (Decoupled from cards)
+                    Positioned(
+                      top: -80,
+                      right: -60,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 320,
+                          height: 320,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF2AABEE).withValues(alpha: 0.12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 260,
+                      left: -90,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 280,
+                          height: 280,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFFE1306C).withValues(alpha: 0.08),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: -60,
+                      right: 30,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 260,
+                          height: 260,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.09),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Main Screen Scaffold Content
+          SafeArea(
+            child: Column(
+              children: [
                     // 1. Frosted Glass Top Navigation Bar
                     SlideTransition(
                       position: _headerSlide,
@@ -351,13 +359,11 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
                           ),
                         ),
                       ),
-                    ),
-                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
