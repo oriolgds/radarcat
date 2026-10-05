@@ -16,6 +16,7 @@ import '../widgets/layer_control_panel.dart';
 import '../widgets/legend_widget.dart';
 import '../widgets/radar_map_view.dart';
 import '../widgets/search_bar_widget.dart';
+import '../widgets/cupertino_more_menu.dart';
 import '../widgets/timeline_slider.dart';
 import 'favorites_screen.dart';
 import 'social_media_screen.dart';
@@ -340,21 +341,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       ),
                       const SizedBox(width: 8),
 
-                      // Favorites Button (Drift Database)
-                      CupertinoGlassIconButton(
-                        icon: CupertinoIcons.star_fill,
-                        tooltip: 'Punts Preferits',
-                        size: 48,
-                        onPressed: _openFavorites,
-                      ),
-                      const SizedBox(width: 8),
-
-                      // Community & Social Media Button
-                      CupertinoGlassIconButton(
-                        icon: CupertinoIcons.paperplane_fill,
-                        tooltip: 'Comunitat & Xarxes',
-                        size: 48,
-                        onPressed: _openSocialMedia,
+                      // More Options Menu (Favorites & Social Media)
+                      CupertinoMoreMenu(
+                        onOpenFavorites: _openFavorites,
+                        onOpenSocialMedia: _openSocialMedia,
                       ),
                       const SizedBox(width: 8),
 
