@@ -726,7 +726,308 @@ class CupertinoPillOption<T> {
   });
 }
 
-/// Cupertino-styled Switch Row with authentic GlassSwitch, generous touch target,
+/// Authentic Apple Liquid Crystal Switch featuring recessed crystal track,
+/// organic jelly toggle jump (squash-and-stretch thumb deformation),
+/// specular rim lighting, radiant liquid active glow, and light haptics.
+class CupertinoLiquidSwitch extends StatefulWidget {
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Color? activeColor;
+  final Color? inactiveTrackColor;
+  final double width;
+  final double height;
+  final double thumbSize;
+  final bool enableHaptics;
+
+  const CupertinoLiquidSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.activeColor,
+    this.inactiveTrackColor,
+    this.width = 54.0,
+    this.height = 32.0,
+    this.thumbSize = 26.0,
+    this.enableHaptics = true,
+  });
+
+  @override
+  State<CupertinoLiquidSwitch> createState() => _CupertinoLiquidSwitchState();
+}
+
+class _CupertinoLiquidSwitchState extends State<CupertinoLiquidSwitch>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+  bool _isDragging = false;
+  double _dragPosition = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+      value: widget.value ? 1.0 : 0.0,
+    );
+    _animation = CurvedAnimation(
+      parent: _controller,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+      reverseCurve: Curves.easeInCubic,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant CupertinoLiquidSwitch oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) {
+      if (widget.value) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _handleTap() {
+    if (widget.onChanged == null) return;
+    if (widget.enableHaptics) {
+      HapticFeedback.lightImpact();
+    }
+    widget.onChanged!(!widget.value);
+  }
+
+  void _handleDragStart(DragStartDetails details) {
+    if (widget.onChanged == null) return;
+    setState(() {
+      _isDragging = true;
+      _dragPosition = _controller.value;
+    });
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    if (!_isDragging || widget.onChanged == null) return;
+    final maxTravel = widget.width - widget.thumbSize - 6;
+    final delta = details.primaryDelta! / maxTravel;
+    setState(() {
+      _dragPosition = (_dragPosition + delta).clamp(0.0, 1.0);
+      _controller.value = _dragPosition;
+    });
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    if (!_isDragging || widget.onChanged == null) return;
+    setState(() => _isDragging = false);
+    final target = _controller.value >= 0.5;
+    if (target != widget.value) {
+      if (widget.enableHaptics) HapticFeedback.lightImpact();
+      widget.onChanged!(target);
+    } else {
+      if (target) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor = widget.activeColor ?? const Color(0xFF007AFF);
+    final inactiveColor =
+        widget.inactiveTrackColor ?? const Color(0x35141E2B);
+    final maxTravel = widget.width - widget.thumbSize - 6;
+
+    return GestureDetector(
+      onTap: _handleTap,
+      onHorizontalDragStart: _handleDragStart,
+      onHorizontalDragUpdate: _handleDragUpdate,
+      onHorizontalDragEnd: _handleDragEnd,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedBuilder(
+        animation: _animation,
+        builder: (context, _) {
+          final progress = _animation.value;
+
+          // Organic jelly squash-and-stretch: when jumping, thumb elongates horizontally
+          final isMoving = _controller.isAnimating || _isDragging;
+          final rawJelly = isMoving ? math.sin(progress * math.pi) : 0.0;
+          final jellyStretch = rawJelly * 6.0;
+
+          final double currentLeft;
+          if (_isDragging) {
+            currentLeft = 3.0 + (_dragPosition * maxTravel);
+          } else {
+            final isMovingRight = widget.value;
+            final baseLeft = 3.0 + (progress * maxTravel);
+            currentLeft = isMovingRight
+                ? baseLeft - (rawJelly * 2.0)
+                : baseLeft - (rawJelly * 4.0);
+          }
+          final currentThumbWidth = widget.thumbSize + jellyStretch;
+
+          return SizedBox(
+            width: widget.width,
+            height: widget.height,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // 1. Recessed crystal track background
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(widget.height / 2),
+                      color: inactiveColor,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 2. Active radiant liquid crystal fill (Smoothly fades in & expands)
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: progress.clamp(0.0, 1.0),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius:
+                            BorderRadius.circular(widget.height / 2),
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            activeColor,
+                            const Color(0xFF00C7FF),
+                          ],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: activeColor.withValues(alpha: 0.55),
+                            blurRadius: 14,
+                            spreadRadius: 1,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 3. Specular rim highlight border on track
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _SpecularBorderPainter(
+                        borderRadius: widget.height / 2,
+                        borderWidth: 0.9,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.45),
+                            Colors.white.withValues(alpha: 0.08),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 4. Liquid crystal thumb with specular highlight & ambient shadow
+                Positioned(
+                  left: currentLeft.clamp(3.0, widget.width - widget.thumbSize - 3.0),
+                  top: (widget.height - widget.thumbSize) / 2,
+                  width: currentThumbWidth,
+                  height: widget.thumbSize,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius:
+                          BorderRadius.circular(widget.thumbSize / 2),
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                        if (progress > 0.1)
+                          BoxShadow(
+                            color: activeColor.withValues(
+                              alpha: 0.35 * progress,
+                            ),
+                            blurRadius: 8,
+                            spreadRadius: 1,
+                          ),
+                      ],
+                    ),
+                    child: Stack(
+                      children: [
+                        // Specular top highlight sheen on thumb
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: widget.thumbSize * 0.48,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(widget.thumbSize / 2),
+                              ),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white,
+                                  Colors.white.withValues(alpha: 0.1),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Directional specular border on thumb
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: _SpecularBorderPainter(
+                                borderRadius: widget.thumbSize / 2,
+                                borderWidth: 0.8,
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Colors.white,
+                                    Colors.white.withValues(alpha: 0.4),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Cupertino-styled Switch Row with authentic CupertinoLiquidSwitch, generous touch target,
 /// and full-row tap support with spring physics.
 class CupertinoGlassSwitchRow extends StatelessWidget {
   final String label;
@@ -756,18 +1057,38 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
           onChanged(!value);
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 52),
+          constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             child: Row(
               children: [
                 if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: value
-                        ? (activeColor ?? const Color(0xFF007AFF))
-                        : Colors.white54,
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: value
+                          ? (activeColor ?? const Color(0xFF007AFF))
+                              .withValues(alpha: 0.20)
+                          : Colors.white.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: value
+                            ? (activeColor ?? const Color(0xFF60A5FA))
+                                .withValues(alpha: 0.5)
+                            : Colors.white.withValues(alpha: 0.14),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        icon,
+                        size: 17,
+                        color: value
+                            ? (activeColor ?? const Color(0xFF60A5FA))
+                            : Colors.white60,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 14),
                 ],
@@ -799,13 +1120,13 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                GlassSwitch(
+                CupertinoLiquidSwitch(
                   value: value,
                   onChanged: onChanged,
                   activeColor: activeColor ?? const Color(0xFF007AFF),
-                  thumbColor: Colors.white,
-                  width: 52,
-                  height: 28,
+                  width: 54,
+                  height: 32,
+                  thumbSize: 26,
                   enableHaptics: true,
                 ),
               ],

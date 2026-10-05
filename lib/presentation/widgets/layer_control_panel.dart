@@ -49,102 +49,90 @@ class LayerControlPanel extends ConsumerWidget {
         mainAxisSize: isDocked ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header & drag handle with drag-to-dismiss gesture for the sheet
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onVerticalDragEnd: !isDocked
-                ? (details) {
-                    if ((details.primaryVelocity ?? 0) > 200) {
-                      (onClose ?? () => Navigator.of(context).pop())();
-                    }
-                  }
-                : null,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Cupertino Sheet Drag Handle (Portrait only)
-                if (!isDocked) ...[
-                  const SizedBox(height: 10),
-                  Center(
-                    child: Container(
-                      width: 38,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.28),
-                        borderRadius: BorderRadius.circular(2.5),
-                      ),
+          // Header & drag handle for the sheet
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Cupertino Sheet Drag Handle (Portrait only)
+              if (!isDocked) ...[
+                const SizedBox(height: 10),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.32),
+                      borderRadius: BorderRadius.circular(2.5),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                ],
-
-                // Minimalist, Clean Apple Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Opcions del mapa',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      BouncyPressable(
-                        onTap: onClose ?? () => Navigator.of(context).pop(),
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.12),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              CupertinoIcons.xmark,
-                              size: 15,
-                              color: Colors.white70,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
-                const Divider(height: 1, thickness: 0.6, color: Colors.white12),
+                const SizedBox(height: 4),
               ],
-            ),
+
+              // Minimalist, Clean Apple Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Opcions del mapa',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    BouncyPressable(
+                      onTap: onClose ?? () => Navigator.of(context).pop(),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white.withValues(alpha: 0.12),
+                        ),
+                        child: const Center(
+                          child: Icon(
+                            CupertinoIcons.xmark,
+                            size: 15,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, thickness: 0.6, color: Colors.white12),
+            ],
           ),
 
-          // Scrollable Options Content (Isolated with RepaintBoundary for maximum 120 FPS smoothness)
+          // Scrollable Options Content (Accelerated for 120 FPS smoothness)
           Flexible(
-            child: RepaintBoundary(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // 1. Visual Basemap Selection Cards
-                    RepaintBoundary(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _CupertinoSectionTitle(title: 'MAPA BASE'),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            height: 84,
-                            child: RepaintBoundary(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                child: Row(
+            child: SingleChildScrollView(
+              controller: scrollController,
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 1. Visual Basemap Selection Cards
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _CupertinoSectionTitle(title: 'MAPA BASE'),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 84,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          child: Row(
                                   children: [
                                     _BasemapVisualCard(
                                       type: BasemapType.carto,
@@ -251,10 +239,8 @@ class LayerControlPanel extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
+                          ],
+                        ),
 
                     const SizedBox(height: 22),
 
@@ -643,10 +629,9 @@ class LayerControlPanel extends ConsumerWidget {
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
   }
 }
 

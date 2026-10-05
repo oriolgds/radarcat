@@ -59,7 +59,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
-      enableDrag: false,
+      enableDrag: true,
+      useSafeArea: true,
       builder: (context) => const LayerControlPanel(),
     );
   }
@@ -341,19 +342,19 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       ),
                       const SizedBox(width: 8),
 
-                      // More Options Menu (Favorites & Social Media)
-                      CupertinoMoreMenu(
-                        onOpenFavorites: _openFavorites,
-                        onOpenSocialMedia: _openSocialMedia,
-                      ),
-                      const SizedBox(width: 8),
-
                       // Menu / Layers Button
                       CupertinoGlassIconButton(
                         icon: CupertinoIcons.layers_alt_fill,
                         tooltip: 'Opcions del Mapa',
                         size: 48,
                         onPressed: _showLayerOptions,
+                      ),
+                      const SizedBox(width: 8),
+
+                      // More Options Menu / Speed Dial (Favorites & Social Media)
+                      CupertinoLiquidSpeedDial(
+                        onOpenFavorites: _openFavorites,
+                        onOpenSocialMedia: _openSocialMedia,
                       ),
                     ],
                   ),

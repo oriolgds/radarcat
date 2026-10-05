@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -349,29 +348,52 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
     final isWide = MediaQuery.of(context).size.width >= 720;
 
     return Scaffold(
-      backgroundColor: const Color(0x99121720),
-      body: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Stack(
-            children: [
-              // Background soft ambient blur spots
-              Positioned(
-                top: -60,
-                right: -60,
-                child: Container(
-                  width: 260,
-                  height: 260,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFF007AFF).withValues(alpha: 0.08),
+      backgroundColor: const Color(0xFF0E1520),
+      body: Stack(
+        children: [
+          // Background soft ambient GPU radial gradients (No blur overhead)
+          Positioned(
+            top: -80,
+            right: -80,
+            child: IgnorePointer(
+              child: Container(
+                width: 300,
+                height: 300,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF007AFF).withValues(alpha: 0.16),
+                      Colors.transparent,
+                    ],
                   ),
                 ),
               ),
+            ),
+          ),
+          Positioned(
+            bottom: -60,
+            left: -60,
+            child: IgnorePointer(
+              child: Container(
+                width: 260,
+                height: 260,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFFF5A623).withValues(alpha: 0.10),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
 
-              // Main Scrollable Content
-              SafeArea(
-                child: Column(
+          // Main Scrollable Content
+          SafeArea(
+            child: Column(
                   children: [
                     // 1. Cupertino Frosted Glass Navigation Bar
                     SlideTransition(
@@ -764,9 +786,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
   }
 
   Widget _buildFavoriteCard(
