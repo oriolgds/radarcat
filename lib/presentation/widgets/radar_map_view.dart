@@ -19,6 +19,7 @@ import '../providers/layers_providers.dart';
 import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
+import '../providers/satellite_providers.dart';
 import '../providers/search_providers.dart';
 
 class RadarMapView extends ConsumerStatefulWidget {
@@ -56,6 +57,9 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
               _currentZoom = camera.zoom;
             });
           }
+          ref
+              .read(satellitePreloadProvider.notifier)
+              .updateViewport(camera.visibleBounds, camera.zoom);
         },
         onTap: (tapPosition, point) {
           precipNotifier.calculateForPoint(point);
@@ -975,6 +979,7 @@ class _SatelliteLayerWidget extends ConsumerWidget {
             transparent: true,
             otherParameters: {'time': currentFrame.eumetsatIsoTime},
           ),
+          tileProvider: CachedTileProvider(sourceKey: 'eumetsat'),
           tileBuilder: cloudsOnly
               ? (context, tileWidget, tile) {
                   return ColorFiltered(

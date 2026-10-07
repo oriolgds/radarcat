@@ -12,6 +12,7 @@ import '../../data/repositories/radar_repository_impl.dart';
 import '../../domain/entities/app_entities.dart';
 import '../../domain/usecases/fetch_timeline_usecase.dart';
 import 'layers_providers.dart';
+import 'satellite_providers.dart';
 
 final radarRepositoryProvider = Provider<RadarRepository>((ref) {
   return RadarRepositoryImpl();
@@ -225,6 +226,10 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
         preloadProgress: 1.0,
         isAllPreloaded: true,
       );
+
+      if (_ref.read(layerSettingsProvider).satelliteEnabled) {
+        _ref.read(satellitePreloadProvider.notifier).triggerPreloadNow();
+      }
 
       // Auto-start playback if user tapped play while images were being preloaded
       if (_playWhenReady) {
