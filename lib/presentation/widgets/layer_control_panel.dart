@@ -25,7 +25,6 @@ class LayerControlPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(layerSettingsProvider);
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
     final timelineNotifier = ref.read(timelineProvider.notifier);
 
@@ -122,516 +121,542 @@ class LayerControlPanel extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // 1. Visual Basemap Selection Cards
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _CupertinoSectionTitle(title: 'MAPA BASE'),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: 84,
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          child: Row(
-                                  children: [
-                                    _BasemapVisualCard(
-                                      type: BasemapType.carto,
-                                      name: 'Carto Light',
-                                      isSelected:
-                                          settings.basemap == BasemapType.carto,
-                                      previewGradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFFE2E8F0),
-                                          Color(0xFFCBD5E1),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      icon: CupertinoIcons.sun_max_fill,
-                                      iconColor: const Color(0xFF64748B),
-                                      onTap: () => settingsNotifier.setBasemap(
-                                        BasemapType.carto,
-                                      ),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final settings = ref.watch(layerSettingsProvider);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const _CupertinoSectionTitle(title: 'MAPA BASE'),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 84,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              child: Row(
+                                children: [
+                                  _BasemapVisualCard(
+                                    type: BasemapType.carto,
+                                    name: 'Carto Light',
+                                    isSelected:
+                                        settings.basemap == BasemapType.carto,
+                                    previewGradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFFE2E8F0),
+                                        Color(0xFFCBD5E1),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
                                     ),
-                                    const SizedBox(width: 10),
-                                    _BasemapVisualCard(
-                                      type: BasemapType.osm,
-                                      name: 'OpenStreetMap',
-                                      isSelected:
-                                          settings.basemap == BasemapType.osm,
-                                      previewGradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF334155),
-                                          Color(0xFF1E293B),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      icon: CupertinoIcons.map_fill,
-                                      iconColor: const Color(0xFF38BDF8),
-                                      onTap: () => settingsNotifier.setBasemap(
-                                        BasemapType.osm,
-                                      ),
+                                    icon: CupertinoIcons.sun_max_fill,
+                                    iconColor: const Color(0xFF64748B),
+                                    onTap: () => settingsNotifier.setBasemap(
+                                      BasemapType.carto,
                                     ),
-                                    const SizedBox(width: 10),
-                                    _BasemapVisualCard(
-                                      type: BasemapType.google,
-                                      name: 'Google Maps',
-                                      isSelected:
-                                          settings.basemap ==
-                                          BasemapType.google,
-                                      previewGradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFFE0F2FE),
-                                          Color(0xFFBAE6FD),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      icon: CupertinoIcons.globe,
-                                      iconColor: const Color(0xFF0284C7),
-                                      onTap: () => settingsNotifier.setBasemap(
-                                        BasemapType.google,
-                                      ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  _BasemapVisualCard(
+                                    type: BasemapType.osm,
+                                    name: 'OpenStreetMap',
+                                    isSelected:
+                                        settings.basemap == BasemapType.osm,
+                                    previewGradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF334155),
+                                        Color(0xFF1E293B),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
                                     ),
-                                    const SizedBox(width: 10),
-                                    _BasemapVisualCard(
-                                      type: BasemapType.pnoa,
-                                      name: 'Ortofoto',
-                                      isSelected:
-                                          settings.basemap == BasemapType.pnoa,
-                                      previewGradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF14532D),
-                                          Color(0xFF166534),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      icon: CupertinoIcons.camera_fill,
-                                      iconColor: const Color(0xFF4ADE80),
-                                      onTap: () => settingsNotifier.setBasemap(
-                                        BasemapType.pnoa,
-                                      ),
+                                    icon: CupertinoIcons.map_fill,
+                                    iconColor: const Color(0xFF38BDF8),
+                                    onTap: () => settingsNotifier.setBasemap(
+                                      BasemapType.osm,
                                     ),
-                                    const SizedBox(width: 10),
-                                    _BasemapVisualCard(
-                                      type: BasemapType.hillshade,
-                                      name: 'Relleu',
-                                      isSelected:
-                                          settings.basemap ==
-                                          BasemapType.hillshade,
-                                      previewGradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFF57534E),
-                                          Color(0xFF292524),
-                                        ],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      icon: CupertinoIcons.triangle_fill,
-                                      iconColor: const Color(0xFFA8A29E),
-                                      onTap: () => settingsNotifier.setBasemap(
+                                  ),
+                                  const SizedBox(width: 10),
+                                  _BasemapVisualCard(
+                                    type: BasemapType.google,
+                                    name: 'Google Maps',
+                                    isSelected:
+                                        settings.basemap == BasemapType.google,
+                                    previewGradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFFE0F2FE),
+                                        Color(0xFFBAE6FD),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    icon: CupertinoIcons.globe,
+                                    iconColor: const Color(0xFF0284C7),
+                                    onTap: () => settingsNotifier.setBasemap(
+                                      BasemapType.google,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  _BasemapVisualCard(
+                                    type: BasemapType.pnoa,
+                                    name: 'Ortofoto',
+                                    isSelected:
+                                        settings.basemap == BasemapType.pnoa,
+                                    previewGradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF14532D),
+                                        Color(0xFF166534),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    icon: CupertinoIcons.camera_fill,
+                                    iconColor: const Color(0xFF4ADE80),
+                                    onTap: () => settingsNotifier.setBasemap(
+                                      BasemapType.pnoa,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  _BasemapVisualCard(
+                                    type: BasemapType.hillshade,
+                                    name: 'Relleu',
+                                    isSelected:
+                                        settings.basemap ==
                                         BasemapType.hillshade,
-                                      ),
+                                    previewGradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF57534E),
+                                        Color(0xFF292524),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
                                     ),
-                                  ],
-                                ),
+                                    icon: CupertinoIcons.triangle_fill,
+                                    iconColor: const Color(0xFFA8A29E),
+                                    onTap: () => settingsNotifier.setBasemap(
+                                      BasemapType.hillshade,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-
-                    const SizedBox(height: 22),
-
-                    // 2. Mode Selection & Toggles
-                    RepaintBoundary(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _CupertinoSectionTitle(title: 'CAPES I RADAR'),
-                          const SizedBox(height: 10),
-
-                          // Sliding Segmented Pill for Radar vs Snow
-                          CupertinoSlidingPillControl<RadarMode>(
-                            selectedValue: settings.radarMode == RadarMode.snow
-                                ? RadarMode.snow
-                                : RadarMode.rain,
-                            onValueChanged: (mode) {
-                              settingsNotifier.setRadarMode(mode);
-                              timelineNotifier.refreshTimeline(mode);
-                            },
-                            options: const [
-                              CupertinoPillOption(
-                                value: RadarMode.rain,
-                                label: 'Radar (Pluja)',
-                                icon: CupertinoIcons.drop_fill,
-                              ),
-                              CupertinoPillOption(
-                                value: RadarMode.snow,
-                                label: 'Pluja / Neu',
-                                icon: CupertinoIcons.snow,
-                              ),
-                            ],
                           ),
+                        ],
+                      );
+                    },
+                  ),
 
-                          const SizedBox(height: 10),
+                  const SizedBox(height: 22),
 
-                          // Inset group for additional layers (Nowcasting & Satellite)
-                          CupertinoInsetGroup(
-                            children: [
-                              if (settings.radarMode == RadarMode.rain) ...[
-                                _LayerActionTile(
-                                  title: 'Predicció radar a 1 hora',
-                                  subtitle: 'Estimació de moviment nowcasting',
-                                  icon: CupertinoIcons.waveform_path_badge_plus,
-                                  isActive: settings.showPrediction,
-                                  onTap: () {
-                                    settingsNotifier.togglePrediction();
-                                    timelineNotifier.refreshTimeline(
-                                      settings.radarMode,
-                                    );
-                                  },
+                  // 2. Mode Selection & Toggles
+                  RepaintBoundary(
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final settings = ref.watch(layerSettingsProvider);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _CupertinoSectionTitle(
+                              title: 'CAPES I RADAR',
+                            ),
+                            const SizedBox(height: 10),
+
+                            // Sliding Segmented Pill for Radar vs Snow
+                            CupertinoSlidingPillControl<RadarMode>(
+                              selectedValue:
+                                  settings.radarMode == RadarMode.snow
+                                  ? RadarMode.snow
+                                  : RadarMode.rain,
+                              onValueChanged: (mode) {
+                                settingsNotifier.setRadarMode(mode);
+                                timelineNotifier.refreshTimeline(mode);
+                              },
+                              options: const [
+                                CupertinoPillOption(
+                                  value: RadarMode.rain,
+                                  label: 'Radar (Pluja)',
+                                  icon: CupertinoIcons.drop_fill,
                                 ),
-                                const CupertinoHairlineDivider(indent: 52),
+                                CupertinoPillOption(
+                                  value: RadarMode.snow,
+                                  label: 'Pluja / Neu',
+                                  icon: CupertinoIcons.snow,
+                                ),
                               ],
-                              _LayerActionTile(
-                                title: 'Satèl·lit (Núvols EUMETSAT)',
-                                subtitle: 'Canal infraroig d’alta resolució',
-                                icon: CupertinoIcons.cloud_sun_fill,
-                                isActive: settings.satelliteEnabled,
-                                onTap: () => settingsNotifier.toggleSatellite(),
-                              ),
-                              if (settings.satelliteEnabled) ...[
-                                const CupertinoHairlineDivider(indent: 52),
+                            ),
+
+                            const SizedBox(height: 10),
+
+                            // Inset group for additional layers (Nowcasting & Satellite)
+                            CupertinoInsetGroup(
+                              children: [
+                                if (settings.radarMode == RadarMode.rain) ...[
+                                  _LayerActionTile(
+                                    title: 'Predicció radar a 1 hora',
+                                    subtitle:
+                                        'Estimació de moviment nowcasting',
+                                    icon:
+                                        CupertinoIcons.waveform_path_badge_plus,
+                                    isActive: settings.showPrediction,
+                                    onTap: () {
+                                      settingsNotifier.togglePrediction();
+                                      timelineNotifier.refreshTimeline(
+                                        settings.radarMode,
+                                      );
+                                    },
+                                  ),
+                                  const CupertinoHairlineDivider(indent: 52),
+                                ],
                                 _LayerActionTile(
-                                  title: 'Només màscara de núvols',
-                                  subtitle: 'Filtra el fons de la imatge de satèl·lit',
-                                  icon: CupertinoIcons.cloud_fill,
-                                  isActive: settings.cloudsOnly,
+                                  title: 'Satèl·lit (Núvols EUMETSAT)',
+                                  subtitle: 'Canal infraroig d’alta resolució',
+                                  icon: CupertinoIcons.cloud_sun_fill,
+                                  isActive: settings.satelliteEnabled,
                                   onTap: () =>
-                                      settingsNotifier.toggleCloudsOnly(),
+                                      settingsNotifier.toggleSatellite(),
                                 ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    // 3. Opacities Inset Group with Global and Per-Slider Reset
-                    RepaintBoundary(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const _CupertinoSectionTitle(
-                                title: 'OPACITATS I MIDES',
-                              ),
-                              BouncyPressable(
-                                scaleDown: 0.92,
-                                onTap: () =>
-                                    settingsNotifier.resetOpacitiesAndSizes(),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
+                                if (settings.satelliteEnabled) ...[
+                                  const CupertinoHairlineDivider(indent: 52),
+                                  _LayerActionTile(
+                                    title: 'Només màscara de núvols',
+                                    subtitle: 'Filtra el fons de la imatge de satèl·lit',
+                                    icon: CupertinoIcons.cloud_fill,
+                                    isActive: settings.cloudsOnly,
+                                    onTap: () =>
+                                        settingsNotifier.toggleCloudsOnly(),
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF007AFF)
-                                        .withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: const Color(0xFF007AFF)
-                                          .withValues(alpha: 0.3),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        CupertinoIcons.arrow_counterclockwise,
-                                        size: 12,
-                                        color: Color(0xFF60A5FA),
-                                      ),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Restablir',
-                                        style: TextStyle(
-                                          color: Color(0xFF60A5FA),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          CupertinoInsetGroup(
-                            children: [
-                              _CupertinoGroupedSlider(
-                                label: 'Opacitat Radar',
-                                value: settings.radarOpacity,
-                                defaultValue: 0.8,
-                                displayValue:
-                                    '${(settings.radarOpacity * 100).round()}%',
-                                onChanged: (v) =>
-                                    settingsNotifier.setRadarOpacity(v),
-                                onReset: () =>
-                                    settingsNotifier.setRadarOpacity(0.8),
-                              ),
-                              if (settings.satelliteEnabled) ...[
-                                const CupertinoHairlineDivider(indent: 16),
-                                _CupertinoGroupedSlider(
-                                  label: 'Opacitat Satèl·lit',
-                                  value: settings.satelliteOpacity,
-                                  defaultValue: 0.85,
-                                  displayValue:
-                                      '${(settings.satelliteOpacity * 100).round()}%',
-                                  onChanged: (v) =>
-                                      settingsNotifier.setSatelliteOpacity(v),
-                                  onReset: () => settingsNotifier
-                                      .setSatelliteOpacity(0.85),
-                                ),
+                                ],
                               ],
-                              const CupertinoHairlineDivider(indent: 16),
-                              _CupertinoGroupedSlider(
-                                label: 'Opacitat Comarques',
-                                value: settings.comarquesOpacity,
-                                defaultValue: 0.6,
-                                displayValue:
-                                    '${(settings.comarquesOpacity * 100).round()}%',
-                                onChanged: (v) =>
-                                    settingsNotifier.setComarquesOpacity(v),
-                                onReset: () =>
-                                    settingsNotifier.setComarquesOpacity(0.6),
-                              ),
-                              if (settings.showMunicipis) ...[
-                                const CupertinoHairlineDivider(indent: 16),
-                                _CupertinoGroupedSlider(
-                                  label: 'Opacitat Municipis',
-                                  value: settings.municipisOpacity,
-                                  defaultValue: 0.4,
-                                  displayValue:
-                                      '${(settings.municipisOpacity * 100).round()}%',
-                                  onChanged: (v) =>
-                                      settingsNotifier.setMunicipisOpacity(v),
-                                  onReset: () =>
-                                      settingsNotifier.setMunicipisOpacity(0.4),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // 3. Opacities Inset Group with Global and Per-Slider Reset
+                  RepaintBoundary(
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final settings = ref.watch(layerSettingsProvider);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const _CupertinoSectionTitle(
+                                  title: 'OPACITATS I MIDES',
                                 ),
-                              ],
-                              const CupertinoHairlineDivider(indent: 16),
-                              _CupertinoGroupedSlider(
-                                label: 'Opacitat Text',
-                                value: settings.textOpacity,
-                                defaultValue: 0.9,
-                                displayValue:
-                                    '${(settings.textOpacity * 100).round()}%',
-                                onChanged: (v) =>
-                                    settingsNotifier.setTextOpacity(v),
-                                onReset: () =>
-                                    settingsNotifier.setTextOpacity(0.9),
-                              ),
-                              const CupertinoHairlineDivider(indent: 16),
-                              _CupertinoGroupedSlider(
-                                label: 'Mida Text Comarques',
-                                value: (settings.textSize - 6.0) / (24.0 - 6.0),
-                                defaultValue: (11.0 - 6.0) / (24.0 - 6.0),
-                                displayValue: '${settings.textSize.round()} px',
-                                onChanged: (v) {
-                                  final size = 6.0 + v * (24.0 - 6.0);
-                                  settingsNotifier.setTextSize(size);
-                                },
-                                onReset: () =>
-                                    settingsNotifier.setTextSize(11.0),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    // 4. Visualització Switches Inset Group
-                    RepaintBoundary(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _CupertinoSectionTitle(title: 'VISUALITZACIÓ'),
-                          const SizedBox(height: 10),
-                          CupertinoInsetGroup(
-                            children: [
-                              CupertinoGlassSwitchRow(
-                                label: 'Mostrar Termes Municipals',
-                                subtitle: 'Dibuixa els límits municipals de Catalunya',
-                                icon: CupertinoIcons.map_pin_ellipse,
-                                value: settings.showMunicipis,
-                                onChanged: (_) =>
-                                    settingsNotifier.toggleMunicipis(),
-                              ),
-                              const CupertinoHairlineDivider(indent: 52),
-                              CupertinoGlassSwitchRow(
-                                label: 'Mostrar la meva ubicació',
-                                subtitle:
-                                    'Localització GPS en directe sobre el mapa',
-                                icon: CupertinoIcons.location_fill,
-                                value: settings.showLocation,
-                                activeColor: const Color(0xFF007AFF),
-                                onChanged: (_) =>
-                                    settingsNotifier.toggleLocation(),
-                              ),
-                              const CupertinoHairlineDivider(indent: 52),
-                              CupertinoGlassSwitchRow(
-                                label: 'Mostrar Llegenda',
-                                subtitle:
-                                    "Escala cromàtica de dBZ i intensitat",
-                                icon: CupertinoIcons.chart_bar_alt_fill,
-                                value: settings.showLegend,
-                                onChanged: (_) =>
-                                    settingsNotifier.toggleLegend(),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    // 5. Comunitat & Xarxes Inset Group
-                    RepaintBoundary(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _CupertinoSectionTitle(
-                            title: 'COMUNITAT I XARXES',
-                          ),
-                          const SizedBox(height: 10),
-                          CupertinoInsetGroup(
-                            children: [
-                              Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () {
-                                    HapticFeedback.lightImpact();
-                                    if (!isDocked) Navigator.of(context).pop();
-                                    Navigator.of(context).push(
-                                      LiquidPageRoute(
-                                        builder: (_) =>
-                                            const SocialMediaScreen(),
-                                      ),
-                                    );
-                                  },
-                                  child: Padding(
+                                BouncyPressable(
+                                  scaleDown: 0.92,
+                                  onTap: () =>
+                                      settingsNotifier.resetOpacitiesAndSizes(),
+                                  child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 13,
+                                      horizontal: 10,
+                                      vertical: 4,
                                     ),
-                                    child: Row(
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF007AFF)
+                                          .withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: const Color(0xFF007AFF)
+                                            .withValues(alpha: 0.3),
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Container(
-                                          width: 42,
-                                          height: 42,
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(13),
-                                            gradient: const LinearGradient(
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                              colors: [
-                                                Color(0xFF2AABEE),
-                                                Color(0xFF007AFF),
-                                              ],
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: const Color(0xFF2AABEE)
-                                                    .withValues(alpha: 0.35),
-                                                blurRadius: 10,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                          child: const Center(
-                                            child: Icon(
-                                              CupertinoIcons.paperplane_fill,
-                                              color: Colors.white,
-                                              size: 20,
-                                            ),
-                                          ),
+                                        Icon(
+                                          CupertinoIcons.arrow_counterclockwise,
+                                          size: 12,
+                                          color: Color(0xFF60A5FA),
                                         ),
-                                        const SizedBox(width: 14),
-                                        const Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Row(
-                                                children: [
-                                                  Text(
-                                                    'Comunitat RadarCAT',
-                                                    style: TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 15,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      letterSpacing: -0.2,
-                                                    ),
-                                                  ),
-                                                  SizedBox(width: 6),
-                                                  Text(
-                                                    'NOU',
-                                                    style: TextStyle(
-                                                      color: Color(0xFF52B6FF),
-                                                      fontSize: 10.5,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              SizedBox(height: 2),
-                                              Text(
-                                                'Envia fotos al Bot de Telegram i xarxes',
-                                                style: TextStyle(
-                                                  color: Colors.white54,
-                                                  fontSize: 12,
-                                                ),
-                                              ),
-                                            ],
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Restablir',
+                                          style: TextStyle(
+                                            color: Color(0xFF60A5FA),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
                                           ),
-                                        ),
-                                        const Icon(
-                                          CupertinoIcons.chevron_forward,
-                                          size: 16,
-                                          color: Colors.white38,
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            CupertinoInsetGroup(
+                              children: [
+                                _CupertinoGroupedSlider(
+                                  label: 'Opacitat Radar',
+                                  value: settings.radarOpacity,
+                                  defaultValue: 0.8,
+                                  displayValue:
+                                      '${(settings.radarOpacity * 100).round()}%',
+                                  onChanged: (v) =>
+                                      settingsNotifier.setRadarOpacity(v),
+                                  onReset: () =>
+                                      settingsNotifier.setRadarOpacity(0.8),
+                                ),
+                                if (settings.satelliteEnabled) ...[
+                                  const CupertinoHairlineDivider(indent: 16),
+                                  _CupertinoGroupedSlider(
+                                    label: 'Opacitat Satèl·lit',
+                                    value: settings.satelliteOpacity,
+                                    defaultValue: 0.85,
+                                    displayValue:
+                                        '${(settings.satelliteOpacity * 100).round()}%',
+                                    onChanged: (v) =>
+                                        settingsNotifier.setSatelliteOpacity(v),
+                                    onReset: () => settingsNotifier
+                                        .setSatelliteOpacity(0.85),
+                                  ),
+                                ],
+                                const CupertinoHairlineDivider(indent: 16),
+                                _CupertinoGroupedSlider(
+                                  label: 'Opacitat Comarques',
+                                  value: settings.comarquesOpacity,
+                                  defaultValue: 0.6,
+                                  displayValue:
+                                      '${(settings.comarquesOpacity * 100).round()}%',
+                                  onChanged: (v) =>
+                                      settingsNotifier.setComarquesOpacity(v),
+                                  onReset: () =>
+                                      settingsNotifier.setComarquesOpacity(0.6),
+                                ),
+                                if (settings.showMunicipis) ...[
+                                  const CupertinoHairlineDivider(indent: 16),
+                                  _CupertinoGroupedSlider(
+                                    label: 'Opacitat Municipis',
+                                    value: settings.municipisOpacity,
+                                    defaultValue: 0.4,
+                                    displayValue:
+                                        '${(settings.municipisOpacity * 100).round()}%',
+                                    onChanged: (v) =>
+                                        settingsNotifier.setMunicipisOpacity(v),
+                                    onReset: () => settingsNotifier
+                                        .setMunicipisOpacity(0.4),
+                                  ),
+                                ],
+                                const CupertinoHairlineDivider(indent: 16),
+                                _CupertinoGroupedSlider(
+                                  label: 'Opacitat Text',
+                                  value: settings.textOpacity,
+                                  defaultValue: 0.9,
+                                  displayValue:
+                                      '${(settings.textOpacity * 100).round()}%',
+                                  onChanged: (v) =>
+                                      settingsNotifier.setTextOpacity(v),
+                                  onReset: () =>
+                                      settingsNotifier.setTextOpacity(0.9),
+                                ),
+                                const CupertinoHairlineDivider(indent: 16),
+                                _CupertinoGroupedSlider(
+                                  label: 'Mida Text Comarques',
+                                  value:
+                                      (settings.textSize - 6.0) / (24.0 - 6.0),
+                                  defaultValue: (11.0 - 6.0) / (24.0 - 6.0),
+                                  displayValue:
+                                      '${settings.textSize.round()} px',
+                                  onChanged: (v) {
+                                    final size = 6.0 + v * (24.0 - 6.0);
+                                    settingsNotifier.setTextSize(size);
+                                  },
+                                  onReset: () =>
+                                      settingsNotifier.setTextSize(11.0),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                  ],
-                ),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // 4. Visualització Switches Inset Group
+                  RepaintBoundary(
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final settings = ref.watch(layerSettingsProvider);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _CupertinoSectionTitle(
+                              title: 'VISUALITZACIÓ',
+                            ),
+                            const SizedBox(height: 10),
+                            CupertinoInsetGroup(
+                              children: [
+                                CupertinoGlassSwitchRow(
+                                  label: 'Mostrar Termes Municipals',
+                                  subtitle: 'Dibuixa els límits municipals de Catalunya',
+                                  icon: CupertinoIcons.map_pin_ellipse,
+                                  value: settings.showMunicipis,
+                                  onChanged: (_) =>
+                                      settingsNotifier.toggleMunicipis(),
+                                ),
+                                const CupertinoHairlineDivider(indent: 52),
+                                CupertinoGlassSwitchRow(
+                                  label: 'Mostrar la meva ubicació',
+                                  subtitle: 'Localització GPS en directe sobre el mapa',
+                                  icon: CupertinoIcons.location_fill,
+                                  value: settings.showLocation,
+                                  activeColor: const Color(0xFF007AFF),
+                                  onChanged: (_) =>
+                                      settingsNotifier.toggleLocation(),
+                                ),
+                                const CupertinoHairlineDivider(indent: 52),
+                                CupertinoGlassSwitchRow(
+                                  label: 'Mostrar Llegenda',
+                                  subtitle:
+                                      "Escala cromàtica de dBZ i intensitat",
+                                  icon: CupertinoIcons.chart_bar_alt_fill,
+                                  value: settings.showLegend,
+                                  onChanged: (_) =>
+                                      settingsNotifier.toggleLegend(),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 22),
+
+                  // 5. Comunitat & Xarxes Inset Group
+                  RepaintBoundary(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _CupertinoSectionTitle(
+                          title: 'COMUNITAT I XARXES',
+                        ),
+                        const SizedBox(height: 10),
+                        CupertinoInsetGroup(
+                          children: [
+                            Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  if (!isDocked) Navigator.of(context).pop();
+                                  Navigator.of(context).push(
+                                    LiquidPageRoute(
+                                      builder: (_) => const SocialMediaScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 13,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 42,
+                                        height: 42,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            13,
+                                          ),
+                                          gradient: const LinearGradient(
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                            colors: [
+                                              Color(0xFF2AABEE),
+                                              Color(0xFF007AFF),
+                                            ],
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: const Color(0xFF2AABEE)
+                                                  .withValues(alpha: 0.35),
+                                              blurRadius: 10,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: const Center(
+                                          child: Icon(
+                                            CupertinoIcons.paperplane_fill,
+                                            color: Colors.white,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      const Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  'Comunitat RadarCAT',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w600,
+                                                    letterSpacing: -0.2,
+                                                  ),
+                                                ),
+                                                SizedBox(width: 6),
+                                                Text(
+                                                  'NOU',
+                                                  style: TextStyle(
+                                                    color: Color(0xFF52B6FF),
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            SizedBox(height: 2),
+                                            Text(
+                                              'Envia fotos al Bot de Telegram i xarxes',
+                                              style: TextStyle(
+                                                color: Colors.white54,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(
+                                        CupertinoIcons.chevron_forward,
+                                        size: 16,
+                                        color: Colors.white38,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -781,7 +806,8 @@ class _LayerActionTile extends StatelessWidget {
                   boxShadow: isActive
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.35),
+                            color: const Color(0xFF007AFF)
+                                .withValues(alpha: 0.35),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -843,7 +869,8 @@ class _LayerActionTile extends StatelessWidget {
                   boxShadow: isActive
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                            color: const Color(0xFF007AFF)
+                                .withValues(alpha: 0.45),
                             blurRadius: 8,
                             offset: const Offset(0, 1),
                           ),
@@ -895,4 +922,3 @@ class _CupertinoGroupedSlider extends StatelessWidget {
     );
   }
 }
-

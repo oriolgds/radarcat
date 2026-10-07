@@ -155,9 +155,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
   }
 
   Future<void> _openSocialMedia() async {
-    await Navigator.of(context).push(
-      LiquidPageRoute(builder: (_) => const SocialMediaScreen()),
-    );
+    await Navigator.of(context)
+        .push(LiquidPageRoute(builder: (_) => const SocialMediaScreen()));
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
