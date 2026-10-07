@@ -1292,12 +1292,15 @@ class LiquidCrystalThumbShape extends SliderComponentShape {
 
 /// Apple-style Liquid Crystal Slider with translucent conduit track,
 /// radiant gradient liquid active fill, and organic jelly thumb.
-class CupertinoLiquidSlider extends StatelessWidget {
+/// Manages isolated local dragging state to guarantee locked 120 FPS interaction.
+class CupertinoLiquidSlider extends StatefulWidget {
   final double value;
   final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeEnd;
   final double? defaultValue;
   final String? label;
   final String? displayValue;
+  final String Function(double value)? displayValueFormatter;
   final VoidCallback? onReset;
   final Color? activeColor;
 
@@ -1305,19 +1308,48 @@ class CupertinoLiquidSlider extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.onChangeEnd,
     this.defaultValue,
     this.label,
     this.displayValue,
+    this.displayValueFormatter,
     this.onReset,
     this.activeColor,
   });
 
   @override
+  State<CupertinoLiquidSlider> createState() => _CupertinoLiquidSliderState();
+}
+
+class _CupertinoLiquidSliderState extends State<CupertinoLiquidSlider> {
+  late double _dragValue;
+  bool _isDragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _dragValue = widget.value;
+  }
+
+  @override
+  void didUpdateWidget(covariant CupertinoLiquidSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isDragging && oldWidget.value != widget.value) {
+      _dragValue = widget.value;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final effectiveValue = _isDragging ? _dragValue : widget.value;
     final showReset =
-        onReset != null &&
-        defaultValue != null &&
-        (value - defaultValue!).abs() > 0.005;
+        widget.onReset != null &&
+        widget.defaultValue != null &&
+        (effectiveValue - widget.defaultValue!).abs() > 0.005;
+
+    final String? currentDisplay = widget.displayValueFormatter != null
+        ? widget.displayValueFormatter!(effectiveValue)
+        : widget.displayValue;
 
     return RepaintBoundary(
       child: Padding(
@@ -1325,13 +1357,13 @@ class CupertinoLiquidSlider extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (label != null || displayValue != null)
+            if (widget.label != null || currentDisplay != null)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  if (label != null)
+                  if (widget.label != null)
                     Text(
-                      label!,
+                      widget.label!,
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 14,
@@ -1342,9 +1374,9 @@ class CupertinoLiquidSlider extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (displayValue != null)
+                      if (currentDisplay != null)
                         Text(
-                          displayValue!,
+                          currentDisplay,
                           style: const TextStyle(
                             color: Color(0xFF60A5FA),
                             fontSize: 13.5,
@@ -1355,7 +1387,12 @@ class CupertinoLiquidSlider extends StatelessWidget {
                         const SizedBox(width: 8),
                         BouncyPressable(
                           scaleDown: 0.88,
-                          onTap: onReset,
+                          onTap: () {
+                            setState(() {
+                              _dragValue = widget.defaultValue!;
+                            });
+                            widget.onReset!();
+                          },
                           child: Tooltip(
                             message: 'Restablir valor',
                             child: Container(
@@ -1386,22 +1423,40 @@ class CupertinoLiquidSlider extends StatelessWidget {
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 6,
                 trackShape: LiquidCrystalSliderTrackShape(
-                  activeColorStart: activeColor ?? const Color(0xFF007AFF),
-                  activeColorEnd: activeColor != null
-                      ? activeColor!.withValues(alpha: 0.8)
+                  activeColorStart: widget.activeColor ?? const Color(0xFF007AFF),
+                  activeColorEnd: widget.activeColor != null
+                      ? widget.activeColor!.withValues(alpha: 0.8)
                       : const Color(0xFF00C7FF),
                   inactiveColor: Colors.white.withValues(alpha: 0.14),
                 ),
                 thumbShape: const LiquidCrystalThumbShape(),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
-                activeTrackColor: activeColor ?? const Color(0xFF007AFF),
+                activeTrackColor: widget.activeColor ?? const Color(0xFF007AFF),
                 inactiveTrackColor: Colors.white.withValues(alpha: 0.14),
                 thumbColor: Colors.white,
               ),
               child: Slider(
-                value: value.clamp(0.0, 1.0),
+                value: effectiveValue.clamp(0.0, 1.0),
                 allowedInteraction: SliderInteraction.slideThumb,
-                onChanged: onChanged,
+                onChangeStart: (v) {
+                  setState(() {
+                    _isDragging = true;
+                    _dragValue = v;
+                  });
+                },
+                onChanged: (v) {
+                  setState(() {
+                    _dragValue = v;
+                  });
+                  widget.onChanged(v);
+                },
+                onChangeEnd: (v) {
+                  setState(() {
+                    _isDragging = false;
+                    _dragValue = v;
+                  });
+                  widget.onChangeEnd?.call(v);
+                },
               ),
             ),
           ],
@@ -1519,7 +1574,7 @@ class CupertinoGlassIconButton extends StatelessWidget {
 }
 
 /// Liquid crystal pill badge for tags, status indicators, and quick action chips
-/// featuring Apple-style specular border, real backdrop blur, optional glow, and spring press physics.
+/// featuring Apple-style specular border, optional real backdrop blur, optional glow, and spring press physics.
 class CupertinoCrystalPill extends StatelessWidget {
   final Widget child;
   final Color? backgroundColor;
@@ -1528,6 +1583,7 @@ class CupertinoCrystalPill extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double borderRadius;
   final VoidCallback? onTap;
+  final bool enableBlur;
 
   const CupertinoCrystalPill({
     super.key,
@@ -1538,6 +1594,7 @@ class CupertinoCrystalPill extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     this.borderRadius = 14.0,
     this.onTap,
+    this.enableBlur = false,
   });
 
   @override
@@ -1545,31 +1602,39 @@ class CupertinoCrystalPill extends StatelessWidget {
     final effectiveBg = backgroundColor ?? Colors.white.withValues(alpha: 0.10);
     final effectiveBorder = borderColor ?? Colors.white.withValues(alpha: 0.22);
 
-    Widget pill = ClipRRect(
+    final boxDecoration = BoxDecoration(
+      color: effectiveBg,
       borderRadius: BorderRadius.circular(borderRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: effectiveBg,
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(color: effectiveBorder, width: 0.8),
-            boxShadow: glowColor != null
-                ? [
-                    BoxShadow(
-                      color: glowColor!.withValues(alpha: 0.40),
-                      blurRadius: 10,
-                      spreadRadius: 1,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: child,
-        ),
-      ),
+      border: Border.all(color: effectiveBorder, width: 0.8),
+      boxShadow: glowColor != null
+          ? [
+              BoxShadow(
+                color: glowColor!.withValues(alpha: 0.40),
+                blurRadius: 10,
+                spreadRadius: 1,
+                offset: const Offset(0, 1),
+              ),
+            ]
+          : null,
     );
+
+    Widget pill = enableBlur
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(borderRadius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: Container(
+                padding: padding,
+                decoration: boxDecoration,
+                child: child,
+              ),
+            ),
+          )
+        : Container(
+            padding: padding,
+            decoration: boxDecoration,
+            child: child,
+          );
 
     if (onTap != null) {
       pill = BouncyPressable(scaleDown: 0.92, onTap: onTap, child: pill);

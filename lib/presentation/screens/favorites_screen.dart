@@ -22,51 +22,9 @@ class FavoritesScreen extends ConsumerStatefulWidget {
   ConsumerState<FavoritesScreen> createState() => _FavoritesScreenState();
 }
 
-class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
-    with SingleTickerProviderStateMixin {
+class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
   final Map<int, Future<PrecipPointResult?>> _precipFutures = {};
   bool _isLocating = false;
-  late final AnimationController _entranceController;
-  late final Animation<double> _entranceFade;
-  late final Animation<Offset> _headerSlide;
-  late final Animation<Offset> _listSlide;
-
-  @override
-  void initState() {
-    super.initState();
-    _entranceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-    _entranceFade = CurvedAnimation(
-      parent: _entranceController,
-      curve: Curves.easeOut,
-    );
-    _headerSlide =
-        Tween<Offset>(
-          begin: const Offset(0.0, -0.06),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(
-            parent: _entranceController,
-            curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-          ),
-        );
-    _listSlide = Tween<Offset>(begin: const Offset(0.0, 0.04), end: Offset.zero)
-        .animate(
-          CurvedAnimation(
-            parent: _entranceController,
-            curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-          ),
-        );
-    _entranceController.forward();
-  }
-
-  @override
-  void dispose() {
-    _entranceController.dispose();
-    super.dispose();
-  }
 
   Future<PrecipPointResult?> _getPrecipForFavorite(FavoriteLocation fav) {
     if (!_precipFutures.containsKey(fav.id)) {
@@ -394,128 +352,118 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
           // Main Scrollable Content
           SafeArea(
             child: Column(
-                  children: [
-                    // 1. Cupertino Frosted Glass Navigation Bar
-                    SlideTransition(
-                      position: _headerSlide,
-                      child: FadeTransition(
-                        opacity: _entranceFade,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                          child: CupertinoGlassContainer(
-                            height: 58,
-                            borderRadius: 18,
-                            blurSigma: 24,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            backgroundColor: const Color(0x40162232),
-                            borderColor: Colors.white.withValues(alpha: 0.18),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                // Back Button
-                                BouncyPressable(
-                                  scaleDown: 0.92,
-                                  onTap: () => Navigator.of(context).pop(),
-                                  child: Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.08,
-                                      ),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.18,
-                                        ),
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: const Center(
-                                      child: Icon(
-                                        CupertinoIcons.chevron_back,
-                                        color: Colors.white,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
+              children: [
+                // 1. Cupertino Frosted Glass Navigation Bar
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: CupertinoGlassContainer(
+                    height: 58,
+                    borderRadius: 18,
+                    blurSigma: 24,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    backgroundColor: const Color(0x40162232),
+                    borderColor: Colors.white.withValues(alpha: 0.18),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Back Button
+                        BouncyPressable(
+                          scaleDown: 0.92,
+                          onTap: () => Navigator.of(context).pop(),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(
+                                alpha: 0.08,
+                              ),
+                              border: Border.all(
+                                color: Colors.white.withValues(
+                                  alpha: 0.18,
                                 ),
-
-                                // Title
-                                const Text(
-                                  'Municipis favorits',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.4,
-                                  ),
-                                ),
-
-                                // Add Current GPS Location Button
-                                BouncyPressable(
-                                  scaleDown: 0.92,
-                                  onTap: _isLocating
-                                      ? null
-                                      : _addCurrentLocationAsFavorite,
-                                  child: Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: const LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          Color(0x55007AFF),
-                                          Color(0x220051B3),
-                                        ],
-                                      ),
-                                      border: Border.all(
-                                        color: const Color(0x9960A5FA),
-                                        width: 0.8,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(0xFF007AFF)
-                                              .withValues(alpha: 0.35),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Center(
-                                      child: _isLocating
-                                          ? const SizedBox(
-                                              width: 16,
-                                              height: 16,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Color(0xFF60A5FA),
-                                              ),
-                                            )
-                                          : const Icon(
-                                              CupertinoIcons.location_fill,
-                                              color: Color(0xFF60A5FA),
-                                              size: 18,
-                                            ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                                width: 0.8,
+                              ),
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                CupertinoIcons.chevron_back,
+                                color: Colors.white,
+                                size: 20,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
 
-                    // 2. Favorites List or Empty State
-                    Expanded(
-                      child: SlideTransition(
-                        position: _listSlide,
-                        child: FadeTransition(
-                          opacity: _entranceFade,
-                          child: favoritesAsync.when(
+                        // Title
+                        const Text(
+                          'Municipis favorits',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+
+                        // Add Current GPS Location Button
+                        BouncyPressable(
+                          scaleDown: 0.92,
+                          onTap: _isLocating
+                              ? null
+                              : _addCurrentLocationAsFavorite,
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color(0x55007AFF),
+                                  Color(0x220051B3),
+                                ],
+                              ),
+                              border: Border.all(
+                                color: const Color(0x9960A5FA),
+                                width: 0.8,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF007AFF)
+                                      .withValues(alpha: 0.35),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: _isLocating
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Color(0xFF60A5FA),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      CupertinoIcons.location_fill,
+                                      color: Color(0xFF60A5FA),
+                                      size: 18,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 2. Favorites List or Empty State
+                Expanded(
+                  child: favoritesAsync.when(
                             data: (favorites) {
                               if (favorites.isEmpty) {
                                 return Center(
@@ -725,7 +673,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                                                 gridDelegate:
                                                     const SliverGridDelegateWithMaxCrossAxisExtent(
                                                       maxCrossAxisExtent: 460,
-                                                      mainAxisExtent: 156,
+                                                      mainAxisExtent: 196,
                                                       crossAxisSpacing: 12,
                                                       mainAxisSpacing: 12,
                                                     ),
@@ -779,14 +727,12 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        );
+            );
   }
 
   Widget _buildFavoriteCard(
@@ -1057,16 +1003,48 @@ class _FavoriteItemCard extends StatelessWidget {
         scaleDown: 0.98,
         onTap: onTap,
         onLongPress: () => _showContextMenu(context),
-        child: CupertinoGlassContainer(
-          borderRadius: 20,
-          blurSigma: 24,
-          backgroundColor: const Color(0x35182436),
-          borderColor: Colors.white.withValues(alpha: 0.18),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0x32182436),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.18),
+              width: 0.9,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.24),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Stack(
             children: [
+              // Directional specular top-left highlight sheen
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.10),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1380,8 +1358,11 @@ class _FavoriteItemCard extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      ],
+    ),
+  ),
+),
+);
   }
 
   String _formatIntensity(double mm) {

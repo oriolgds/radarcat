@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -6,8 +7,8 @@ import 'package:flutter/services.dart';
 import 'cupertino_glass.dart';
 
 /// Apple Liquid Crystal Speed-Dial / Floating Action Menu.
-/// Replaces legacy PopupMenu with a luxury staggered spring animation,
-/// crystal action pills, specular rim lighting, and non-blocking map touch handling.
+/// Features hardware-accelerated icon rotation and crossfade morph,
+/// isolated liquid glass floating capsule, and staggered spring action pills with overshoot damping.
 class CupertinoLiquidSpeedDial extends StatefulWidget {
   final VoidCallback onOpenFavorites;
   final VoidCallback onOpenSocialMedia;
@@ -32,48 +33,49 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _item1SlideAnimation;
   late final Animation<double> _item2SlideAnimation;
-  late final Animation<double> _iconRotationAnimation;
+  late final Animation<double> _rotationAnimation;
 
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 360),
-      reverseDuration: const Duration(milliseconds: 240),
+      duration: const Duration(milliseconds: 320),
+      reverseDuration: const Duration(milliseconds: 220),
     );
 
-    // Apple spring deceleration curve
+    // Apple fluid spring deceleration curve
     final curved = CurvedAnimation(
       parent: _animController,
       curve: const Cubic(0.16, 1.0, 0.3, 1.0),
       reverseCurve: Curves.easeInCubic,
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.82, end: 1.0).animate(curved);
+    _scaleAnimation = Tween<double>(begin: 0.84, end: 1.0).animate(curved);
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _animController,
-        curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
-        reverseCurve: const Interval(0.4, 1.0, curve: Curves.easeIn),
+        curve: const Interval(0.0, 0.70, curve: Curves.easeOut),
+        reverseCurve: const Interval(0.3, 1.0, curve: Curves.easeIn),
       ),
     );
 
-    // Staggered slide animations for the two action pills
-    _item1SlideAnimation = Tween<double>(begin: -14.0, end: 0.0).animate(
+    // Staggered spring slide-in animations for the two action pills
+    _item1SlideAnimation = Tween<double>(begin: -16.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _animController,
         curve: const Interval(0.0, 0.85, curve: Cubic(0.16, 1.0, 0.3, 1.0)),
       ),
     );
-    _item2SlideAnimation = Tween<double>(begin: -20.0, end: 0.0).animate(
+    _item2SlideAnimation = Tween<double>(begin: -22.0, end: 0.0).animate(
       CurvedAnimation(
         parent: _animController,
-        curve: const Interval(0.2, 1.0, curve: Cubic(0.16, 1.0, 0.3, 1.0)),
+        curve: const Interval(0.15, 1.0, curve: Cubic(0.16, 1.0, 0.3, 1.0)),
       ),
     );
 
-    _iconRotationAnimation = Tween<double>(begin: 0.0, end: 0.5).animate(curved);
+    // 90-degree smooth rotation during toggle
+    _rotationAnimation = Tween<double>(begin: 0.0, end: math.pi / 2).animate(curved);
   }
 
   @override
@@ -94,14 +96,12 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
   void _openMenu() {
     _portalController.show();
     _animController.forward(from: 0.0);
-    setState(() {});
   }
 
   void _closeMenu() {
     _animController.reverse().then((_) {
       if (mounted && !_animController.isAnimating && _animController.value == 0) {
         _portalController.hide();
-        setState(() {});
       }
     });
   }
@@ -118,8 +118,6 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
 
   @override
   Widget build(BuildContext context) {
-    final isOpen = _portalController.isShowing;
-
     return CompositedTransformTarget(
       link: _layerLink,
       child: OverlayPortal(
@@ -143,7 +141,7 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
                 showWhenUnlinked: false,
                 targetAnchor: Alignment.bottomRight,
                 followerAnchor: Alignment.topRight,
-                offset: const Offset(0, 10),
+                offset: const Offset(0, 8),
                 child: RepaintBoundary(
                   child: AnimatedBuilder(
                     animation: _animController,
@@ -158,9 +156,9 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
                       );
                     },
                     child: Container(
-                      width: 230,
+                      width: 234,
                       decoration: BoxDecoration(
-                        color: const Color(0x65141E2B),
+                        color: const Color(0xE8141E2B),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.24),
@@ -168,109 +166,106 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.38),
-                            blurRadius: 24,
+                            color: Colors.black.withValues(alpha: 0.40),
+                            blurRadius: 28,
                             offset: const Offset(0, 10),
                           ),
                           BoxShadow(
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.15),
-                            blurRadius: 16,
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.18),
+                            blurRadius: 18,
                             offset: const Offset(0, 4),
                           ),
                         ],
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(20),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.12),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 8,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Item 1: Favorites
-                                AnimatedBuilder(
-                                  animation: _item1SlideAnimation,
-                                  builder: (context, child) {
-                                    return Transform.translate(
-                                      offset: Offset(
-                                        0,
-                                        _item1SlideAnimation.value,
-                                      ),
-                                      child: child,
-                                    );
-                                  },
-                                  child: _LiquidMenuActionTile(
-                                    icon: CupertinoIcons.star_fill,
-                                    iconColor: const Color(0xFFF5A623),
-                                    iconGradient: const LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [
-                                        Color(0xFFFFB74D),
-                                        Color(0xFFF57C00),
-                                      ],
-                                    ),
-                                    title: 'Punts Preferits',
-                                    subtitle: 'Municipis desats',
-                                    onTap: _handleFavorites,
-                                  ),
-                                ),
-
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 10),
-                                  child: Divider(
-                                    height: 9,
-                                    thickness: 0.6,
-                                    color: Colors.white12,
-                                  ),
-                                ),
-
-                                // Item 2: Community & Social Networks
-                                AnimatedBuilder(
-                                  animation: _item2SlideAnimation,
-                                  builder: (context, child) {
-                                    return Transform.translate(
-                                      offset: Offset(
-                                        0,
-                                        _item2SlideAnimation.value,
-                                      ),
-                                      child: child,
-                                    );
-                                  },
-                                  child: _LiquidMenuActionTile(
-                                    icon: CupertinoIcons.paperplane_fill,
-                                    iconColor: const Color(0xFF2AABEE),
-                                    iconGradient: const LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [
-                                        Color(0xFF2AABEE),
-                                        Color(0xFF007AFF),
-                                      ],
-                                    ),
-                                    badgeText: 'NOU',
-                                    title: 'Comunitat & Xarxes',
-                                    subtitle: 'Bot Telegram i fotos',
-                                    onTap: _handleSocialMedia,
-                                  ),
-                                ),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Colors.white.withValues(alpha: 0.14),
+                                Colors.white.withValues(alpha: 0.02),
                               ],
                             ),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Item 1: Favorites
+                              AnimatedBuilder(
+                                animation: _item1SlideAnimation,
+                                builder: (context, child) {
+                                  return Transform.translate(
+                                    offset: Offset(
+                                      0,
+                                      _item1SlideAnimation.value,
+                                    ),
+                                    child: child,
+                                  );
+                                },
+                                child: _LiquidMenuActionTile(
+                                  icon: CupertinoIcons.star_fill,
+                                  iconColor: const Color(0xFFF5A623),
+                                  iconGradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFFFFB74D),
+                                      Color(0xFFF57C00),
+                                    ],
+                                  ),
+                                  title: 'Punts Preferits',
+                                  subtitle: 'Municipis desats',
+                                  onTap: _handleFavorites,
+                                ),
+                              ),
+
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Divider(
+                                  height: 9,
+                                  thickness: 0.6,
+                                  color: Colors.white12,
+                                ),
+                              ),
+
+                              // Item 2: Community & Social Networks
+                              AnimatedBuilder(
+                                animation: _item2SlideAnimation,
+                                builder: (context, child) {
+                                  return Transform.translate(
+                                    offset: Offset(
+                                      0,
+                                      _item2SlideAnimation.value,
+                                    ),
+                                    child: child,
+                                  );
+                                },
+                                child: _LiquidMenuActionTile(
+                                  icon: CupertinoIcons.paperplane_fill,
+                                  iconColor: const Color(0xFF2AABEE),
+                                  iconGradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xFF2AABEE),
+                                      Color(0xFF007AFF),
+                                    ],
+                                  ),
+                                  badgeText: 'NOU',
+                                  title: 'Comunitat & Xarxes',
+                                  subtitle: 'Bot Telegram i fotos',
+                                  onTap: _handleSocialMedia,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -281,20 +276,78 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
             ],
           );
         },
-        child: AnimatedBuilder(
-          animation: _iconRotationAnimation,
-          builder: (context, _) {
-            return CupertinoGlassIconButton(
-              icon: isOpen
-                  ? CupertinoIcons.xmark
-                  : CupertinoIcons.sparkles,
-              tooltip: isOpen ? 'Tancar menú' : 'Més opcions',
-              size: 48,
-              iconSize: isOpen ? 20 : 22,
-              isActive: isOpen,
-              onPressed: _toggleMenu,
-            );
-          },
+        child: RepaintBoundary(
+          child: BouncyPressable(
+            scaleDown: 0.92,
+            onTap: _toggleMenu,
+            child: Tooltip(
+              message: 'Més opcions',
+              child: AnimatedBuilder(
+                animation: _animController,
+                builder: (context, child) {
+                  final progress = _animController.value;
+
+                  return Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Color.lerp(
+                        const Color(0x9418222E),
+                        const Color(0xFF007AFF).withValues(alpha: 0.42),
+                        progress,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Color.lerp(
+                          Colors.white.withValues(alpha: 0.22),
+                          const Color(0xFF60A5FA).withValues(alpha: 0.80),
+                          progress,
+                        )!,
+                        width: 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color.lerp(
+                            Colors.black.withValues(alpha: 0.28),
+                            const Color(0xFF007AFF).withValues(alpha: 0.38),
+                            progress,
+                          )!,
+                          blurRadius: lerpDouble(10, 16, progress)!,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Transform.rotate(
+                      angle: _rotationAnimation.value,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // Inactive icon (sparkles)
+                          Opacity(
+                            opacity: (1.0 - (progress * 2.0)).clamp(0.0, 1.0),
+                            child: const Icon(
+                              CupertinoIcons.sparkles,
+                              size: 22,
+                              color: Colors.white,
+                            ),
+                          ),
+                          // Active icon (xmark)
+                          Opacity(
+                            opacity: ((progress - 0.5) * 2.0).clamp(0.0, 1.0),
+                            child: const Icon(
+                              CupertinoIcons.xmark,
+                              size: 20,
+                              color: Color(0xFF60A5FA),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
         ),
       ),
     );

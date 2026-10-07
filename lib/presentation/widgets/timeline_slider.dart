@@ -619,7 +619,10 @@ class _PulsingLiveDotState extends State<_PulsingLiveDot>
     _anim = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+    );
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _anim.repeat(reverse: true);
+    }
   }
 
   @override

@@ -25,15 +25,16 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(pointPrecipitationProvider);
-    final notifier = ref.read(pointPrecipitationProvider.notifier);
-    final favoritesAsync = ref.watch(favoritesStreamProvider);
-    final favoritesController = ref.read(favoritesControllerProvider);
 
     if (!state.isLoading &&
         state.result == null &&
         state.errorMessage == null) {
       return const SizedBox.shrink();
     }
+
+    final notifier = ref.read(pointPrecipitationProvider.notifier);
+    final favoritesAsync = ref.watch(favoritesStreamProvider);
+    final favoritesController = ref.read(favoritesControllerProvider);
 
     final point = state.tappedPoint;
     final isFavorite =
