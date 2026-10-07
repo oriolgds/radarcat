@@ -77,10 +77,3 @@ Liquid glass effects require careful GPU optimization to prevent raster thread j
 
 5. **Display Mode Optimization**:
    - Maintain Android high refresh rate unlock (`FlutterDisplayMode.setHighRefreshRate()`) to guarantee 90Hz / 120Hz smooth animations.
-
----
-
-## 5. Performance First (overrides any visual rule above)
-- See [PERFORMANCE.md](PERFORMANCE.md). One live glass surface per screen/sheet; items inside lists, sheets and pills use static glass (`CupertinoGlassContainer(live: false)`, `CupertinoGlassIconButton(live: false)` default).
-- No `BackdropFilter`/`AdaptiveGlass` per list item or nested in another glass. No full-screen `FadeTransition` over glass in route transitions.
-- Scope Riverpod watches per section (`Consumer`/`select`); debounce persistence writes during drags.

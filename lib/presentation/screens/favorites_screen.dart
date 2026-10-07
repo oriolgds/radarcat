@@ -200,12 +200,10 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF007AFF)
-                              .withValues(alpha: 0.25),
+                          color: const Color(0xFF007AFF).withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: const Color(0xFF60A5FA)
-                                .withValues(alpha: 0.5),
+                            color: const Color(0xFF60A5FA).withValues(alpha: 0.5),
                             width: 0.8,
                           ),
                         ),
@@ -396,394 +394,399 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen>
           // Main Scrollable Content
           SafeArea(
             child: Column(
-              children: [
-                // 1. Cupertino Frosted Glass Navigation Bar
-                SlideTransition(
-                  position: _headerSlide,
-                  child: FadeTransition(
-                    opacity: _entranceFade,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                      child: CupertinoGlassContainer(
-                        live: false,
-                        height: 58,
-                        borderRadius: 18,
-                        blurSigma: 24,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        backgroundColor: const Color(0x40162232),
-                        borderColor: Colors.white.withValues(alpha: 0.18),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            // Back Button
-                            BouncyPressable(
-                              scaleDown: 0.92,
-                              onTap: () => Navigator.of(context).pop(),
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white.withValues(alpha: 0.08),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.18),
-                                    width: 0.8,
+                  children: [
+                    // 1. Cupertino Frosted Glass Navigation Bar
+                    SlideTransition(
+                      position: _headerSlide,
+                      child: FadeTransition(
+                        opacity: _entranceFade,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                          child: CupertinoGlassContainer(
+                            height: 58,
+                            borderRadius: 18,
+                            blurSigma: 24,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            backgroundColor: const Color(0x40162232),
+                            borderColor: Colors.white.withValues(alpha: 0.18),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                // Back Button
+                                BouncyPressable(
+                                  scaleDown: 0.92,
+                                  onTap: () => Navigator.of(context).pop(),
+                                  child: Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.08,
+                                      ),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.18,
+                                        ),
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        CupertinoIcons.chevron_back,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                child: const Center(
-                                  child: Icon(
-                                    CupertinoIcons.chevron_back,
+
+                                // Title
+                                const Text(
+                                  'Municipis favorits',
+                                  style: TextStyle(
                                     color: Colors.white,
-                                    size: 20,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.4,
                                   ),
                                 ),
-                              ),
-                            ),
 
-                            // Title
-                            const Text(
-                              'Municipis favorits',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-
-                            // Add Current GPS Location Button
-                            BouncyPressable(
-                              scaleDown: 0.92,
-                              onTap: _isLocating
-                                  ? null
-                                  : _addCurrentLocationAsFavorite,
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0x55007AFF),
-                                      Color(0x220051B3),
-                                    ],
-                                  ),
-                                  border: Border.all(
-                                    color: const Color(0x9960A5FA),
-                                    width: 0.8,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF007AFF)
-                                          .withValues(alpha: 0.35),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Center(
-                                  child: _isLocating
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Color(0xFF60A5FA),
-                                          ),
-                                        )
-                                      : const Icon(
-                                          CupertinoIcons.location_fill,
-                                          color: Color(0xFF60A5FA),
-                                          size: 18,
-                                        ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // 2. Favorites List or Empty State
-                Expanded(
-                  child: SlideTransition(
-                    position: _listSlide,
-                    child: FadeTransition(
-                      opacity: _entranceFade,
-                      child: favoritesAsync.when(
-                        data: (favorites) {
-                          if (favorites.isEmpty) {
-                            return Center(
-                              child: SingleChildScrollView(
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.all(24),
-                                child: CupertinoGlassContainer(
-                                  width: min(
-                                    MediaQuery.of(context).size.width * 0.9,
-                                    440.0,
-                                  ),
-                                  borderRadius: 24,
-                                  blurSigma: 24,
-                                  backgroundColor: const Color(0x35182436),
-                                  borderColor: Colors.white.withValues(
-                                    alpha: 0.16,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 26,
-                                    vertical: 32,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 64,
-                                        height: 64,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: const Color(0xFFF5A623)
-                                              .withValues(alpha: 0.18),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: const Color(0xFFF5A623)
-                                                  .withValues(alpha: 0.35),
-                                              blurRadius: 18,
-                                              spreadRadius: 2,
-                                            ),
-                                          ],
-                                        ),
-                                        child: const Center(
-                                          child: Icon(
-                                            CupertinoIcons.star_fill,
-                                            size: 32,
-                                            color: Color(0xFFF5A623),
-                                          ),
-                                        ),
+                                // Add Current GPS Location Button
+                                BouncyPressable(
+                                  scaleDown: 0.92,
+                                  onTap: _isLocating
+                                      ? null
+                                      : _addCurrentLocationAsFavorite,
+                                  child: Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0x55007AFF),
+                                          Color(0x220051B3),
+                                        ],
                                       ),
-                                      const SizedBox(height: 18),
-                                      const Text(
-                                        'Sense municipis favorits',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: -0.3,
-                                        ),
+                                      border: Border.all(
+                                        color: const Color(0x9960A5FA),
+                                        width: 0.8,
                                       ),
-                                      const SizedBox(height: 8),
-                                      const Text(
-                                        'Afegeix municipis des del cercador o desa la teva posició actual per seguir la pluja en directe.',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: Colors.white54,
-                                          fontSize: 13.5,
-                                          height: 1.45,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 24),
-                                      BouncyPressable(
-                                        scaleDown: 0.94,
-                                        onTap: _isLocating
-                                            ? null
-                                            : _addCurrentLocationAsFavorite,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 20,
-                                            vertical: 12,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF007AFF),
-                                            borderRadius: BorderRadius.circular(
-                                              14,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: const Color(0xFF007AFF)
-                                                    .withValues(alpha: 0.4),
-                                                blurRadius: 12,
-                                                offset: const Offset(0, 3),
-                                              ),
-                                            ],
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              if (_isLocating) ...[
-                                                const SizedBox(
-                                                  width: 16,
-                                                  height: 16,
-                                                  child:
-                                                      CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                        color: Colors.white,
-                                                      ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                const Flexible(
-                                                  child: Text(
-                                                    'Obtenint ubicació...',
-                                                    style: TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 14,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              ] else ...[
-                                                const Icon(
-                                                  CupertinoIcons.location_fill,
-                                                  size: 16,
-                                                  color: Colors.white,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                const Flexible(
-                                                  child: Text(
-                                                    'Afegir la meva ubicació',
-                                                    style: TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 14,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-
-                          // Responsive Grid for Landscape / Wide screens vs Single Column List
-                          return Center(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: isWide ? 960 : 680,
-                              ),
-                              child: Column(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      2,
-                                      16,
-                                      6,
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          CupertinoIcons.hand_draw,
-                                          size: 13,
-                                          color: Colors.white.withValues(
-                                            alpha: 0.35,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'Llisca per editar o eliminar',
-                                          style: TextStyle(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.40,
-                                            ),
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w500,
-                                            letterSpacing: -0.1,
-                                          ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFF007AFF)
+                                              .withValues(alpha: 0.35),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 2),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                  Expanded(
-                                    child: isWide
-                                        ? GridView.builder(
-                                            physics:
-                                                const BouncingScrollPhysics(),
-                                            padding: const EdgeInsets.fromLTRB(
-                                              16,
-                                              4,
-                                              16,
-                                              24,
+                                    child: Center(
+                                      child: _isLocating
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Color(0xFF60A5FA),
+                                              ),
+                                            )
+                                          : const Icon(
+                                              CupertinoIcons.location_fill,
+                                              color: Color(0xFF60A5FA),
+                                              size: 18,
                                             ),
-                                            gridDelegate:
-                                                const SliverGridDelegateWithMaxCrossAxisExtent(
-                                                  maxCrossAxisExtent: 460,
-                                                  mainAxisExtent: 156,
-                                                  crossAxisSpacing: 12,
-                                                  mainAxisSpacing: 12,
-                                                ),
-                                            itemCount: favorites.length,
-                                            itemBuilder: (context, index) {
-                                              final fav = favorites[index];
-                                              return _buildFavoriteCard(
-                                                context,
-                                                fav,
-                                                controller,
-                                              );
-                                            },
-                                          )
-                                        : ListView.separated(
-                                            physics:
-                                                const BouncingScrollPhysics(),
-                                            padding: const EdgeInsets.fromLTRB(
-                                              16,
-                                              4,
-                                              16,
-                                              24,
-                                            ),
-                                            itemCount: favorites.length,
-                                            separatorBuilder: (_, _) =>
-                                                const SizedBox(height: 12),
-                                            itemBuilder: (context, index) {
-                                              final fav = favorites[index];
-                                              return _buildFavoriteCard(
-                                                context,
-                                                fav,
-                                                controller,
-                                              );
-                                            },
-                                          ),
+                                    ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          );
-                        },
-                        loading: () => const Center(
-                          child: CircularProgressIndicator(
-                            color: Color(0xFF007AFF),
-                          ),
-                        ),
-                        error: (e, _) => Center(
-                          child: Text(
-                            'Error: $e',
-                            style: const TextStyle(color: Colors.redAccent),
                           ),
                         ),
                       ),
                     ),
-                  ),
+
+                    // 2. Favorites List or Empty State
+                    Expanded(
+                      child: SlideTransition(
+                        position: _listSlide,
+                        child: FadeTransition(
+                          opacity: _entranceFade,
+                          child: favoritesAsync.when(
+                            data: (favorites) {
+                              if (favorites.isEmpty) {
+                                return Center(
+                                  child: SingleChildScrollView(
+                                    physics: const BouncingScrollPhysics(),
+                                    padding: const EdgeInsets.all(24),
+                                    child: CupertinoGlassContainer(
+                                      width: min(
+                                        MediaQuery.of(context).size.width * 0.9,
+                                        440.0,
+                                      ),
+                                      borderRadius: 24,
+                                      blurSigma: 24,
+                                      backgroundColor: const Color(0x35182436),
+                                      borderColor: Colors.white.withValues(
+                                        alpha: 0.16,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 26,
+                                        vertical: 32,
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 64,
+                                            height: 64,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: const Color(0xFFF5A623)
+                                                  .withValues(alpha: 0.18),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: const Color(0xFFF5A623)
+                                                      .withValues(alpha: 0.35),
+                                                  blurRadius: 18,
+                                                  spreadRadius: 2,
+                                                ),
+                                              ],
+                                            ),
+                                            child: const Center(
+                                              child: Icon(
+                                                CupertinoIcons.star_fill,
+                                                size: 32,
+                                                color: Color(0xFFF5A623),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 18),
+                                          const Text(
+                                            'Sense municipis favorits',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: -0.3,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          const Text(
+                                            'Afegeix municipis des del cercador o desa la teva posició actual per seguir la pluja en directe.',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              color: Colors.white54,
+                                              fontSize: 13.5,
+                                              height: 1.45,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 24),
+                                          BouncyPressable(
+                                            scaleDown: 0.94,
+                                            onTap: _isLocating
+                                                ? null
+                                                : _addCurrentLocationAsFavorite,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 20,
+                                                    vertical: 12,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF007AFF),
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: const Color(
+                                                      0xFF007AFF,
+                                                    ).withValues(alpha: 0.4),
+                                                    blurRadius: 12,
+                                                    offset: const Offset(0, 3),
+                                                  ),
+                                                ],
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  if (_isLocating) ...[
+                                                    const SizedBox(
+                                                      width: 16,
+                                                      height: 16,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                            color: Colors.white,
+                                                          ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    const Flexible(
+                                                      child: Text(
+                                                        'Obtenint ubicació...',
+                                                        style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ),
+                                                  ] else ...[
+                                                    const Icon(
+                                                      CupertinoIcons
+                                                          .location_fill,
+                                                      size: 16,
+                                                      color: Colors.white,
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    const Flexible(
+                                                      child: Text(
+                                                        'Afegir la meva ubicació',
+                                                        style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              // Responsive Grid for Landscape / Wide screens vs Single Column List
+                              return Center(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: isWide ? 960 : 680,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          2,
+                                          16,
+                                          6,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              CupertinoIcons.hand_draw,
+                                              size: 13,
+                                              color: Colors.white.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              'Llisca per editar o eliminar',
+                                              style: TextStyle(
+                                                color: Colors.white.withValues(
+                                                  alpha: 0.40,
+                                                ),
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w500,
+                                                letterSpacing: -0.1,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: isWide
+                                            ? GridView.builder(
+                                                physics:
+                                                    const BouncingScrollPhysics(),
+                                                padding: const EdgeInsets.fromLTRB(
+                                                  16,
+                                                  4,
+                                                  16,
+                                                  24,
+                                                ),
+                                                gridDelegate:
+                                                    const SliverGridDelegateWithMaxCrossAxisExtent(
+                                                      maxCrossAxisExtent: 460,
+                                                      mainAxisExtent: 156,
+                                                      crossAxisSpacing: 12,
+                                                      mainAxisSpacing: 12,
+                                                    ),
+                                                itemCount: favorites.length,
+                                                itemBuilder: (context, index) {
+                                                  final fav = favorites[index];
+                                                  return _buildFavoriteCard(
+                                                    context,
+                                                    fav,
+                                                    controller,
+                                                  );
+                                                },
+                                              )
+                                            : ListView.separated(
+                                                physics:
+                                                    const BouncingScrollPhysics(),
+                                                padding: const EdgeInsets.fromLTRB(
+                                                  16,
+                                                  4,
+                                                  16,
+                                                  24,
+                                                ),
+                                                itemCount: favorites.length,
+                                                separatorBuilder: (_, _) =>
+                                                    const SizedBox(height: 12),
+                                                itemBuilder: (context, index) {
+                                                  final fav = favorites[index];
+                                                  return _buildFavoriteCard(
+                                                    context,
+                                                    fav,
+                                                    controller,
+                                                  );
+                                                },
+                                              ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                            loading: () => const Center(
+                              child: CircularProgressIndicator(
+                                color: Color(0xFF007AFF),
+                              ),
+                            ),
+                            error: (e, _) => Center(
+                              child: Text(
+                                'Error: $e',
+                                style: const TextStyle(color: Colors.redAccent),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        );
   }
 
   Widget _buildFavoriteCard(
@@ -1055,7 +1058,6 @@ class _FavoriteItemCard extends StatelessWidget {
         onTap: onTap,
         onLongPress: () => _showContextMenu(context),
         child: CupertinoGlassContainer(
-          live: false,
           borderRadius: 20,
           blurSigma: 24,
           backgroundColor: const Color(0x35182436),
@@ -1077,7 +1079,10 @@ class _FavoriteItemCard extends StatelessWidget {
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0x40007AFF), Color(0x180051B3)],
+                        colors: [
+                          Color(0x40007AFF),
+                          Color(0x180051B3),
+                        ],
                       ),
                       border: Border.all(
                         color: const Color(0x8060A5FA),
@@ -1085,8 +1090,8 @@ class _FavoriteItemCard extends StatelessWidget {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF007AFF)
-                              .withValues(alpha: 0.25),
+                          color:
+                              const Color(0xFF007AFF).withValues(alpha: 0.25),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -1135,10 +1140,10 @@ class _FavoriteItemCard extends StatelessWidget {
                               horizontal: 8,
                               vertical: 3,
                             ),
-                            backgroundColor: Colors.white.withValues(
-                              alpha: 0.08,
-                            ),
-                            borderColor: Colors.white.withValues(alpha: 0.14),
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.08),
+                            borderColor:
+                                Colors.white.withValues(alpha: 0.14),
                             borderRadius: 8,
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -1256,14 +1261,17 @@ class _FavoriteItemCard extends StatelessWidget {
                   FutureBuilder<PrecipPointResult?>(
                     future: precipFuture,
                     builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
+                      if (snapshot.connectionState ==
+                          ConnectionState.waiting) {
                         return CupertinoCrystalPill(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 3,
                           ),
-                          backgroundColor: Colors.white.withValues(alpha: 0.06),
-                          borderColor: Colors.white.withValues(alpha: 0.1),
+                          backgroundColor:
+                              Colors.white.withValues(alpha: 0.06),
+                          borderColor:
+                              Colors.white.withValues(alpha: 0.1),
                           borderRadius: 8,
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1296,8 +1304,10 @@ class _FavoriteItemCard extends StatelessWidget {
                             horizontal: 8,
                             vertical: 3,
                           ),
-                          backgroundColor: Colors.white.withValues(alpha: 0.06),
-                          borderColor: Colors.white.withValues(alpha: 0.1),
+                          backgroundColor:
+                              Colors.white.withValues(alpha: 0.06),
+                          borderColor:
+                              Colors.white.withValues(alpha: 0.1),
                           borderRadius: 8,
                           child: const Text(
                             'Sense dades',
@@ -1318,12 +1328,16 @@ class _FavoriteItemCard extends StatelessWidget {
                           vertical: 4,
                         ),
                         backgroundColor: hasRain
-                            ? const Color(0xFF007AFF).withValues(alpha: 0.22)
+                            ? const Color(0xFF007AFF)
+                                .withValues(alpha: 0.22)
                             : Colors.white.withValues(alpha: 0.08),
                         borderColor: hasRain
-                            ? const Color(0xFF007AFF).withValues(alpha: 0.6)
+                            ? const Color(0xFF007AFF)
+                                .withValues(alpha: 0.6)
                             : Colors.white.withValues(alpha: 0.12),
-                        glowColor: hasRain ? const Color(0xFF007AFF) : null,
+                        glowColor: hasRain
+                            ? const Color(0xFF007AFF)
+                            : null,
                         borderRadius: 10,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,

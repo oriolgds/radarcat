@@ -47,8 +47,8 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
 
     final locationName =
         (state.locationName != null && state.locationName!.isNotEmpty)
-        ? state.locationName!
-        : 'Punt al mapa';
+            ? state.locationName!
+            : 'Punt al mapa';
 
     final totalMm = state.result != null
         ? (state.result!.totalMm as num).toDouble()
@@ -160,9 +160,7 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              hasRain
-                                  ? _formatIntensity(totalMm)
-                                  : 'Sense pluja',
+                              hasRain ? _formatIntensity(totalMm) : 'Sense pluja',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
@@ -434,13 +432,17 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
                         ? CupertinoIcons.drop_fill
                         : CupertinoIcons.cloud_sun_fill,
                     size: 12,
-                    color: hasRain ? const Color(0xFF60A5FA) : Colors.white60,
+                    color: hasRain
+                        ? const Color(0xFF60A5FA)
+                        : Colors.white60,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     hasRain ? _formatIntensity(totalMm) : 'Sense pluja',
                     style: TextStyle(
-                      color: hasRain ? const Color(0xFF90CAF9) : Colors.white70,
+                      color: hasRain
+                          ? const Color(0xFF90CAF9)
+                          : Colors.white70,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -572,7 +574,10 @@ class _PrecipLineChart extends StatelessWidget {
             isCurved: true,
             curveSmoothness: 0.35,
             gradient: const LinearGradient(
-              colors: [Color(0xFF00D4FF), Color(0xFF007AFF)],
+              colors: [
+                Color(0xFF00D4FF),
+                Color(0xFF007AFF),
+              ],
             ),
             barWidth: 2.6,
             isStrokeCapRound: true,
@@ -580,11 +585,11 @@ class _PrecipLineChart extends StatelessWidget {
               show: true,
               getDotPainter: (spot, percent, barData, index) =>
                   FlDotCirclePainter(
-                    radius: 3.0,
-                    color: Colors.white,
-                    strokeWidth: 1.8,
-                    strokeColor: const Color(0xFF007AFF),
-                  ),
+                radius: 3.0,
+                color: Colors.white,
+                strokeWidth: 1.8,
+                strokeColor: const Color(0xFF007AFF),
+              ),
             ),
             belowBarData: BarAreaData(
               show: true,

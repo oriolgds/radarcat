@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,22 +65,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
     } catch (_) {}
   }
 
-  Timer? _saveDebounce;
-
-  /// Debounced persistence: slider drags no longer write ~13 prefs per tick.
-  void _saveToPrefs() {
-    _saveDebounce?.cancel();
-    _saveDebounce = Timer(const Duration(milliseconds: 400), _writePrefs);
-  }
-
-  @override
-  void dispose() {
-    _saveDebounce?.cancel();
-    _writePrefs();
-    super.dispose();
-  }
-
-  Future<void> _writePrefs() async {
+  Future<void> _saveToPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('$_prefsKey.basemap', state.basemap.index);

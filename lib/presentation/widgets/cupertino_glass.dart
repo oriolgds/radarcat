@@ -60,8 +60,7 @@ class _BouncyPressableState extends State<BouncyPressable>
 
   void _onTapDown(TapDownDetails details) {
     _tapped = false;
-    if (widget.onTap != null || widget.onLongPress != null)
-      _controller.forward();
+    if (widget.onTap != null || widget.onLongPress != null) _controller.forward();
   }
 
   void _onTapUp(TapUpDetails details) {
@@ -170,10 +169,6 @@ class CupertinoGlassContainer extends StatelessWidget {
   final Gradient? borderGradient;
   final GlassQuality quality;
 
-  /// When false, renders a cheap static crystal fill (no backdrop/shader pass).
-  /// Use for items inside scrolling lists or nested in an already-glass sheet.
-  final bool live;
-
   final Clip clipBehavior;
 
   const CupertinoGlassContainer({
@@ -192,15 +187,13 @@ class CupertinoGlassContainer extends StatelessWidget {
     this.boxShadow,
     this.borderGradient,
     this.quality = GlassQuality.standard,
-    this.live = true,
     this.clipBehavior = Clip.antiAlias,
   });
 
   @override
   Widget build(BuildContext context) {
     final effectiveBg = backgroundColor ?? const Color(0x38162232);
-    final effectiveGradient =
-        borderGradient ??
+    final effectiveGradient = borderGradient ??
         LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -248,7 +241,7 @@ class CupertinoGlassContainer extends StatelessWidget {
             // Layer 0: Isolated glass backdrop on its own GPU compositor layer
             Positioned.fill(
               child: RepaintBoundary(
-                child: (blurSigma > 0 && live)
+                child: blurSigma > 0
                     ? AdaptiveGlass(
                         shape: glassShape,
                         settings: glassSettings,
@@ -507,9 +500,8 @@ class _CupertinoSlidingPillControlState<T>
                   final hasMovement = (endX - startX).abs() > 0.1;
 
                   // Organic liquid crystal jelly stretch dynamics
-                  final rawStretch = hasMovement
-                      ? math.sin(progress * math.pi)
-                      : 0.0;
+                  final rawStretch =
+                      hasMovement ? math.sin(progress * math.pi) : 0.0;
                   final stretch = rawStretch * 10.0;
 
                   final double currentLeft;
@@ -595,10 +587,7 @@ class _CupertinoSlidingPillControlState<T>
                                 if (_slideController.isAnimating)
                                   Positioned.fill(
                                     child: Transform.translate(
-                                      offset: Offset(
-                                        glintSweepX * itemWidth,
-                                        0,
-                                      ),
+                                      offset: Offset(glintSweepX * itemWidth, 0),
                                       child: Transform.rotate(
                                         angle: 0.45,
                                         child: Container(
@@ -607,9 +596,8 @@ class _CupertinoSlidingPillControlState<T>
                                             gradient: LinearGradient(
                                               colors: [
                                                 Colors.transparent,
-                                                Colors.white.withValues(
-                                                  alpha: 0.40,
-                                                ),
+                                                Colors.white
+                                                    .withValues(alpha: 0.40),
                                                 Colors.transparent,
                                               ],
                                             ),
@@ -630,9 +618,7 @@ class _CupertinoSlidingPillControlState<T>
                                           begin: Alignment.topLeft,
                                           end: Alignment.bottomRight,
                                           colors: [
-                                            Colors.white.withValues(
-                                              alpha: 0.90,
-                                            ),
+                                            Colors.white.withValues(alpha: 0.90),
                                             const Color(0xFF60A5FA)
                                                 .withValues(alpha: 0.60),
                                             const Color(0xFF003882)
@@ -697,9 +683,11 @@ class _CupertinoSlidingPillControlState<T>
                                           shadows: isSelected
                                               ? [
                                                   Shadow(
-                                                    color: const Color(
-                                                      0xFF007AFF,
-                                                    ).withValues(alpha: 0.60),
+                                                    color:
+                                                        const Color(0xFF007AFF)
+                                                            .withValues(
+                                                              alpha: 0.60,
+                                                            ),
                                                     blurRadius: 6,
                                                   ),
                                                 ]
@@ -852,7 +840,8 @@ class _CupertinoLiquidSwitchState extends State<CupertinoLiquidSwitch>
   @override
   Widget build(BuildContext context) {
     final activeColor = widget.activeColor ?? const Color(0xFF007AFF);
-    final inactiveColor = widget.inactiveTrackColor ?? const Color(0x35141E2B);
+    final inactiveColor =
+        widget.inactiveTrackColor ?? const Color(0x35141E2B);
     final maxTravel = widget.width - widget.thumbSize - 6;
 
     return GestureDetector(
@@ -912,11 +901,15 @@ class _CupertinoLiquidSwitchState extends State<CupertinoLiquidSwitch>
                     opacity: progress.clamp(0.0, 1.0),
                     child: Container(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(widget.height / 2),
+                        borderRadius:
+                            BorderRadius.circular(widget.height / 2),
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [activeColor, const Color(0xFF00C7FF)],
+                          colors: [
+                            activeColor,
+                            const Color(0xFF00C7FF),
+                          ],
                         ),
                         boxShadow: [
                           BoxShadow(
@@ -953,16 +946,14 @@ class _CupertinoLiquidSwitchState extends State<CupertinoLiquidSwitch>
 
                 // 4. Liquid crystal thumb with specular highlight & ambient shadow
                 Positioned(
-                  left: currentLeft.clamp(
-                    3.0,
-                    widget.width - widget.thumbSize - 3.0,
-                  ),
+                  left: currentLeft.clamp(3.0, widget.width - widget.thumbSize - 3.0),
                   top: (widget.height - widget.thumbSize) / 2,
                   width: currentThumbWidth,
                   height: widget.thumbSize,
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(widget.thumbSize / 2),
+                      borderRadius:
+                          BorderRadius.circular(widget.thumbSize / 2),
                       color: Colors.white,
                       boxShadow: [
                         BoxShadow(
@@ -1077,15 +1068,14 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
                     height: 32,
                     decoration: BoxDecoration(
                       color: value
-                          ? (activeColor ?? const Color(0xFF007AFF)).withValues(
-                              alpha: 0.20,
-                            )
+                          ? (activeColor ?? const Color(0xFF007AFF))
+                              .withValues(alpha: 0.20)
                           : Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: value
                             ? (activeColor ?? const Color(0xFF60A5FA))
-                                  .withValues(alpha: 0.5)
+                                .withValues(alpha: 0.5)
                             : Colors.white.withValues(alpha: 0.14),
                         width: 0.8,
                       ),
@@ -1174,8 +1164,7 @@ class LiquidCrystalSliderTrackShape extends RoundedRectSliderTrackShape {
     bool isEnabled = false,
     double additionalActiveTrackHeight = 0,
   }) {
-    if (sliderTheme.trackHeight == null || sliderTheme.trackHeight! <= 0)
-      return;
+    if (sliderTheme.trackHeight == null || sliderTheme.trackHeight! <= 0) return;
 
     final Rect trackRect = getPreferredRect(
       parentBox: parentBox,
@@ -1199,15 +1188,11 @@ class LiquidCrystalSliderTrackShape extends RoundedRectSliderTrackShape {
     // 2. Active liquid reservoir (up to thumbX)
     final thumbX = thumbCenter.dx.clamp(trackRect.left, trackRect.right);
     if (thumbX > trackRect.left) {
-      final activeRect = Rect.fromLTRB(
-        trackRect.left,
-        trackRect.top,
-        thumbX,
-        trackRect.bottom,
-      );
+      final activeRect = Rect.fromLTRB(trackRect.left, trackRect.top, thumbX, trackRect.bottom);
       final activePaint = Paint()
-        ..shader = LinearGradient(colors: [activeColorStart, activeColorEnd])
-            .createShader(activeRect);
+        ..shader = LinearGradient(
+          colors: [activeColorStart, activeColorEnd],
+        ).createShader(activeRect);
       canvas.drawRect(activeRect, activePaint);
 
       // Specular highlight line along top edge of active liquid
@@ -1296,7 +1281,10 @@ class LiquidCrystalThumbShape extends SliderComponentShape {
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Colors.white, Colors.white.withValues(alpha: 0.4)],
+        colors: [
+          Colors.white,
+          Colors.white.withValues(alpha: 0.4),
+        ],
       ).createShader(Rect.fromCircle(center: center, radius: radius));
     canvas.drawCircle(center, radius, highlightPaint);
   }
@@ -1423,6 +1411,7 @@ class CupertinoLiquidSlider extends StatelessWidget {
   }
 }
 
+
 /// Cupertino Glass Icon Button with authentic Apple Liquid Glass refraction,
 /// specular rim highlights, and spring press physics.
 class CupertinoGlassIconButton extends StatelessWidget {
@@ -1435,9 +1424,6 @@ class CupertinoGlassIconButton extends StatelessWidget {
   final Color? backgroundColor;
   final bool isActive;
 
-  /// Live refraction glass (costly). Default static crystal for performance.
-  final bool live;
-
   const CupertinoGlassIconButton({
     super.key,
     required this.icon,
@@ -1448,7 +1434,6 @@ class CupertinoGlassIconButton extends StatelessWidget {
     this.iconColor,
     this.backgroundColor,
     this.isActive = false,
-    this.live = false,
   });
 
   @override
@@ -1495,78 +1480,38 @@ class CupertinoGlassIconButton extends StatelessWidget {
               ),
             ],
           ),
-          child: live
-              ? AdaptiveGlass(
-                  shape: glassShape,
-                  settings: glassSettings,
-                  quality: GlassQuality.premium,
-                  useOwnLayer: true,
-                  isInteractive: true,
-                  child: Container(
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: effectiveBorder, width: 1.0),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Colors.white.withValues(
-                            alpha: isActive ? 0.32 : 0.16,
-                          ),
-                          Colors.white.withValues(alpha: 0.02),
-                        ],
-                      ),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        icon,
-                        size: iconSize,
-                        color:
-                            iconColor ??
-                            (isActive ? const Color(0xFF60A5FA) : Colors.white),
-                      ),
-                    ),
-                  ),
-                )
-              : RepaintBoundary(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: effectiveBg,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Container(
-                      width: size,
-                      height: size,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: effectiveBorder, width: 1.0),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            Colors.white.withValues(
-                              alpha: isActive ? 0.32 : 0.16,
-                            ),
-                            Colors.white.withValues(alpha: 0.02),
-                          ],
-                        ),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          icon,
-                          size: iconSize,
-                          color:
-                              iconColor ??
-                              (isActive
-                                  ? const Color(0xFF60A5FA)
-                                  : Colors.white),
-                        ),
-                      ),
-                    ),
-                  ),
+          child: AdaptiveGlass(
+            shape: glassShape,
+            settings: glassSettings,
+            quality: GlassQuality.premium,
+            useOwnLayer: true,
+            isInteractive: true,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: effectiveBorder, width: 1.0),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.white.withValues(alpha: isActive ? 0.32 : 0.16),
+                    Colors.white.withValues(alpha: 0.02),
+                  ],
                 ),
+              ),
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: iconSize,
+                  color:
+                      iconColor ??
+                      (isActive ? const Color(0xFF60A5FA) : Colors.white),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1600,26 +1545,29 @@ class CupertinoCrystalPill extends StatelessWidget {
     final effectiveBg = backgroundColor ?? Colors.white.withValues(alpha: 0.10);
     final effectiveBorder = borderColor ?? Colors.white.withValues(alpha: 0.22);
 
-    // Perf: no per-pill BackdropFilter (pills live inside glass sheets/lists).
-    Widget pill = RepaintBoundary(
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          color: effectiveBg,
-          borderRadius: BorderRadius.circular(borderRadius),
-          border: Border.all(color: effectiveBorder, width: 0.8),
-          boxShadow: glowColor != null
-              ? [
-                  BoxShadow(
-                    color: glowColor!.withValues(alpha: 0.40),
-                    blurRadius: 10,
-                    spreadRadius: 1,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
+    Widget pill = ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: effectiveBg,
+            borderRadius: BorderRadius.circular(borderRadius),
+            border: Border.all(color: effectiveBorder, width: 0.8),
+            boxShadow: glowColor != null
+                ? [
+                    BoxShadow(
+                      color: glowColor!.withValues(alpha: 0.40),
+                      blurRadius: 10,
+                      spreadRadius: 1,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: child,
         ),
-        child: child,
       ),
     );
 
@@ -1668,13 +1616,31 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
              end: Offset.zero,
            ).animate(forwardCurve);
 
+           // Defogging opacity curve
+           final fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+             CurvedAnimation(
+               parent: animation,
+               curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+               reverseCurve: const Interval(0.35, 1.0, curve: Curves.easeIn),
+             ),
+           );
+
+           // Outgoing screen secondary depth pushback (scale 1.0 -> 0.96)
+           final secondaryScale = Tween<double>(begin: 1.0, end: 0.96).animate(
+             CurvedAnimation(
+               parent: secondaryAnimation,
+               curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+             ),
+           );
+
            return SlideTransition(
              position: slideAnimation,
              child: ScaleTransition(
                scale: scaleAnimation,
-               // Perf: no full-screen FadeTransition (forces saveLayer over
-               // glass) and no outgoing-map scaling.
-               child: child,
+               child: FadeTransition(
+                 opacity: fadeAnimation,
+                 child: ScaleTransition(scale: secondaryScale, child: child),
+               ),
              ),
            );
          },

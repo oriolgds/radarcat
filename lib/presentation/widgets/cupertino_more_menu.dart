@@ -1,5 +1,4 @@
 import 'dart:ui';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,8 +19,7 @@ class CupertinoLiquidSpeedDial extends StatefulWidget {
   });
 
   @override
-  State<CupertinoLiquidSpeedDial> createState() =>
-      _CupertinoLiquidSpeedDialState();
+  State<CupertinoLiquidSpeedDial> createState() => _CupertinoLiquidSpeedDialState();
 }
 
 class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
@@ -75,10 +73,7 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
       ),
     );
 
-    _iconRotationAnimation = Tween<double>(
-      begin: 0.0,
-      end: 0.5,
-    ).animate(curved);
+    _iconRotationAnimation = Tween<double>(begin: 0.0, end: 0.5).animate(curved);
   }
 
   @override
@@ -104,9 +99,7 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
 
   void _closeMenu() {
     _animController.reverse().then((_) {
-      if (mounted &&
-          !_animController.isAnimating &&
-          _animController.value == 0) {
+      if (mounted && !_animController.isAnimating && _animController.value == 0) {
         _portalController.hide();
         setState(() {});
       }
@@ -180,8 +173,7 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
                             offset: const Offset(0, 10),
                           ),
                           BoxShadow(
-                            color: const Color(0xFF007AFF)
-                                .withValues(alpha: 0.15),
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.15),
                             blurRadius: 16,
                             offset: const Offset(0, 4),
                           ),
@@ -293,7 +285,9 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
           animation: _iconRotationAnimation,
           builder: (context, _) {
             return CupertinoGlassIconButton(
-              icon: isOpen ? CupertinoIcons.xmark : CupertinoIcons.sparkles,
+              icon: isOpen
+                  ? CupertinoIcons.xmark
+                  : CupertinoIcons.sparkles,
               tooltip: isOpen ? 'Tancar menú' : 'Més opcions',
               size: 48,
               iconSize: isOpen ? 20 : 22,
@@ -362,7 +356,9 @@ class _LiquidMenuActionTile extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Center(child: Icon(icon, color: Colors.white, size: 18)),
+              child: Center(
+                child: Icon(icon, color: Colors.white, size: 18),
+              ),
             ),
             const SizedBox(width: 12),
 
@@ -393,12 +389,10 @@ class _LiquidMenuActionTile extends StatelessWidget {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF007AFF)
-                                .withValues(alpha: 0.25),
+                            color: const Color(0xFF007AFF).withValues(alpha: 0.25),
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: const Color(0xFF60A5FA)
-                                  .withValues(alpha: 0.5),
+                              color: const Color(0xFF60A5FA).withValues(alpha: 0.5),
                               width: 0.6,
                             ),
                           ),
@@ -417,7 +411,10 @@ class _LiquidMenuActionTile extends StatelessWidget {
                   const SizedBox(height: 1),
                   Text(
                     subtitle,
-                    style: const TextStyle(color: Colors.white54, fontSize: 11),
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontSize: 11,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

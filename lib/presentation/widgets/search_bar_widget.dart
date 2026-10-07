@@ -56,12 +56,10 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
     }
 
     // Automatically calculate live precipitation analysis for the searched city
-    ref
-        .read(pointPrecipitationProvider.notifier)
-        .calculateForPoint(
-          LatLng(location.lat, location.lon),
-          locationName: location.shortName,
-        );
+    ref.read(pointPrecipitationProvider.notifier).calculateForPoint(
+      LatLng(location.lat, location.lon),
+      locationName: location.shortName,
+    );
   }
 
   @override
