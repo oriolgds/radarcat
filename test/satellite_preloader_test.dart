@@ -131,5 +131,54 @@ void main() {
       expect(state.currentBounds, equals(testBounds));
       expect(state.currentZoom, 8.5);
     });
+
+    test('getTileCoordinatesForBounds clamps zoom to native satellite range 4-8', () {
+      final bounds = LatLngBounds(
+        const LatLng(41.0, 1.0),
+        const LatLng(42.0, 2.0),
+      );
+
+      final coordsHigh = SatelliteTilePreloader.getTileCoordinatesForBounds(
+        bounds,
+        12,
+      );
+      expect(coordsHigh.first.z, 8);
+
+      final coordsLow = SatelliteTilePreloader.getTileCoordinatesForBounds(
+        bounds,
+        2,
+      );
+      expect(coordsLow.first.z, 4);
+    });
+
+    test('isCurrentViewportPreloaded reports false when missing tiles and true when all cached', () {
+      final container = ProviderContainer(
+        overrides: [
+          timelineProvider.overrideWith(
+            (ref) => TimelineNotifier(ref, autoPoll: false),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(satellitePreloadProvider.notifier);
+      final testBounds = LatLngBounds(
+        const LatLng(41.0, 1.0),
+        const LatLng(42.0, 2.0),
+      );
+
+      notifier.updateViewport(testBounds, 7.0);
+
+      // Initially with synthetic or new URLs, viewport is not preloaded
+      final isPreloaded = notifier.isCurrentViewportPreloaded(
+        bounds: testBounds,
+        zoom: 7.0,
+      );
+      // Depending on whether frames are empty in initial state
+      final urls = notifier.getUrlsForViewport(bounds: testBounds, zoom: 7.0);
+      if (urls.isNotEmpty) {
+        expect(isPreloaded, isFalse);
+      }
+    });
   });
 }

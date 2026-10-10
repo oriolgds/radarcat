@@ -20,7 +20,7 @@ class SatelliteTilePreloader {
     int zoom, {
     int margin = 1,
   }) {
-    final z = zoom.clamp(AppConstants.minZoom.toInt(), 14);
+    final z = zoom.clamp(4, 8);
     final n = 1 << z;
 
     final xMin = ((bounds.west + 180.0) / 360.0 * n).floor().clamp(0, n - 1);
@@ -82,15 +82,20 @@ class SatelliteTilePreloader {
     final obsFrames = frames.where((f) => !f.isPrediction).toList();
     if (obsFrames.isEmpty) return const [];
 
-    final urls = <String>[];
+    final uniqueIsoTimes = <String>{};
     for (final frame in obsFrames) {
+      uniqueIsoTimes.add(frame.eumetsatIsoTime);
+    }
+
+    final urls = <String>[];
+    for (final isoTime in uniqueIsoTimes) {
       final wms = WMSTileLayerOptions(
         baseUrl: 'https://view.eumetsat.int/geoserver/wms?',
         layers: const [AppConstants.eumetsatLayer],
         format: 'image/png',
         version: '1.3.0',
         transparent: true,
-        otherParameters: {'time': frame.eumetsatIsoTime},
+        otherParameters: {'time': isoTime},
       );
 
       for (final coord in tileCoordinates) {

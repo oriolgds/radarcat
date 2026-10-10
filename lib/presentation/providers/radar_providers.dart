@@ -97,6 +97,12 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     }
   }
 
+  void updatePreloadProgress(double progress) {
+    if (state.isWaitingToPlay) {
+      state = state.copyWith(preloadProgress: progress);
+    }
+  }
+
   Future<void> initTimeline() async {
     final mode = _ref.read(layerSettingsProvider).radarMode;
     await refreshTimeline(mode);
@@ -231,12 +237,7 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
         _ref.read(satellitePreloadProvider.notifier).triggerPreloadNow();
       }
 
-      // Auto-start playback if user tapped play while images were being preloaded
-      if (_playWhenReady) {
-        _playWhenReady = false;
-        state = state.copyWith(isWaitingToPlay: false);
-        togglePlay(true);
-      }
+      checkPlayWhenReady();
     }).ignore();
   }
 
@@ -274,10 +275,26 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
       return;
     }
 
-    // If preloading is still in progress and not all preloaded, wait for completion
-    if (state.isPreloading && !state.isAllPreloaded) {
+    final isSatEnabled = _ref.read(layerSettingsProvider).satelliteEnabled;
+    final satNotifier = _ref.read(satellitePreloadProvider.notifier);
+    final isSatReady = !isSatEnabled || satNotifier.isCurrentViewportPreloaded();
+    final isRadarReady = !state.isPreloading && state.isAllPreloaded;
+
+    // If preloading is still in progress or not all preloaded for radar or satellite, wait for completion
+    if (!isRadarReady || !isSatReady) {
       _playWhenReady = true;
-      state = state.copyWith(isWaitingToPlay: true, isPlaying: false);
+      final progress = !isRadarReady
+          ? state.preloadProgress
+          : _ref.read(satellitePreloadProvider).preloadProgress;
+      state = state.copyWith(
+        isWaitingToPlay: true,
+        isPlaying: false,
+        preloadProgress: progress,
+      );
+
+      if (isSatEnabled && !isSatReady) {
+        satNotifier.triggerPreloadNow();
+      }
       return;
     }
 
@@ -295,6 +312,21 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     }
 
     _scheduleNextAnimationFrame();
+  }
+
+  /// Automatically starts playback if user tapped play while images were still being preloaded.
+  void checkPlayWhenReady() {
+    if (!_playWhenReady) return;
+    final isSatEnabled = _ref.read(layerSettingsProvider).satelliteEnabled;
+    final satNotifier = _ref.read(satellitePreloadProvider.notifier);
+    final isSatReady = !isSatEnabled || satNotifier.isCurrentViewportPreloaded();
+    final isRadarReady = !state.isPreloading && state.isAllPreloaded;
+
+    if (isRadarReady && isSatReady) {
+      _playWhenReady = false;
+      state = state.copyWith(isWaitingToPlay: false);
+      togglePlay(true);
+    }
   }
 
   void _scheduleNextAnimationFrame() {

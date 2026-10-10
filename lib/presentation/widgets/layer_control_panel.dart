@@ -592,6 +592,9 @@ class _VisualizationSection extends ConsumerWidget {
     final showLegend = ref.watch(
       layerSettingsProvider.select((s) => s.showLegend),
     );
+    final showXemaStations = ref.watch(
+      layerSettingsProvider.select((s) => s.showXemaStations),
+    );
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
     return RepaintBoundary(
@@ -602,6 +605,15 @@ class _VisualizationSection extends ConsumerWidget {
           const SizedBox(height: 10),
           CupertinoInsetGroup(
             children: [
+              CupertinoGlassSwitchRow(
+                label: 'Estacions automàtiques (XEMA)',
+                subtitle: 'Mostra les 189 estacions de Meteocat al mapa',
+                icon: CupertinoIcons.antenna_radiowaves_left_right,
+                value: showXemaStations,
+                activeColor: const Color(0xFF007AFF),
+                onChanged: (_) => settingsNotifier.toggleXemaStations(),
+              ),
+              const CupertinoHairlineDivider(indent: 52),
               CupertinoGlassSwitchRow(
                 label: 'Mostrar Termes Municipals',
                 subtitle: 'Dibuixa els límits municipals de Catalunya',

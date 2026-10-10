@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart';
 
+import '../../data/datasources/xema_stations_static_data.dart';
+import '../../domain/entities/xema_entities.dart';
 import '../constants/app_constants.dart';
 
 class TileFracCoord {
@@ -213,5 +215,62 @@ class GeoMath {
     if (idx < 0) return cumulative.first;
 
     return cumulative[idx] + (cumulative[idx + 1] - cumulative[idx]) * frac;
+  }
+
+  /// Calculates great-circle Haversine distance in kilometers between two coordinates.
+  static double haversineDistanceKm(
+    double lat1,
+    double lon1,
+    double lat2,
+    double lon2,
+  ) {
+    const r = 6371.0; // Earth mean radius in kilometers
+    final dLat = (lat2 - lat1) * (math.pi / 180.0);
+    final dLon = (lon2 - lon1) * (math.pi / 180.0);
+    final a =
+        math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * (math.pi / 180.0)) *
+            math.cos(lat2 * (math.pi / 180.0)) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return r * c;
+  }
+
+  /// Checks if a geographic coordinate falls inside the territory of Catalonia.
+  /// Rejects coordinates in the Mediterranean Sea or beyond Catalonia's borders.
+  static bool isInsideCatalunya(LatLng point, {double maxDistanceKm = 15.0}) {
+    // 1. Strict Catalonia bounding box check
+    if (point.latitude < 40.50 || point.latitude > 42.88) return false;
+    if (point.longitude < 0.14 || point.longitude > 3.35) return false;
+
+    // 2. Proximity check to the nearest XEMA weather station
+    final nearest = findNearestStation(point);
+    if (nearest == null) return false;
+
+    return nearest.distanceKm <= maxDistanceKm;
+  }
+
+  /// Finds the closest XEMA station from the precompiled dataset for a given point.
+  static ({XemaStation station, double distanceKm})? findNearestStation(
+    LatLng point, {
+    List<XemaStation>? stations,
+  }) {
+    final list = stations ?? XemaStationsStaticData.stations;
+    if (list.isEmpty) return null;
+
+    XemaStation? bestStation;
+    var minDistance = double.infinity;
+
+    for (final st in list) {
+      final d = haversineDistanceKm(point.latitude, point.longitude, st.lat, st.lon);
+      if (d < minDistance) {
+        minDistance = d;
+        bestStation = st;
+      }
+    }
+
+    if (bestStation == null) return null;
+    return (station: bestStation, distanceKm: minDistance);
   }
 }
