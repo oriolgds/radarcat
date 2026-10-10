@@ -20,9 +20,9 @@ class BouncyPressable extends StatefulWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.scaleDown = 0.94,
-    this.duration = const Duration(milliseconds: 140),
-    this.behavior = HitTestBehavior.opaque,
+    this.scaleDown = 0.96,
+    this.duration = const Duration(milliseconds: 100),
+    this.behavior = HitTestBehavior.translucent,
   });
 
   @override
@@ -212,18 +212,6 @@ class CupertinoGlassContainer extends StatelessWidget {
           ),
         ];
 
-    final glassShape = LiquidRoundedSuperellipse(borderRadius: borderRadius);
-    final glassSettings = LiquidGlassSettings(
-      blur: blurSigma,
-      thickness: 28,
-      glassColor: effectiveBg,
-      chromaticAberration: 0.018,
-      refractiveIndex: 1.30,
-      specularSharpness: GlassSpecularSharpness.sharp,
-      lightIntensity: 0.76,
-      glowIntensity: 0.16,
-    );
-
     Widget content = Container(
       width: width,
       height: height,
@@ -238,17 +226,25 @@ class CupertinoGlassContainer extends StatelessWidget {
         child: Stack(
           fit: StackFit.passthrough,
           children: [
-            // Layer 0: Isolated glass backdrop on its own GPU compositor layer
+            // Layer 0: High-performance GPU-isolated glass backdrop
             Positioned.fill(
               child: RepaintBoundary(
                 child: blurSigma > 0
-                    ? AdaptiveGlass(
-                        shape: glassShape,
-                        settings: glassSettings,
-                        quality: quality,
-                        useOwnLayer: true,
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(borderRadius),
                         clipBehavior: clipBehavior,
-                        child: const SizedBox.expand(),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(
+                            sigmaX: blurSigma.clamp(0.0, 16.0),
+                            sigmaY: blurSigma.clamp(0.0, 16.0),
+                          ),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: effectiveBg,
+                              borderRadius: BorderRadius.circular(borderRadius),
+                            ),
+                          ),
+                        ),
                       )
                     : DecoratedBox(
                         decoration: BoxDecoration(
@@ -1493,30 +1489,12 @@ class CupertinoGlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBg =
-        backgroundColor ??
-        (isActive
-            ? const Color(0xFF007AFF).withValues(alpha: 0.42)
-            : const Color(0x9418222E));
-
     final effectiveBorder = isActive
-        ? const Color(0xFF60A5FA).withValues(alpha: 0.8)
+        ? const Color(0xFF93C5FD)
         : Colors.white.withValues(alpha: 0.22);
 
-    final glassShape = LiquidRoundedSuperellipse(borderRadius: 16);
-    final glassSettings = LiquidGlassSettings(
-      blur: 16,
-      thickness: 20,
-      glassColor: effectiveBg,
-      chromaticAberration: 0.02,
-      refractiveIndex: 1.25,
-      specularSharpness: GlassSpecularSharpness.sharp,
-      lightIntensity: isActive ? 0.85 : 0.55,
-      glowIntensity: isActive ? 0.3 : 0.08,
-    );
-
     return BouncyPressable(
-      scaleDown: 0.92,
+      scaleDown: 0.94,
       onTap: onPressed,
       child: Tooltip(
         message: tooltip,
@@ -1525,47 +1503,63 @@ class CupertinoGlassIconButton extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isActive
+                  ? [
+                      const Color(0xFF007AFF),
+                      const Color(0xFF0055B3),
+                    ]
+                  : [
+                      const Color(0x60223042),
+                      const Color(0x4016202C),
+                    ],
+            ),
+            border: Border.all(color: effectiveBorder, width: 1.0),
             boxShadow: [
               BoxShadow(
                 color: isActive
-                    ? const Color(0xFF007AFF).withValues(alpha: 0.38)
+                    ? const Color(0xFF007AFF).withValues(alpha: 0.40)
                     : Colors.black.withValues(alpha: 0.28),
-                blurRadius: isActive ? 16 : 10,
-                offset: const Offset(0, 4),
+                blurRadius: isActive ? 14 : 8,
+                offset: const Offset(0, 3),
               ),
             ],
           ),
-          child: AdaptiveGlass(
-            shape: glassShape,
-            settings: glassSettings,
-            quality: GlassQuality.premium,
-            useOwnLayer: true,
-            isInteractive: true,
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: effectiveBorder, width: 1.0),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Colors.white.withValues(alpha: isActive ? 0.32 : 0.16),
-                    Colors.white.withValues(alpha: 0.02),
-                  ],
+          child: Stack(
+            children: [
+              // Specular top highlight sheen simulating Apple physical rim light
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: size * 0.45,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(16),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: isActive ? 0.35 : 0.18),
+                        Colors.white.withValues(alpha: 0.02),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              child: Center(
+              Center(
                 child: Icon(
                   icon,
                   size: iconSize,
-                  color:
-                      iconColor ??
-                      (isActive ? const Color(0xFF60A5FA) : Colors.white),
+                  color: iconColor ??
+                      (isActive ? Colors.white : Colors.white),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -1656,56 +1650,35 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
   }) : super(
          pageBuilder: (context, animation, secondaryAnimation) =>
              builder(context),
-         transitionDuration: const Duration(milliseconds: 380),
-         reverseTransitionDuration: const Duration(milliseconds: 300),
-         opaque: false,
+         transitionDuration: const Duration(milliseconds: 260),
+         reverseTransitionDuration: const Duration(milliseconds: 220),
+         opaque: true,
          barrierColor: const Color(0x66000000),
-         barrierDismissible: true,
          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-           // Apple fluid cubic deceleration curve
            final forwardCurve = CurvedAnimation(
              parent: animation,
              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
              reverseCurve: Curves.easeInCubic,
            );
 
-           // Scale expansion from 0.92 to 1.00
-           final scaleAnimation = Tween<double>(
-             begin: 0.92,
-             end: 1.0,
-           ).animate(forwardCurve);
-
-           // Subtle vertical glide from 3% below
            final slideAnimation = Tween<Offset>(
-             begin: const Offset(0.0, 0.03),
+             begin: const Offset(0.0, 0.04),
              end: Offset.zero,
            ).animate(forwardCurve);
 
-           // Defogging opacity curve
            final fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
              CurvedAnimation(
                parent: animation,
-               curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
-               reverseCurve: const Interval(0.35, 1.0, curve: Curves.easeIn),
-             ),
-           );
-
-           // Outgoing screen secondary depth pushback (scale 1.0 -> 0.96)
-           final secondaryScale = Tween<double>(begin: 1.0, end: 0.96).animate(
-             CurvedAnimation(
-               parent: secondaryAnimation,
-               curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+               curve: const Interval(0.0, 0.75, curve: Curves.easeOut),
+               reverseCurve: const Interval(0.25, 1.0, curve: Curves.easeIn),
              ),
            );
 
            return SlideTransition(
              position: slideAnimation,
-             child: ScaleTransition(
-               scale: scaleAnimation,
-               child: FadeTransition(
-                 opacity: fadeAnimation,
-                 child: ScaleTransition(scale: secondaryScale, child: child),
-               ),
+             child: FadeTransition(
+               opacity: fadeAnimation,
+               child: child,
              ),
            );
          },

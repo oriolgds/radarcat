@@ -188,9 +188,9 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                   child: CupertinoGlassContainer(
                     height: 58,
                     borderRadius: 18,
-                    blurSigma: 24,
+                    blurSigma: 12,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    backgroundColor: const Color(0x45162232),
+                    backgroundColor: const Color(0x60162232),
                     borderColor: Colors.white.withValues(alpha: 0.22),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1471,69 +1471,57 @@ class _Active247PulseBadgeState extends State<_Active247PulseBadge>
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _pulseGlow,
-        builder: (context, _) {
-          return Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 9,
-              vertical: 4,
-            ),
-            decoration: BoxDecoration(
-              color: const Color(0xFF34C759).withValues(
-                alpha: 0.12 + (0.10 * _pulseGlow.value),
-              ),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: const Color(0xFF34C759).withValues(
-                  alpha: 0.30 + (0.35 * _pulseGlow.value),
-                ),
-                width: 0.8,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF34C759).withValues(
-                    alpha: 0.25 * _pulseGlow.value,
-                  ),
-                  blurRadius: 8,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFF34C759),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF34C759).withValues(
-                          alpha: _pulseGlow.value,
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: 4,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFF34C759).withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: const Color(0xFF34C759).withValues(alpha: 0.45),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _pulseGlow,
+              builder: (context, _) {
+                return Opacity(
+                  opacity: _pulseGlow.value,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xFF34C759),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0xFF34C759),
+                          blurRadius: 5,
+                          spreadRadius: 1,
                         ),
-                        blurRadius: 6,
-                        spreadRadius: 1.5,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                const Text(
-                  'Actiu 24/7',
-                  style: TextStyle(
-                    color: Color(0xFF4CD964),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+                );
+              },
             ),
-          );
-        },
+          ),
+          const SizedBox(width: 6),
+          const Text(
+            'Actiu 24/7',
+            style: TextStyle(
+              color: Color(0xFF4CD964),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }

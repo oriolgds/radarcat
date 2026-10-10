@@ -37,8 +37,8 @@ class LayerControlPanel extends StatelessWidget {
     return CupertinoGlassContainer(
       width: panelWidth,
       borderRadius: isDocked ? 0 : 28.0,
-      blurSigma: 24.0,
-      backgroundColor: const Color(0x66162232),
+      blurSigma: 0,
+      backgroundColor: const Color(0xF214202E),
       borderColor: isDocked
           ? Colors.white.withValues(alpha: 0.12)
           : Colors.white.withValues(alpha: 0.28),

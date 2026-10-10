@@ -192,7 +192,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
         MediaQuery.of(context).orientation == Orientation.landscape;
     final isWide = MediaQuery.of(context).size.width >= 720;
     final useLateralLayout = isLandscape || isWide;
-    final layerSettings = ref.watch(layerSettingsProvider);
+    final showLegend = ref.watch(
+      layerSettingsProvider.select((s) => s.showLegend),
+    );
 
     return Focus(
       autofocus: true,
@@ -215,7 +217,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                     child: CupertinoGlassContainer(
                       width: 66,
                       borderRadius: 22,
-                      blurSigma: 20,
+                      blurSigma: 12,
                       padding: const EdgeInsets.symmetric(
                         vertical: 14,
                         horizontal: 8,
@@ -272,7 +274,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                           CupertinoGlassIconButton(
                             icon: CupertinoIcons.chart_bar_alt_fill,
                             tooltip: 'Llegenda de colors',
-                            isActive: layerSettings.showLegend,
+                            isActive: showLegend,
                             onPressed: () => ref
                                 .read(layerSettingsProvider.notifier)
                                 .toggleLegend(),

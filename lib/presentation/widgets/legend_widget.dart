@@ -54,9 +54,9 @@ class LegendWidget extends ConsumerWidget {
     return CupertinoGlassContainer(
       width: 320,
       borderRadius: 18,
-      blurSigma: 22,
+      blurSigma: 12,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      backgroundColor: const Color(0x38162232),
+      backgroundColor: const Color(0x60162232),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

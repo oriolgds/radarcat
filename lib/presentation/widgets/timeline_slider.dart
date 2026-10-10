@@ -265,9 +265,9 @@ class TimelineSlider extends ConsumerWidget {
 
     return CupertinoGlassContainer(
       borderRadius: 24,
-      blurSigma: 26,
+      blurSigma: 12,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      backgroundColor: const Color(0x40141E2B),
+      backgroundColor: const Color(0x60141E2B),
       child: AnimatedSize(
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,

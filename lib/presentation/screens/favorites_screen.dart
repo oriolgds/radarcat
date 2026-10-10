@@ -359,9 +359,9 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                   child: CupertinoGlassContainer(
                     height: 58,
                     borderRadius: 18,
-                    blurSigma: 24,
+                    blurSigma: 12,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    backgroundColor: const Color(0x40162232),
+                    backgroundColor: const Color(0x60162232),
                     borderColor: Colors.white.withValues(alpha: 0.18),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -476,8 +476,8 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                         440.0,
                                       ),
                                       borderRadius: 24,
-                                      blurSigma: 24,
-                                      backgroundColor: const Color(0x35182436),
+                                      blurSigma: 0,
+                                      backgroundColor: const Color(0x60182436),
                                       borderColor: Colors.white.withValues(
                                         alpha: 0.16,
                                       ),
