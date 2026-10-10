@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:radarcat/domain/entities/xema_entities.dart';
 import 'package:radarcat/presentation/screens/station_detail_screen.dart';
 import 'package:radarcat/presentation/widgets/cupertino_glass.dart';
-import 'package:radarcat/presentation/widgets/precip_bottom_sheet.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,6 +81,47 @@ void main() {
 
       await tester.pumpAndSettle(); // End animation
       expect(find.text('Morph Target'), findsOneWidget);
+    });
+
+    testWidgets('LiquidMorphPageRoute supports interactive scroll driving', (tester) async {
+      late LiquidMorphPageRoute route;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              return Scaffold(
+                body: ElevatedButton(
+                  onPressed: () {
+                    route = LiquidMorphPageRoute(
+                      isInteractive: true,
+                      sourceRect: const Rect.fromLTWH(16, 500, 360, 220),
+                      builder: (_) => const Scaffold(body: Text('Interactive Target')),
+                    );
+                    Navigator.of(context).push(route);
+                  },
+                  child: const Text('Start Interactive'),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Start Interactive'));
+      await tester.pump();
+
+      // Controller starts at 0.0 without auto-forwarding
+      expect(route.controller?.value, 0.0);
+
+      // Scroll drag drives controller directly
+      route.controller?.value = 0.5;
+      await tester.pump();
+      expect(route.controller?.value, 0.5);
+
+      // Finish scroll expansion
+      route.controller?.value = 1.0;
+      await tester.pumpAndSettle();
+      expect(find.text('Interactive Target'), findsOneWidget);
     });
   });
 

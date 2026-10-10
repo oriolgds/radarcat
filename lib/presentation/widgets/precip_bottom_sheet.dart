@@ -22,6 +22,9 @@ class PrecipExtension extends ConsumerStatefulWidget {
 
 class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
   bool _isExpanded = true;
+  LiquidMorphPageRoute? _activeInteractiveRoute;
+  double _dragStartY = 0.0;
+  bool _isDraggingInteractive = false;
 
   @override
   Widget build(BuildContext context) {
@@ -59,18 +62,77 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: (details) {
+        _dragStartY = details.globalPosition.dy;
+        _isDraggingInteractive = false;
+      },
       onVerticalDragUpdate: (details) {
-        if (state.nearestStation != null &&
-            details.primaryDelta != null &&
-            details.primaryDelta! < -5) {
-          _openStationDetails(context, state);
+        if (state.nearestStation == null) return;
+        final delta = _dragStartY - details.globalPosition.dy;
+
+        // When user scrolls / drags upward by more than 4px, mount the interactive morph route
+        if (delta > 4 && !_isDraggingInteractive && _activeInteractiveRoute == null) {
+          _isDraggingInteractive = true;
+          HapticFeedback.selectionClick();
+
+          Rect? sourceRect;
+          try {
+            final renderBox = context.findRenderObject() as RenderBox?;
+            if (renderBox != null && renderBox.hasSize) {
+              final origin = renderBox.localToGlobal(Offset.zero);
+              sourceRect = origin & renderBox.size;
+            }
+          } catch (_) {}
+
+          final route = LiquidMorphPageRoute(
+            sourceRect: sourceRect,
+            isInteractive: true,
+            builder: (_) => StationDetailScreen(
+              station: state.nearestStation!,
+              distanceKm: state.stationDistanceKm,
+              initialDetails: state.stationDetails,
+            ),
+          );
+          _activeInteractiveRoute = route;
+          Navigator.of(context).push(route);
+        }
+
+        // Fluidly drive the expansion progress (0.0 to 1.0) directly by upward scroll distance
+        if (_isDraggingInteractive && _activeInteractiveRoute != null) {
+          final screenHeight = MediaQuery.sizeOf(context).height;
+          final progress = (delta / (screenHeight * 0.38)).clamp(0.0, 1.0);
+          _activeInteractiveRoute?.controller?.value = progress;
         }
       },
       onVerticalDragEnd: (details) {
-        if (state.nearestStation != null &&
-            details.primaryVelocity != null &&
-            details.primaryVelocity! < -120) {
-          _openStationDetails(context, state);
+        if (_isDraggingInteractive && _activeInteractiveRoute != null) {
+          _isDraggingInteractive = false;
+          final route = _activeInteractiveRoute!;
+          _activeInteractiveRoute = null;
+
+          final velocity = details.primaryVelocity ?? 0.0;
+          final currentVal = route.controller?.value ?? 0.0;
+
+          // If flinging upward or past 28% threshold, snap to full screen
+          if (velocity < -220 || currentVal > 0.28) {
+            HapticFeedback.lightImpact();
+            route.controller?.animateTo(
+              1.0,
+              duration: const Duration(milliseconds: 320),
+              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+            );
+          } else {
+            // Otherwise spring back down to dock and dismiss route
+            route.controller?.animateBack(
+              0.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeInCubic,
+            ).then((_) {
+              if (mounted && Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+            });
+          }
         }
       },
       child: Padding(
@@ -548,81 +610,44 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
           SizedBox(height: 92, child: _PrecipLineChart(series: res.series)),
           const SizedBox(height: 5),
 
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  state.isRealStationData
-                      ? 'Dades reals d\'estació automàtica XEMA (Meteocat).'
-                      : 'Estimació radar Meteocat (imatge cada 6 min).',
-                  style: const TextStyle(fontSize: 9.5, color: Colors.white38, height: 1.2),
-                ),
-              ),
-              if (state.nearestStation != null)
-                Text(
-                  'Llisca o toca per a detalls',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    color: const Color(0xFF60A5FA).withValues(alpha: 0.75),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-            ],
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              state.isRealStationData
+                  ? 'Dades reals d\'estació automàtica XEMA (Meteocat)'
+                  : 'Estimació radar Meteocat (imatge cada 6 min)',
+              style: const TextStyle(fontSize: 9.5, color: Colors.white38),
+            ),
           ),
 
-          // Bottom Action Card to open detailed station screen
           if (state.nearestStation != null) ...[
-            const SizedBox(height: 8),
-            BouncyPressable(
-              scaleDown: 0.97,
+            const SizedBox(height: 6),
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
               onTap: () => _openStationDetails(context, state),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(11),
-                  gradient: const LinearGradient(
-                    colors: [Color(0x35007AFF), Color(0x180051B3)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  border: Border.all(
-                    color: const Color(0x6060A5FA),
-                    width: 0.8,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF007AFF).withValues(alpha: 0.15),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      CupertinoIcons.chart_bar_alt_fill,
-                      size: 13,
-                      color: Color(0xFF60A5FA),
-                    ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        'Veure dades completes i històric de l\'estació',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        CupertinoIcons.chevron_compact_up,
+                        size: 14,
+                        color: Colors.white.withValues(alpha: 0.45),
                       ),
-                    ),
-                    const Icon(
-                      CupertinoIcons.chevron_right,
-                      size: 12,
-                      color: Colors.white60,
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        'Llisca cap amunt per a més detalls',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.1,
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

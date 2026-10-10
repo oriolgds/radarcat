@@ -1687,75 +1687,130 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
 
 /// Apple Liquid Crystal Morph Page Route that expands smoothly from a bottom modal
 /// [sourceRect] into a full-screen view with fluid spring deceleration.
-class LiquidMorphPageRoute<T> extends PageRouteBuilder<T> {
+/// Supports interactive scroll-driven expansion via [isInteractive] and [controller].
+class LiquidMorphPageRoute<T> extends PageRoute<T> {
   final WidgetBuilder builder;
   final Rect? sourceRect;
+  final bool isInteractive;
+  AnimationController? _controller;
 
   LiquidMorphPageRoute({
     required this.builder,
     this.sourceRect,
+    this.isInteractive = false,
     super.settings,
     super.fullscreenDialog = true,
-  }) : super(
-         pageBuilder: (context, animation, secondaryAnimation) =>
-             builder(context),
-         transitionDuration: const Duration(milliseconds: 380),
-         reverseTransitionDuration: const Duration(milliseconds: 300),
-         opaque: false,
-         barrierColor: const Color(0x66000000),
-         barrierDismissible: true,
-         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-           final curved = CurvedAnimation(
-             parent: animation,
-             curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-             reverseCurve: Curves.easeInCubic,
-           );
+  });
 
-           final screenSize = MediaQuery.sizeOf(context);
-           final targetRect = Rect.fromLTWH(0, 0, screenSize.width, screenSize.height);
-           final startRect = sourceRect ??
-               Rect.fromLTWH(
-                 16,
-                 screenSize.height - 300,
-                 screenSize.width - 32,
-                 280,
-               );
+  @override
+  AnimationController? get controller => _controller;
 
-           return AnimatedBuilder(
-             animation: curved,
-             builder: (context, _) {
-               final t = curved.value;
-               final currentRect = Rect.lerp(startRect, targetRect, t)!;
-               final currentRadius = lerpDouble(24.0, 0.0, t) ?? 0.0;
-               final fade = t.clamp(0.0, 1.0);
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 380);
 
-               return Stack(
-                 children: [
-                   Positioned.fromRect(
-                     rect: currentRect,
-                     child: ClipRRect(
-                       borderRadius: BorderRadius.circular(currentRadius),
-                       child: SizedBox(
-                         width: currentRect.width,
-                         height: currentRect.height,
-                         child: OverflowBox(
-                           alignment: Alignment.topCenter,
-                           minWidth: screenSize.width,
-                           maxWidth: screenSize.width,
-                           minHeight: screenSize.height,
-                           maxHeight: screenSize.height,
-                           child: Opacity(
-                             opacity: fade,
-                             child: child,
-                           ),
-                         ),
-                       ),
-                     ),
-                   ),
-                 ],
-               );
-             },
-           );
-         },
-       );
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 300);
+
+  @override
+  bool get opaque => false;
+
+  @override
+  Color? get barrierColor => const Color(0x66000000);
+
+  @override
+  String? get barrierLabel => 'Tancar';
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  AnimationController createAnimationController() {
+    assert(_controller == null);
+    _controller = AnimationController(
+      vsync: navigator!,
+      duration: transitionDuration,
+      reverseDuration: reverseTransitionDuration,
+    );
+    return _controller!;
+  }
+
+  @override
+  TickerFuture didPush() {
+    if (isInteractive && _controller != null) {
+      return TickerFuture.complete();
+    }
+    return super.didPush();
+  }
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    return builder(context);
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    final screenSize = MediaQuery.sizeOf(context);
+    final targetRect = Rect.fromLTWH(0, 0, screenSize.width, screenSize.height);
+    final startRect = sourceRect ??
+        Rect.fromLTWH(
+          16,
+          screenSize.height - 300,
+          screenSize.width - 32,
+          280,
+        );
+
+    return AnimatedBuilder(
+      animation: curved,
+      builder: (context, _) {
+        final t = curved.value;
+        final currentRect = Rect.lerp(startRect, targetRect, t)!;
+        final currentRadius = lerpDouble(24.0, 0.0, t) ?? 0.0;
+        final fade = t.clamp(0.0, 1.0);
+
+        return Stack(
+          children: [
+            Positioned.fromRect(
+              rect: currentRect,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(currentRadius),
+                child: SizedBox(
+                  width: currentRect.width,
+                  height: currentRect.height,
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minWidth: screenSize.width,
+                    maxWidth: screenSize.width,
+                    minHeight: screenSize.height,
+                    maxHeight: screenSize.height,
+                    child: Opacity(
+                      opacity: fade,
+                      child: child,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
