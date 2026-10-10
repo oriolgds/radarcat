@@ -181,4 +181,82 @@ void main() {
       }
     });
   });
+
+  group('Satellite Timeline Resolution & Pre-warming Logic', () {
+    test('Observation frames calculate distinct 10-minute rounded ISO timestamps', () {
+      final f0 = RadarFrame(DateTime.utc(2026, 9, 11, 10, 0));
+      final f1 = RadarFrame(DateTime.utc(2026, 9, 11, 10, 6));
+      final f2 = RadarFrame(DateTime.utc(2026, 9, 11, 10, 12));
+      final f3 = RadarFrame(DateTime.utc(2026, 9, 11, 10, 18));
+
+      // 10:00 and 10:06 both round down to 10:00:00Z
+      expect(f0.eumetsatIsoTime, equals('2026-09-11T10:00:00Z'));
+      expect(f1.eumetsatIsoTime, equals('2026-09-11T10:00:00Z'));
+
+      // 10:12 and 10:18 round down to 10:10:00Z
+      expect(f2.eumetsatIsoTime, equals('2026-09-11T10:10:00Z'));
+      expect(f3.eumetsatIsoTime, equals('2026-09-11T10:10:00Z'));
+    });
+
+    test('Prediction frames hold the latest observation frame timestamp', () {
+      final baseUtc = DateTime.utc(2026, 9, 11, 10, 12);
+      final testFrames = [
+        RadarFrame(DateTime.utc(2026, 9, 11, 10, 0)),
+        RadarFrame(DateTime.utc(2026, 9, 11, 10, 6)),
+        RadarFrame(baseUtc), // Last observation: 10:12 -> 10:10:00Z
+        RadarFrame(
+          baseUtc.add(const Duration(minutes: 6)),
+          isPrediction: true,
+          predictionBaseDateUtc: baseUtc,
+        ),
+        RadarFrame(
+          baseUtc.add(const Duration(minutes: 12)),
+          isPrediction: true,
+          predictionBaseDateUtc: baseUtc,
+        ),
+      ];
+
+      // Resolution function replicating _resolveIsoTime in _SatelliteLayerWidgetState
+      String resolveIsoTime(RadarFrame frame, List<RadarFrame> all) {
+        if (!frame.isPrediction) return frame.eumetsatIsoTime;
+        final obs = all.where((f) => !f.isPrediction);
+        return obs.isNotEmpty ? obs.last.eumetsatIsoTime : frame.eumetsatIsoTime;
+      }
+
+      final lastObsIso = testFrames[2].eumetsatIsoTime;
+      expect(lastObsIso, equals('2026-09-11T10:10:00Z'));
+
+      // Prediction frames must resolve to the latest observation frame's satellite time
+      expect(resolveIsoTime(testFrames[3], testFrames), equals(lastObsIso));
+      expect(resolveIsoTime(testFrames[4], testFrames), equals(lastObsIso));
+    });
+
+    test('Next distinct ISO lookup correctly finds upcoming satellite frame across 6-min intervals', () {
+      final baseUtc = DateTime.utc(2026, 9, 11, 10, 0);
+      final testFrames = [
+        RadarFrame(baseUtc), // 0: 10:00 -> 10:00:00Z
+        RadarFrame(baseUtc.add(const Duration(minutes: 6))), // 1: 10:06 -> 10:00:00Z
+        RadarFrame(baseUtc.add(const Duration(minutes: 12))), // 2: 10:12 -> 10:10:00Z
+        RadarFrame(baseUtc.add(const Duration(minutes: 18))), // 3: 10:18 -> 10:10:00Z
+        RadarFrame(baseUtc.add(const Duration(minutes: 24))), // 4: 10:24 -> 10:20:00Z
+      ];
+
+      String? findNextDifferentIsoTime(int currentIndex, List<RadarFrame> all, String currentIso) {
+        for (var i = 1; i < all.length; i++) {
+          final idx = (currentIndex + i) % all.length;
+          final iso = all[idx].eumetsatIsoTime;
+          if (iso != currentIso) return iso;
+        }
+        return null;
+      }
+
+      // At frame 0 (10:00), frame 1 is also 10:00; the next different ISO should be 10:10 (frame 2)
+      final nextFrom0 = findNextDifferentIsoTime(0, testFrames, '2026-09-11T10:00:00Z');
+      expect(nextFrom0, equals('2026-09-11T10:10:00Z'));
+
+      // At frame 2 (10:12 -> 10:10), frame 3 is also 10:10; next different should be 10:20 (frame 4)
+      final nextFrom2 = findNextDifferentIsoTime(2, testFrames, '2026-09-11T10:10:00Z');
+      expect(nextFrom2, equals('2026-09-11T10:20:00Z'));
+    });
+  });
 }

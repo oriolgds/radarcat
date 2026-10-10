@@ -49,7 +49,7 @@ class LayerSettings {
     this.textSize = 11.0,
     this.accumRainOpacity = 0.85,
     this.satelliteEnabled = false,
-    this.cloudsOnly = true,
+    this.cloudsOnly = false,
     this.showMunicipis = false,
     this.showLocation = false,
     this.showLegend = false,

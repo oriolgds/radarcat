@@ -131,6 +131,11 @@ class _BasemapLayerWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final satelliteEnabled = ref.watch(
+      layerSettingsProvider.select((s) => s.satelliteEnabled),
+    );
+    if (satelliteEnabled) return const SizedBox.shrink();
+
     final basemap = ref.watch(layerSettingsProvider.select((s) => s.basemap));
     switch (basemap) {
       case BasemapType.carto:
@@ -1061,7 +1066,7 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
     super.initState();
     _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: AppConstants.animationSpeedMs),
     );
     _fadeAnimation = CurvedAnimation(
       parent: _fadeController,
@@ -1070,8 +1075,25 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
     _fadeController.value = 1.0;
 
     _fadeController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _prewarmLookaheadFrame();
+      if (status == AnimationStatus.completed && mounted) {
+        final timelineState = ref.read(timelineProvider);
+        if (timelineState.frames.isEmpty) return;
+        final currentIso = _activeSlotIsB ? _slotBIsoTime : _slotAIsoTime;
+        if (currentIso == null) return;
+        final nextIso = _findNextDifferentIsoTime(
+          timelineState.currentIndex,
+          timelineState.frames,
+          currentIso,
+        );
+        if (nextIso != null && mounted) {
+          setState(() {
+            if (_activeSlotIsB) {
+              _slotAIsoTime = nextIso;
+            } else {
+              _slotBIsoTime = nextIso;
+            }
+          });
+        }
       }
     });
   }
@@ -1082,25 +1104,35 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
     super.dispose();
   }
 
-  void _prewarmLookaheadFrame() {
-    final timelineState = ref.read(timelineProvider);
-    if (!timelineState.isPlaying || timelineState.frames.isEmpty) return;
-
-    final nextIndex =
-        (timelineState.currentIndex + 1) % timelineState.frames.length;
-    final nextFrame = timelineState.frames[nextIndex];
-    if (nextFrame.isPrediction) return;
-
-    final nextIsoTime = nextFrame.eumetsatIsoTime;
-    if (mounted) {
-      setState(() {
-        if (_activeSlotIsB) {
-          _slotAIsoTime = nextIsoTime;
-        } else {
-          _slotBIsoTime = nextIsoTime;
-        }
-      });
+  /// Resolves the EUMETSAT satellite ISO timestamp for a given frame.
+  /// During prediction frames (nowcasting), holds the latest available observation frame's
+  /// satellite image so the satellite view never disappears.
+  String _resolveIsoTime(RadarFrame frame, List<RadarFrame> frames) {
+    if (!frame.isPrediction) {
+      return frame.eumetsatIsoTime;
     }
+    final obsFrames = frames.where((f) => !f.isPrediction);
+    if (obsFrames.isNotEmpty) {
+      return obsFrames.last.eumetsatIsoTime;
+    }
+    return frame.eumetsatIsoTime;
+  }
+
+  /// Searches ahead in the timeline for the next frame that has a different satellite ISO timestamp.
+  String? _findNextDifferentIsoTime(
+    int currentIndex,
+    List<RadarFrame> frames,
+    String currentIso,
+  ) {
+    if (frames.isEmpty) return null;
+    for (var i = 1; i < frames.length; i++) {
+      final idx = (currentIndex + i) % frames.length;
+      final iso = _resolveIsoTime(frames[idx], frames);
+      if (iso != currentIso) {
+        return iso;
+      }
+    }
+    return null;
   }
 
   @override
@@ -1129,11 +1161,11 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
       timelineProvider.select((s) => s.frames),
     );
 
-    if (currentFrame == null || currentFrame.isPrediction) {
+    if (currentFrame == null || frames.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final targetIsoTime = currentFrame.eumetsatIsoTime;
+    final targetIsoTime = _resolveIsoTime(currentFrame, frames);
 
     if (_slotAIsoTime == null) {
       _slotAIsoTime = targetIsoTime;
@@ -1141,12 +1173,12 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
       _lastFrameIndex = currentIndex;
       _fadeController.value = 1.0;
 
-      if (frames.isNotEmpty) {
-        final nextIdx = (currentIndex + 1) % frames.length;
-        if (!frames[nextIdx].isPrediction) {
-          _slotBIsoTime = frames[nextIdx].eumetsatIsoTime;
-        }
-      }
+      final nextIso = _findNextDifferentIsoTime(
+        currentIndex,
+        frames,
+        targetIsoTime,
+      );
+      _slotBIsoTime = nextIso ?? targetIsoTime;
     } else {
       final currentActiveIsoTime =
           _activeSlotIsB ? _slotBIsoTime : _slotAIsoTime;
@@ -1156,7 +1188,8 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
         _lastFrameIndex = currentIndex;
 
         if (isPlaying) {
-          _fadeController.duration = const Duration(milliseconds: 280);
+          _fadeController.duration =
+              const Duration(milliseconds: AppConstants.animationSpeedMs);
         } else if (stepDelta <= 1) {
           _fadeController.duration = const Duration(milliseconds: 80);
         } else {
@@ -1177,19 +1210,37 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
 
         if (_fadeController.duration == Duration.zero) {
           _fadeController.value = 1.0;
-          if (frames.isNotEmpty) {
-            final nextIdx = (currentIndex + 1) % frames.length;
-            if (!frames[nextIdx].isPrediction) {
-              final nextIso = frames[nextIdx].eumetsatIsoTime;
-              if (_activeSlotIsB) {
-                _slotAIsoTime = nextIso;
-              } else {
-                _slotBIsoTime = nextIso;
-              }
+          final nextIso = _findNextDifferentIsoTime(
+            currentIndex,
+            frames,
+            targetIsoTime,
+          );
+          if (nextIso != null) {
+            if (_activeSlotIsB) {
+              _slotAIsoTime = nextIso;
+            } else {
+              _slotBIsoTime = nextIso;
             }
           }
         } else {
           _fadeController.forward(from: 0.0);
+        }
+      } else {
+        // Active ISO has not changed (e.g. adjacent radar frames share the same satellite interval).
+        // Ensure the inactive lookahead slot is pre-warmed with the next distinct ISO time.
+        if (!_fadeController.isAnimating) {
+          final nextIso = _findNextDifferentIsoTime(
+            currentIndex,
+            frames,
+            targetIsoTime,
+          );
+          if (nextIso != null) {
+            if (_activeSlotIsB && _slotAIsoTime != nextIso) {
+              _slotAIsoTime = nextIso;
+            } else if (!_activeSlotIsB && _slotBIsoTime != nextIso) {
+              _slotBIsoTime = nextIso;
+            }
+          }
         }
       }
     }
@@ -1199,33 +1250,54 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
         animation: _fadeAnimation,
         builder: (context, _) {
           final progress = _fadeAnimation.value;
-          final double opacityA;
-          final double opacityB;
+
+          // Solid cross-dissolve:
+          // The base (outgoing) slot is held at satelliteOpacity so the background never bleeds through.
+          // The incoming top slot dissolves in from 0.0 to satelliteOpacity.
+          // When idle (not animating), the active slot is at satelliteOpacity, and the inactive slot is at 0.0.
+          final isAnimating = _fadeController.isAnimating;
+          final double baseOpacity = satelliteOpacity;
+          final double incomingOpacity = isAnimating
+              ? progress * satelliteOpacity
+              : satelliteOpacity;
+
+          final Widget bottomWidget;
+          final Widget topWidget;
 
           if (_activeSlotIsB) {
-            opacityA = (1.0 - progress) * satelliteOpacity;
-            opacityB = progress * satelliteOpacity;
+            // Slot B is incoming on top of Slot A
+            bottomWidget = _buildSatelliteTileLayer(
+              _slotAIsoTime,
+              isAnimating ? baseOpacity : 0.0,
+              cloudsOnly,
+              'slotA',
+            );
+            topWidget = _buildSatelliteTileLayer(
+              _slotBIsoTime,
+              incomingOpacity,
+              cloudsOnly,
+              'slotB',
+            );
           } else {
-            opacityB = (1.0 - progress) * satelliteOpacity;
-            opacityA = progress * satelliteOpacity;
+            // Slot A is incoming on top of Slot B
+            bottomWidget = _buildSatelliteTileLayer(
+              _slotBIsoTime,
+              isAnimating ? baseOpacity : 0.0,
+              cloudsOnly,
+              'slotB',
+            );
+            topWidget = _buildSatelliteTileLayer(
+              _slotAIsoTime,
+              incomingOpacity,
+              cloudsOnly,
+              'slotA',
+            );
           }
 
           return Stack(
             children: [
-              if (_slotAIsoTime != null)
-                _buildSatelliteTileLayer(
-                  _slotAIsoTime!,
-                  opacityA,
-                  cloudsOnly,
-                  'slotA',
-                ),
-              if (_slotBIsoTime != null)
-                _buildSatelliteTileLayer(
-                  _slotBIsoTime!,
-                  opacityB,
-                  cloudsOnly,
-                  'slotB',
-                ),
+              bottomWidget,
+              topWidget,
             ],
           );
         },
@@ -1234,12 +1306,14 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
   }
 
   Widget _buildSatelliteTileLayer(
-    String isoTime,
+    String? isoTime,
     double opacity,
     bool cloudsOnly,
     String slotKey,
   ) {
-    if (opacity <= 0.001) return const SizedBox.shrink();
+    if (isoTime == null) return const SizedBox.shrink();
+
+    final clampedOpacity = opacity.clamp(0.0, 1.0);
 
     final tileLayer = TileLayer(
       key: ValueKey('satellite_${slotKey}_$isoTime'),
@@ -1264,7 +1338,7 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
     );
 
     return Opacity(
-      opacity: opacity.clamp(0.0, 1.0),
+      opacity: clampedOpacity,
       child: cloudsOnly
           ? ColorFiltered(
               colorFilter: const ColorFilter.mode(
