@@ -24,9 +24,18 @@ class CachedTileProvider extends TileProvider {
     );
   }
 
-  /// Formats the tile URL for standard XYZ slippy maps, replacing {s}, {z}, {x}, {y}, and {r}.
+  /// Formats the tile URL for WMS layers or standard XYZ slippy maps, replacing {s}, {z}, {x}, {y}, and {r}.
   @override
   String getTileUrl(TileCoordinates coordinates, TileLayer options) {
+    final wms = options.wmsOptions;
+    if (wms != null) {
+      return wms.getUrl(
+        coordinates,
+        options.tileDimension,
+        options.resolvedRetinaMode == RetinaMode.server,
+      );
+    }
+
     var url = options.urlTemplate ?? '';
     if (options.subdomains.isNotEmpty) {
       final index =

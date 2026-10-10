@@ -59,7 +59,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
-      enableDrag: false,
+      enableDrag: true,
+      useSafeArea: true,
       builder: (context) => const LayerControlPanel(),
     );
   }
@@ -191,7 +192,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
         MediaQuery.of(context).orientation == Orientation.landscape;
     final isWide = MediaQuery.of(context).size.width >= 720;
     final useLateralLayout = isLandscape || isWide;
-    final layerSettings = ref.watch(layerSettingsProvider);
+    final showLegend = ref.watch(
+      layerSettingsProvider.select((s) => s.showLegend),
+    );
 
     return Focus(
       autofocus: true,
@@ -214,7 +217,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                     child: CupertinoGlassContainer(
                       width: 66,
                       borderRadius: 22,
-                      blurSigma: 20,
+                      blurSigma: 12,
                       padding: const EdgeInsets.symmetric(
                         vertical: 14,
                         horizontal: 8,
@@ -271,7 +274,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                           CupertinoGlassIconButton(
                             icon: CupertinoIcons.chart_bar_alt_fill,
                             tooltip: 'Llegenda de colors',
-                            isActive: layerSettings.showLegend,
+                            isActive: showLegend,
                             onPressed: () => ref
                                 .read(layerSettingsProvider.notifier)
                                 .toggleLegend(),
@@ -341,19 +344,19 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       ),
                       const SizedBox(width: 8),
 
-                      // More Options Menu (Favorites & Social Media)
-                      CupertinoMoreMenu(
-                        onOpenFavorites: _openFavorites,
-                        onOpenSocialMedia: _openSocialMedia,
-                      ),
-                      const SizedBox(width: 8),
-
                       // Menu / Layers Button
                       CupertinoGlassIconButton(
                         icon: CupertinoIcons.layers_alt_fill,
                         tooltip: 'Opcions del Mapa',
                         size: 48,
                         onPressed: _showLayerOptions,
+                      ),
+                      const SizedBox(width: 8),
+
+                      // More Options Menu / Speed Dial (Favorites & Social Media)
+                      CupertinoLiquidSpeedDial(
+                        onOpenFavorites: _openFavorites,
+                        onOpenSocialMedia: _openSocialMedia,
                       ),
                     ],
                   ),

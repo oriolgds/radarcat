@@ -55,12 +55,12 @@ Future<void> main() async {
   };
   runApp(
     LiquidGlassWidgets.wrap(
-      adaptiveQuality: true,
+      adaptiveQuality: false,
       respectSystemAccessibility: true,
       brightnessResolver: Theme.maybeBrightnessOf,
       theme: GlassThemeData.simple(
-        blur: 16,
-        thickness: 24,
+        blur: 12,
+        thickness: 20,
         quality: GlassQuality.standard,
       ),
       child: const ProviderScope(child: RadarCatApp()),

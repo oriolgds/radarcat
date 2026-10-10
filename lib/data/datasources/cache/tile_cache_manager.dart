@@ -29,7 +29,9 @@ class TileCacheManager {
           responseType: ResponseType.bytes,
           validateStatus: (status) => status != null && status < 400,
         ),
-      );
+      ) {
+    _getCacheDirectory().ignore();
+  }
 
   Future<Directory> _getCacheDirectory() async {
     if (_cacheDir != null) return _cacheDir!;
@@ -161,6 +163,18 @@ class TileCacheManager {
     } catch (_) {
       // Non-fatal disk write error
     }
+  }
+
+  /// Checks whether a tile is already available in memory or disk cache.
+  bool isTileCached(String url, {String sourceKey = 'general'}) {
+    if (url.isEmpty) return false;
+    final key = _generateKey(url, sourceKey);
+    if (_memoryCache.containsKey(key)) return true;
+    if (_cacheDir != null) {
+      final file = File('${_cacheDir!.path}/$sourceKey/$key.png');
+      return file.existsSync();
+    }
+    return false;
   }
 
   /// Pre-warms/pre-fetches a single tile into disk and memory cache.

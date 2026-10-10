@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../providers/favorites_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/search_providers.dart';
+import '../screens/station_detail_screen.dart';
 import 'cupertino_glass.dart';
 
 /// An Apple Liquid Crystal weather card designed to sit as a seamless top
@@ -25,15 +26,16 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(pointPrecipitationProvider);
-    final notifier = ref.read(pointPrecipitationProvider.notifier);
-    final favoritesAsync = ref.watch(favoritesStreamProvider);
-    final favoritesController = ref.read(favoritesControllerProvider);
 
     if (!state.isLoading &&
         state.result == null &&
         state.errorMessage == null) {
       return const SizedBox.shrink();
     }
+
+    final notifier = ref.read(pointPrecipitationProvider.notifier);
+    final favoritesAsync = ref.watch(favoritesStreamProvider);
+    final favoritesController = ref.read(favoritesControllerProvider);
 
     final point = state.tappedPoint;
     final isFavorite =
@@ -55,14 +57,42 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
         : 0.0;
     final hasRain = totalMm > 0.05;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. Header Row: Gem + Titles + [Favorite, Chevron, Close]
-          Row(
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragUpdate: (details) {
+        if (state.nearestStation != null &&
+            details.primaryDelta != null &&
+            details.primaryDelta! < -5) {
+          _openStationDetails(context, state);
+        }
+      },
+      onVerticalDragEnd: (details) {
+        if (state.nearestStation != null &&
+            details.primaryVelocity != null &&
+            details.primaryVelocity! < -120) {
+          _openStationDetails(context, state);
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Top pull handle affordance pill
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            // 1. Header Row: Gem + Titles + [Favorite, Chevron, Close]
+            Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Liquid Crystal Location/Rain Gem
@@ -121,9 +151,11 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
                           ),
                           const SizedBox(height: 1),
                           Text(
-                            point != null
-                                ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
-                                : 'Radar Meteocat',
+                            state.nearestStation != null
+                                ? 'Estació: ${state.nearestStation!.name}${state.stationDistanceKm != null && state.stationDistanceKm! > 0.1 ? ' (a ${state.stationDistanceKm!.toStringAsFixed(1)} km)' : ''}'
+                                : (point != null
+                                    ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
+                                    : 'Radar Meteocat'),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
@@ -352,7 +384,7 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
               ),
             ] else if (state.result != null) ...[
               const SizedBox(height: 10),
-              _buildResultDetails(state.result!),
+              _buildResultDetails(state.result!, state),
             ],
           ],
 
@@ -372,115 +404,231 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
           ),
         ],
       ),
+    ),
+  );
+}
+
+  void _openStationDetails(BuildContext context, PointPrecipitationState state) {
+    if (state.nearestStation == null) return;
+    HapticFeedback.lightImpact();
+
+    Rect? sourceRect;
+    try {
+      final renderBox = context.findRenderObject() as RenderBox?;
+      if (renderBox != null && renderBox.hasSize) {
+        final origin = renderBox.localToGlobal(Offset.zero);
+        sourceRect = origin & renderBox.size;
+      }
+    } catch (_) {}
+
+    Navigator.of(context).push(
+      LiquidMorphPageRoute(
+        sourceRect: sourceRect,
+        builder: (_) => StationDetailScreen(
+          station: state.nearestStation!,
+          distanceKm: state.stationDistanceKm,
+          initialDetails: state.stationDetails,
+        ),
+      ),
     );
   }
 
-  Widget _buildResultDetails(dynamic res) {
+  Widget _buildResultDetails(dynamic res, PointPrecipitationState state) {
     final totalMm = (res.totalMm as num).toDouble();
     final hasRain = totalMm > 0.05;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Summary reading row
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  totalMm.toStringAsFixed(1),
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: Color(0xFF00D4FF),
-                  ),
-                ),
-                const SizedBox(width: 3),
-                const Text(
-                  'mm',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 10),
-
-            // Live Weather Intensity Badge
-            CupertinoCrystalPill(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-              backgroundColor: hasRain
-                  ? const Color(0xFF007AFF).withValues(alpha: 0.22)
-                  : Colors.white.withValues(alpha: 0.08),
-              borderColor: hasRain
-                  ? const Color(0xFF007AFF).withValues(alpha: 0.6)
-                  : Colors.white.withValues(alpha: 0.14),
-              glowColor: hasRain ? const Color(0xFF007AFF) : null,
-              borderRadius: 8,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollUpdateNotification &&
+            notification.metrics.pixels > notification.metrics.maxScrollExtent + 25) {
+          _openStationDetails(context, state);
+        }
+        return false;
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Summary reading row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Icon(
-                    hasRain
-                        ? CupertinoIcons.drop_fill
-                        : CupertinoIcons.cloud_sun_fill,
-                    size: 12,
-                    color: hasRain
-                        ? const Color(0xFF60A5FA)
-                        : Colors.white60,
-                  ),
-                  const SizedBox(width: 4),
                   Text(
-                    hasRain ? _formatIntensity(totalMm) : 'Sense pluja',
+                    totalMm.toStringAsFixed(1),
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: Color(0xFF00D4FF),
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  const Text(
+                    'mm',
                     style: TextStyle(
-                      color: hasRain
-                          ? const Color(0xFF90CAF9)
-                          : Colors.white70,
-                      fontSize: 11.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
+                      color: Colors.white70,
                     ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(width: 10),
 
-            const Spacer(),
+              // Live Weather Intensity Badge
+              CupertinoCrystalPill(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                backgroundColor: hasRain
+                    ? const Color(0xFF007AFF).withValues(alpha: 0.22)
+                    : Colors.white.withValues(alpha: 0.08),
+                borderColor: hasRain
+                    ? const Color(0xFF007AFF).withValues(alpha: 0.6)
+                    : Colors.white.withValues(alpha: 0.14),
+                glowColor: hasRain ? const Color(0xFF007AFF) : null,
+                borderRadius: 8,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      hasRain
+                          ? CupertinoIcons.drop_fill
+                          : CupertinoIcons.cloud_sun_fill,
+                      size: 12,
+                      color: hasRain
+                          ? const Color(0xFF60A5FA)
+                          : Colors.white60,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      hasRain ? _formatIntensity(totalMm) : 'Sense pluja',
+                      style: TextStyle(
+                        color: hasRain
+                            ? const Color(0xFF90CAF9)
+                            : Colors.white70,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
 
-            // Timeframe badge
-            CupertinoCrystalPill(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              borderRadius: 7,
-              backgroundColor: Colors.white.withValues(alpha: 0.08),
-              borderColor: Colors.white.withValues(alpha: 0.16),
-              child: Text(
-                'Última hora${res.incomplete == true ? ' · parcial' : ''}',
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white60,
+              const Spacer(),
+
+              // Timeframe / Real data badge
+              CupertinoCrystalPill(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                borderRadius: 7,
+                backgroundColor: state.isRealStationData
+                    ? const Color(0xFF007AFF).withValues(alpha: 0.18)
+                    : Colors.white.withValues(alpha: 0.08),
+                borderColor: state.isRealStationData
+                    ? const Color(0xFF007AFF).withValues(alpha: 0.45)
+                    : Colors.white.withValues(alpha: 0.16),
+                child: Text(
+                  state.isRealStationData
+                      ? 'Dades reals XEMA'
+                      : 'Última hora${res.incomplete == true ? ' · parcial' : ''}',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: state.isRealStationData ? const Color(0xFF90CAF9) : Colors.white60,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Compact precipitation evolution line chart
+          SizedBox(height: 92, child: _PrecipLineChart(series: res.series)),
+          const SizedBox(height: 5),
+
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  state.isRealStationData
+                      ? 'Dades reals d\'estació automàtica XEMA (Meteocat).'
+                      : 'Estimació radar Meteocat (imatge cada 6 min).',
+                  style: const TextStyle(fontSize: 9.5, color: Colors.white38, height: 1.2),
+                ),
+              ),
+              if (state.nearestStation != null)
+                Text(
+                  'Llisca o toca per a detalls',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    color: const Color(0xFF60A5FA).withValues(alpha: 0.75),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+            ],
+          ),
+
+          // Bottom Action Card to open detailed station screen
+          if (state.nearestStation != null) ...[
+            const SizedBox(height: 8),
+            BouncyPressable(
+              scaleDown: 0.97,
+              onTap: () => _openStationDetails(context, state),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7.5),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(11),
+                  gradient: const LinearGradient(
+                    colors: [Color(0x35007AFF), Color(0x180051B3)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  border: Border.all(
+                    color: const Color(0x6060A5FA),
+                    width: 0.8,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.15),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      CupertinoIcons.chart_bar_alt_fill,
+                      size: 13,
+                      color: Color(0xFF60A5FA),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'Veure dades completes i històric de l\'estació',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 12,
+                      color: Colors.white60,
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 8),
-
-        // Compact precipitation evolution line chart
-        SizedBox(height: 92, child: _PrecipLineChart(series: res.series)),
-        const SizedBox(height: 4),
-
-        const Text(
-          'Estimació radar Meteocat (imatge cada 6 min).',
-          style: TextStyle(fontSize: 9.5, color: Colors.white38, height: 1.2),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -508,6 +656,9 @@ class _PrecipLineChart extends StatelessWidget {
 
     final maxVal = spots.map((s) => s.y).reduce((a, b) => a > b ? a : b);
     final maxY = maxVal <= 0.5 ? 1.0 : (maxVal * 1.25);
+    final bottomInterval = (series.length <= 5)
+        ? 1.0
+        : (series.length / 4.0).clamp(2.0, 16.0);
 
     return LineChart(
       LineChartData(
@@ -515,6 +666,29 @@ class _PrecipLineChart extends StatelessWidget {
         maxX: (series.length - 1).toDouble(),
         minY: 0,
         maxY: maxY,
+        lineTouchData: LineTouchData(
+          enabled: true,
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => const Color(0xF0182438),
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            getTooltipItems: (touchedSpots) {
+              return touchedSpots.map((spot) {
+                final idx = spot.spotIndex;
+                final time = idx < series.length ? (series[idx].time as DateTime) : null;
+                final timeStr = time != null ? DateFormat('HH:mm').format(time) : '';
+                return LineTooltipItem(
+                  '${spot.y.toStringAsFixed(1)} mm\n$timeStr',
+                  const TextStyle(
+                    color: Color(0xFF00D4FF),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10,
+                  ),
+                );
+              }).toList();
+            },
+          ),
+        ),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -546,7 +720,7 @@ class _PrecipLineChart extends StatelessWidget {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 18,
-              interval: 2,
+              interval: bottomInterval,
               getTitlesWidget: (val, meta) {
                 final idx = val.toInt();
                 if (idx >= 0 && idx < series.length) {
@@ -583,11 +757,14 @@ class _PrecipLineChart extends StatelessWidget {
             isStrokeCapRound: true,
             dotData: FlDotData(
               show: true,
+              checkToShowDot: (spot, barData) {
+                return spot.x == barData.spots.last.x;
+              },
               getDotPainter: (spot, percent, barData, index) =>
                   FlDotCirclePainter(
-                radius: 3.0,
+                radius: 3.5,
                 color: Colors.white,
-                strokeWidth: 1.8,
+                strokeWidth: 2.0,
                 strokeColor: const Color(0xFF007AFF),
               ),
             ),

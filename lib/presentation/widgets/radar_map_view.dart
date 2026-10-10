@@ -8,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
 import '../../core/constants/app_constants.dart';
+import '../../core/utils/geo_math.dart';
 import '../../data/datasources/cached_tile_provider.dart';
 import '../../data/datasources/database/app_database.dart';
 import '../../data/datasources/meteocat_tile_provider.dart';
@@ -19,7 +20,9 @@ import '../providers/layers_providers.dart';
 import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
+import '../providers/satellite_providers.dart';
 import '../providers/search_providers.dart';
+import '../providers/xema_providers.dart';
 
 class RadarMapView extends ConsumerStatefulWidget {
   final MapController mapController;
@@ -56,8 +59,38 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
               _currentZoom = camera.zoom;
             });
           }
+          ref
+              .read(satellitePreloadProvider.notifier)
+              .updateViewport(camera.visibleBounds, camera.zoom);
         },
         onTap: (tapPosition, point) {
+          if (!GeoMath.isInsideCatalunya(point)) {
+            HapticFeedback.selectionClick();
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: const Color(0xF218202A),
+                content: const Text(
+                  'Només hi ha dades disponibles per a punts de Catalunya.',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                duration: const Duration(seconds: 2),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(
+                    color: Colors.white24,
+                    width: 0.8,
+                  ),
+                ),
+              ),
+            );
+            return;
+          }
           precipNotifier.calculateForPoint(point);
         },
       ),
@@ -80,10 +113,13 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
         // 6. Comarques Centroid Text Labels (only shown when zoomed in)
         _ComarquesLabelsWidget(currentZoom: _currentZoom),
 
-        // 7. Favorite & Search Markers
+        // 7. Meteocat XEMA Weather Stations Layer
+        const _XemaStationsLayerWidget(),
+
+        // 8. Favorite & Search Markers
         const _SearchAndFavoritesMarkersWidget(),
 
-        // 8. User GPS Location & Compass Cone (isolated to prevent 60fps full-map rebuilds)
+        // 9. User GPS Location & Compass Cone (isolated to prevent 60fps full-map rebuilds)
         const _UserLocationLayerWidget(),
       ],
     );
@@ -323,6 +359,68 @@ class _ComarquesLabelsWidget extends ConsumerWidget {
         loading: () => const SizedBox.shrink(),
         error: (e, stack) => const SizedBox.shrink(),
       ),
+    );
+  }
+}
+
+class _XemaStationsLayerWidget extends ConsumerWidget {
+  const _XemaStationsLayerWidget();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showStations = ref.watch(
+      layerSettingsProvider.select((s) => s.showXemaStations),
+    );
+    if (!showStations) return const SizedBox.shrink();
+
+    final stationsAsync = ref.watch(xemaStationsProvider);
+    final precipNotifier = ref.read(pointPrecipitationProvider.notifier);
+
+    return stationsAsync.when(
+      data: (stations) {
+        return MarkerLayer(
+          markers: stations.map((st) {
+            return Marker(
+              point: st.coordinates,
+              width: 32,
+              height: 32,
+              child: GestureDetector(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  precipNotifier.loadForStation(st);
+                },
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF007AFF), Color(0xFF0051B3)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: const Center(
+                    child: Icon(
+                      CupertinoIcons.antenna_radiowaves_left_right,
+                      size: 14,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (e, stack) => const SizedBox.shrink(),
     );
   }
 }
@@ -940,11 +1038,73 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
   }
 }
 
-class _SatelliteLayerWidget extends ConsumerWidget {
+class _SatelliteLayerWidget extends ConsumerStatefulWidget {
   const _SatelliteLayerWidget();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SatelliteLayerWidget> createState() =>
+      _SatelliteLayerWidgetState();
+}
+
+class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _fadeController;
+  late final Animation<double> _fadeAnimation;
+
+  String? _slotAIsoTime;
+  String? _slotBIsoTime;
+  bool _activeSlotIsB = false;
+  int _lastFrameIndex = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _fadeController,
+      curve: Curves.linear,
+    );
+    _fadeController.value = 1.0;
+
+    _fadeController.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _prewarmLookaheadFrame();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    super.dispose();
+  }
+
+  void _prewarmLookaheadFrame() {
+    final timelineState = ref.read(timelineProvider);
+    if (!timelineState.isPlaying || timelineState.frames.isEmpty) return;
+
+    final nextIndex =
+        (timelineState.currentIndex + 1) % timelineState.frames.length;
+    final nextFrame = timelineState.frames[nextIndex];
+    if (nextFrame.isPrediction) return;
+
+    final nextIsoTime = nextFrame.eumetsatIsoTime;
+    if (mounted) {
+      setState(() {
+        if (_activeSlotIsB) {
+          _slotAIsoTime = nextIsoTime;
+        } else {
+          _slotBIsoTime = nextIsoTime;
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final satelliteEnabled = ref.watch(
       layerSettingsProvider.select((s) => s.satelliteEnabled),
     );
@@ -959,36 +1119,161 @@ class _SatelliteLayerWidget extends ConsumerWidget {
     final currentFrame = ref.watch(
       timelineProvider.select((s) => s.currentFrame),
     );
+    final currentIndex = ref.watch(
+      timelineProvider.select((s) => s.currentIndex),
+    );
+    final isPlaying = ref.watch(
+      timelineProvider.select((s) => s.isPlaying),
+    );
+    final frames = ref.watch(
+      timelineProvider.select((s) => s.frames),
+    );
+
     if (currentFrame == null || currentFrame.isPrediction) {
       return const SizedBox.shrink();
     }
 
+    final targetIsoTime = currentFrame.eumetsatIsoTime;
+
+    if (_slotAIsoTime == null) {
+      _slotAIsoTime = targetIsoTime;
+      _activeSlotIsB = false;
+      _lastFrameIndex = currentIndex;
+      _fadeController.value = 1.0;
+
+      if (frames.isNotEmpty) {
+        final nextIdx = (currentIndex + 1) % frames.length;
+        if (!frames[nextIdx].isPrediction) {
+          _slotBIsoTime = frames[nextIdx].eumetsatIsoTime;
+        }
+      }
+    } else {
+      final currentActiveIsoTime =
+          _activeSlotIsB ? _slotBIsoTime : _slotAIsoTime;
+
+      if (targetIsoTime != currentActiveIsoTime) {
+        final stepDelta = (_lastFrameIndex - currentIndex).abs();
+        _lastFrameIndex = currentIndex;
+
+        if (isPlaying) {
+          _fadeController.duration = const Duration(milliseconds: 280);
+        } else if (stepDelta <= 1) {
+          _fadeController.duration = const Duration(milliseconds: 80);
+        } else {
+          _fadeController.duration = Duration.zero;
+        }
+
+        final inactiveHasTarget = _activeSlotIsB
+            ? (_slotAIsoTime == targetIsoTime)
+            : (_slotBIsoTime == targetIsoTime);
+
+        if (_activeSlotIsB) {
+          if (!inactiveHasTarget) _slotAIsoTime = targetIsoTime;
+          _activeSlotIsB = false;
+        } else {
+          if (!inactiveHasTarget) _slotBIsoTime = targetIsoTime;
+          _activeSlotIsB = true;
+        }
+
+        if (_fadeController.duration == Duration.zero) {
+          _fadeController.value = 1.0;
+          if (frames.isNotEmpty) {
+            final nextIdx = (currentIndex + 1) % frames.length;
+            if (!frames[nextIdx].isPrediction) {
+              final nextIso = frames[nextIdx].eumetsatIsoTime;
+              if (_activeSlotIsB) {
+                _slotAIsoTime = nextIso;
+              } else {
+                _slotBIsoTime = nextIso;
+              }
+            }
+          }
+        } else {
+          _fadeController.forward(from: 0.0);
+        }
+      }
+    }
+
     return RepaintBoundary(
-      child: Opacity(
-        opacity: satelliteOpacity,
-        child: TileLayer(
-          wmsOptions: WMSTileLayerOptions(
-            baseUrl: 'https://view.eumetsat.int/geoserver/wms?',
-            layers: const [AppConstants.eumetsatLayer],
-            format: 'image/png',
-            version: '1.3.0',
-            transparent: true,
-            otherParameters: {'time': currentFrame.eumetsatIsoTime},
-          ),
-          tileBuilder: cloudsOnly
-              ? (context, tileWidget, tile) {
-                  return ColorFiltered(
-                    colorFilter: const ColorFilter.mode(
-                      Colors.black,
-                      BlendMode.screen,
-                    ),
-                    child: tileWidget,
-                  );
-                }
-              : null,
-          userAgentPackageName: 'cat.radarcat.app',
-        ),
+      child: AnimatedBuilder(
+        animation: _fadeAnimation,
+        builder: (context, _) {
+          final progress = _fadeAnimation.value;
+          final double opacityA;
+          final double opacityB;
+
+          if (_activeSlotIsB) {
+            opacityA = (1.0 - progress) * satelliteOpacity;
+            opacityB = progress * satelliteOpacity;
+          } else {
+            opacityB = (1.0 - progress) * satelliteOpacity;
+            opacityA = progress * satelliteOpacity;
+          }
+
+          return Stack(
+            children: [
+              if (_slotAIsoTime != null)
+                _buildSatelliteTileLayer(
+                  _slotAIsoTime!,
+                  opacityA,
+                  cloudsOnly,
+                  'slotA',
+                ),
+              if (_slotBIsoTime != null)
+                _buildSatelliteTileLayer(
+                  _slotBIsoTime!,
+                  opacityB,
+                  cloudsOnly,
+                  'slotB',
+                ),
+            ],
+          );
+        },
       ),
+    );
+  }
+
+  Widget _buildSatelliteTileLayer(
+    String isoTime,
+    double opacity,
+    bool cloudsOnly,
+    String slotKey,
+  ) {
+    if (opacity <= 0.001) return const SizedBox.shrink();
+
+    final tileLayer = TileLayer(
+      key: ValueKey('satellite_${slotKey}_$isoTime'),
+      wmsOptions: WMSTileLayerOptions(
+        baseUrl: 'https://view.eumetsat.int/geoserver/wms?',
+        layers: const [AppConstants.eumetsatLayer],
+        format: 'image/png',
+        version: '1.3.0',
+        transparent: true,
+        otherParameters: {'time': isoTime},
+      ),
+      tileProvider: CachedTileProvider(sourceKey: 'eumetsat'),
+      tileDisplay: const TileDisplay.instantaneous(),
+      keepBuffer: 3,
+      panBuffer: 1,
+      minNativeZoom: 4,
+      maxNativeZoom: 8,
+      maxZoom: 18,
+      errorImage: MemoryImage(kTransparentTileBytes),
+      errorTileCallback: (tile, error, stackTrace) {},
+      userAgentPackageName: 'cat.radarcat.app',
+    );
+
+    return Opacity(
+      opacity: opacity.clamp(0.0, 1.0),
+      child: cloudsOnly
+          ? ColorFiltered(
+              colorFilter: const ColorFilter.mode(
+                Colors.black,
+                BlendMode.screen,
+              ),
+              child: tileLayer,
+            )
+          : tileLayer,
     );
   }
 }

@@ -12,6 +12,7 @@ import '../../data/repositories/radar_repository_impl.dart';
 import '../../domain/entities/app_entities.dart';
 import '../../domain/usecases/fetch_timeline_usecase.dart';
 import 'layers_providers.dart';
+import 'satellite_providers.dart';
 
 final radarRepositoryProvider = Provider<RadarRepository>((ref) {
   return RadarRepositoryImpl();
@@ -93,6 +94,12 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     initTimeline();
     if (autoPoll) {
       _startPolling();
+    }
+  }
+
+  void updatePreloadProgress(double progress) {
+    if (state.isWaitingToPlay) {
+      state = state.copyWith(preloadProgress: progress);
     }
   }
 
@@ -226,12 +233,11 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
         isAllPreloaded: true,
       );
 
-      // Auto-start playback if user tapped play while images were being preloaded
-      if (_playWhenReady) {
-        _playWhenReady = false;
-        state = state.copyWith(isWaitingToPlay: false);
-        togglePlay(true);
+      if (_ref.read(layerSettingsProvider).satelliteEnabled) {
+        _ref.read(satellitePreloadProvider.notifier).triggerPreloadNow();
       }
+
+      checkPlayWhenReady();
     }).ignore();
   }
 
@@ -269,10 +275,26 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
       return;
     }
 
-    // If preloading is still in progress and not all preloaded, wait for completion
-    if (state.isPreloading && !state.isAllPreloaded) {
+    final isSatEnabled = _ref.read(layerSettingsProvider).satelliteEnabled;
+    final satNotifier = _ref.read(satellitePreloadProvider.notifier);
+    final isSatReady = !isSatEnabled || satNotifier.isCurrentViewportPreloaded();
+    final isRadarReady = !state.isPreloading && state.isAllPreloaded;
+
+    // If preloading is still in progress or not all preloaded for radar or satellite, wait for completion
+    if (!isRadarReady || !isSatReady) {
       _playWhenReady = true;
-      state = state.copyWith(isWaitingToPlay: true, isPlaying: false);
+      final progress = !isRadarReady
+          ? state.preloadProgress
+          : _ref.read(satellitePreloadProvider).preloadProgress;
+      state = state.copyWith(
+        isWaitingToPlay: true,
+        isPlaying: false,
+        preloadProgress: progress,
+      );
+
+      if (isSatEnabled && !isSatReady) {
+        satNotifier.triggerPreloadNow();
+      }
       return;
     }
 
@@ -290,6 +312,21 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     }
 
     _scheduleNextAnimationFrame();
+  }
+
+  /// Automatically starts playback if user tapped play while images were still being preloaded.
+  void checkPlayWhenReady() {
+    if (!_playWhenReady) return;
+    final isSatEnabled = _ref.read(layerSettingsProvider).satelliteEnabled;
+    final satNotifier = _ref.read(satellitePreloadProvider.notifier);
+    final isSatReady = !isSatEnabled || satNotifier.isCurrentViewportPreloaded();
+    final isRadarReady = !state.isPreloading && state.isAllPreloaded;
+
+    if (isRadarReady && isSatReady) {
+      _playWhenReady = false;
+      state = state.copyWith(isWaitingToPlay: false);
+      togglePlay(true);
+    }
   }
 
   void _scheduleNextAnimationFrame() {

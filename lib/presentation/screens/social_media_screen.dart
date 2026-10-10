@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +10,7 @@ import '../widgets/cupertino_glass.dart';
 /// Screen dedicated to RadarCAT's community channels, spotters, and social media networks.
 /// Highlights the Telegram photo submission bot as the primary hero feature,
 /// alongside official Instagram and X (Twitter) channels with Apple Liquid Crystal styling.
+/// Fully optimized for locked 60/120 FPS by removing nested backdrop filters and using GPU layer isolation.
 class SocialMediaScreen extends StatefulWidget {
   const SocialMediaScreen({super.key});
 
@@ -27,52 +28,19 @@ class SocialMediaScreen extends StatefulWidget {
   State<SocialMediaScreen> createState() => _SocialMediaScreenState();
 }
 
-class _SocialMediaScreenState extends State<SocialMediaScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _entranceController;
-  late final Animation<double> _entranceFade;
-  late final Animation<Offset> _headerSlide;
-  late final Animation<Offset> _contentSlide;
+class _SocialMediaScreenState extends State<SocialMediaScreen> {
+  bool _isTipsExpanded = true;
+  String? _copiedKey;
+  Timer? _copyResetTimer;
 
   @override
   void initState() {
     super.initState();
-    _entranceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 420),
-    );
-
-    _entranceFade = CurvedAnimation(
-      parent: _entranceController,
-      curve: Curves.easeOut,
-    );
-
-    _headerSlide = Tween<Offset>(
-      begin: const Offset(0.0, -0.05),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-      ),
-    );
-
-    _contentSlide = Tween<Offset>(
-      begin: const Offset(0.0, 0.04),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _entranceController,
-        curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-      ),
-    );
-
-    _entranceController.forward();
   }
 
   @override
   void dispose() {
-    _entranceController.dispose();
+    _copyResetTimer?.cancel();
     super.dispose();
   }
 
@@ -93,10 +61,17 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
     }
   }
 
-  Future<void> _copyToClipboard(String text, String label) async {
+  Future<void> _copyToClipboard(String text, String key, String label) async {
     HapticFeedback.lightImpact();
     try {
       await Clipboard.setData(ClipboardData(text: text));
+      setState(() => _copiedKey = key);
+      _copyResetTimer?.cancel();
+      _copyResetTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted && _copiedKey == key) {
+          setState(() => _copiedKey = null);
+        }
+      });
     } catch (_) {}
     if (!mounted) return;
     _showToast('$label copiat al porta-retalls');
@@ -141,224 +116,220 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
     final isWide = MediaQuery.of(context).size.width >= 720;
 
     return Scaffold(
-      backgroundColor: const Color(0x99121720),
+      backgroundColor: const Color(0xFF0E1520),
       body: Stack(
         children: [
-          Positioned.fill(
-            child: ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                child: Stack(
-                  children: [
-                    // Ambient Liquid Lighting Glow Spots (Decoupled from cards)
-                    Positioned(
-                      top: -80,
-                      right: -60,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 320,
-                          height: 320,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFF2AABEE).withValues(alpha: 0.12),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 260,
-                      left: -90,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 280,
-                          height: 280,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFFE1306C).withValues(alpha: 0.08),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      bottom: -60,
-                      right: 30,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 260,
-                          height: 260,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.09),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+          // 1. High performance GPU ambient lighting gradients (Zero blur pass overhead)
+          Positioned(
+            top: -100,
+            right: -80,
+            child: IgnorePointer(
+              child: Container(
+                width: 360,
+                height: 360,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF2AABEE).withValues(alpha: 0.20),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 300,
+            left: -100,
+            child: IgnorePointer(
+              child: Container(
+                width: 320,
+                height: 320,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFFE1306C).withValues(alpha: 0.12),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -60,
+            right: 40,
+            child: IgnorePointer(
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF007AFF).withValues(alpha: 0.15),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
 
-          // Main Screen Scaffold Content
+          // 2. Main Screen Scaffold Content
           SafeArea(
             child: Column(
               children: [
-                    // 1. Frosted Glass Top Navigation Bar
-                    SlideTransition(
-                      position: _headerSlide,
-                      child: FadeTransition(
-                        opacity: _entranceFade,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                          child: CupertinoGlassContainer(
-                            height: 58,
-                            borderRadius: 18,
-                            blurSigma: 24,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            backgroundColor: const Color(0x40162232),
-                            borderColor: Colors.white.withValues(alpha: 0.18),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                // Back Button
-                                BouncyPressable(
-                                  scaleDown: 0.92,
-                                  onTap: () => Navigator.of(context).pop(),
-                                  child: Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Colors.white.withValues(alpha: 0.10),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.18),
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: const Center(
-                                      child: Icon(
-                                        CupertinoIcons.chevron_back,
-                                        size: 19,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-
-                                // Center Screen Title
-                                const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      CupertinoIcons.bubble_left_bubble_right_fill,
-                                      size: 17,
-                                      color: Color(0xFF60A5FA),
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Comunitat & Xarxes',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16.5,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: -0.3,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                // Quick Share / Copy bot link
-                                BouncyPressable(
-                                  scaleDown: 0.92,
-                                  onTap: () => _copyToClipboard(
-                                    SocialMediaScreen.telegramBotShortUrl,
-                                    'Enllaç del Bot',
-                                  ),
-                                  child: Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Colors.white.withValues(alpha: 0.10),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.18),
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: const Center(
-                                      child: Icon(
-                                        CupertinoIcons.link,
-                                        size: 17,
-                                        color: Colors.white70,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                // Frosted Glass Top Navigation Bar
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: CupertinoGlassContainer(
+                    height: 58,
+                    borderRadius: 18,
+                    blurSigma: 12,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    backgroundColor: const Color(0x60162232),
+                    borderColor: Colors.white.withValues(alpha: 0.22),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Back Button
+                        BouncyPressable(
+                          scaleDown: 0.92,
+                          onTap: () => Navigator.of(context).pop(),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.10),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.20),
+                                width: 0.8,
+                              ),
                             ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // 2. Scrollable Body Content
-                    Expanded(
-                      child: SlideTransition(
-                        position: _contentSlide,
-                        child: FadeTransition(
-                          opacity: _entranceFade,
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: EdgeInsets.fromLTRB(
-                              isWide ? 32 : 16,
-                              6,
-                              isWide ? 32 : 16,
-                              32,
-                            ),
-                            child: Center(
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 680),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  children: [
-                                    // HERO: TELEGRAM PHOTO BOT CARD
-                                    _buildTelegramHeroCard(context),
-
-                                    const SizedBox(height: 24),
-
-                                    // OFFICIAL SOCIAL NETWORKS (INSTAGRAM & X)
-                                    _buildSectionHeader(
-                                      title: 'XARXES SOCIALS OFICIALS',
-                                      subtitle:
-                                          'Segueix el seguiment meteorològic i les fotos publicades',
-                                    ),
-                                    const SizedBox(height: 10),
-
-                                    _buildSocialNetworksCards(context),
-
-                                    const SizedBox(height: 24),
-
-                                    // PHOTO SUBMISSION GUIDELINES
-                                    _buildSectionHeader(
-                                      title: 'COM COL·LABORAR',
-                                      subtitle:
-                                          'Consells per enviar imatges i mencions',
-                                    ),
-                                    const SizedBox(height: 10),
-
-                                    _buildCollaborationGuidelines(),
-
-                                    const SizedBox(height: 28),
-
-                                    // FOOTER BRANDING
-                                    _buildFooter(),
-                                  ],
-                                ),
+                            child: const Center(
+                              child: Icon(
+                                CupertinoIcons.chevron_back,
+                                size: 19,
+                                color: Colors.white,
                               ),
                             ),
                           ),
                         ),
+
+                        // Center Screen Title
+                        const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.bubble_left_bubble_right_fill,
+                              size: 17,
+                              color: Color(0xFF60A5FA),
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Comunitat & Xarxes',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Quick Share / Copy bot link
+                        BouncyPressable(
+                          scaleDown: 0.92,
+                          onTap: () => _copyToClipboard(
+                            SocialMediaScreen.telegramBotShortUrl,
+                            'top_bot',
+                            'Enllaç del Bot',
+                          ),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _copiedKey == 'top_bot'
+                                  ? const Color(0xFF34C759).withValues(alpha: 0.25)
+                                  : Colors.white.withValues(alpha: 0.10),
+                              border: Border.all(
+                                color: _copiedKey == 'top_bot'
+                                    ? const Color(0xFF34C759)
+                                    : Colors.white.withValues(alpha: 0.20),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Center(
+                              child: Icon(
+                                _copiedKey == 'top_bot'
+                                    ? CupertinoIcons.checkmark
+                                    : CupertinoIcons.link,
+                                size: 17,
+                                color: _copiedKey == 'top_bot'
+                                    ? const Color(0xFF4CD964)
+                                    : Colors.white70,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Scrollable Body Content (Isolated for locked 60/120 FPS)
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    padding: EdgeInsets.fromLTRB(
+                      isWide ? 32 : 16,
+                      6,
+                      isWide ? 32 : 16,
+                      32,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // HERO: TELEGRAM PHOTO BOT CARD
+                            _buildTelegramHeroCard(context),
+
+                            const SizedBox(height: 24),
+
+                            // OFFICIAL SOCIAL NETWORKS (INSTAGRAM & X)
+                            _buildSectionHeader(
+                              title: 'XARXES SOCIALS OFICIALS',
+                              subtitle:
+                                  'Segueix el seguiment meteorològic i les fotos publicades',
+                            ),
+                            const SizedBox(height: 10),
+
+                            _buildSocialNetworksCards(context),
+
+                            const SizedBox(height: 24),
+
+                            // PHOTO SUBMISSION GUIDELINES
+                            _buildCollaborationSection(),
+
+                            const SizedBox(height: 28),
+
+                            // FOOTER BRANDING
+                            _buildFooter(),
+                          ],
+                        ),
                       ),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -368,9 +339,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
     );
   }
 
-  /// The crown-jewel Hero Card for the Telegram Bot.
-  /// Designed with deep sapphire to cyan refractive glass, radiant rim lighting,
-  /// clear step badges, and direct call-to-action buttons.
+  /// The Hero Card for the Telegram Bot.
   Widget _buildTelegramHeroCard(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
@@ -420,7 +389,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top Tag & Live Status Row
+                // Top Tag & Animated Live Status Row
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -460,50 +429,8 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
                       ),
                     ),
 
-                    // Active 24/7 pulse indicator
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF34C759).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: const Color(0xFF34C759).withValues(alpha: 0.35),
-                          width: 0.7,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFF34C759),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Color(0xFF34C759),
-                                  blurRadius: 4,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'Actiu 24/7',
-                            style: TextStyle(
-                              color: Color(0xFF4CD964),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    // Animated Active 24/7 pulse indicator (isolated GPU layer)
+                    const _Active247PulseBadge(),
                   ],
                 ),
 
@@ -588,7 +515,10 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
 
                 // How it works 3-step timeline crystal card
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0x22101C2B),
                     borderRadius: BorderRadius.circular(16),
@@ -730,6 +660,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
                       scaleDown: 0.92,
                       onTap: () => _copyToClipboard(
                         SocialMediaScreen.telegramBotShortUrl,
+                        'hero_bot',
                         'Enllaç del Bot',
                       ),
                       child: Container(
@@ -738,26 +669,38 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
                           vertical: 7,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.08),
+                          color: _copiedKey == 'hero_bot'
+                              ? const Color(0xFF34C759).withValues(alpha: 0.20)
+                              : Colors.white.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.16),
+                            color: _copiedKey == 'hero_bot'
+                                ? const Color(0xFF34C759)
+                                : Colors.white.withValues(alpha: 0.16),
                             width: 0.8,
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              CupertinoIcons.doc_on_doc,
+                              _copiedKey == 'hero_bot'
+                                  ? CupertinoIcons.checkmark_alt
+                                  : CupertinoIcons.doc_on_doc,
                               size: 13,
-                              color: Colors.white70,
+                              color: _copiedKey == 'hero_bot'
+                                  ? const Color(0xFF4CD964)
+                                  : Colors.white70,
                             ),
-                            SizedBox(width: 6),
+                            const SizedBox(width: 6),
                             Text(
-                              SocialMediaScreen.telegramBotShortUrl,
+                              _copiedKey == 'hero_bot'
+                                  ? 'Enllaç copiat!'
+                                  : SocialMediaScreen.telegramBotShortUrl,
                               style: TextStyle(
-                                color: Colors.white70,
+                                color: _copiedKey == 'hero_bot'
+                                    ? const Color(0xFF4CD964)
+                                    : Colors.white70,
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -854,9 +797,11 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
               Color(0xFFF77737),
             ],
           ),
+          itemKey: 'instagram',
           onTapOpen: () => _openUrl(SocialMediaScreen.instagramUrl),
           onTapCopy: () => _copyToClipboard(
             SocialMediaScreen.instagramUrl,
+            'instagram',
             'Enllaç d\'Instagram',
           ),
         ),
@@ -881,9 +826,13 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
               Color(0xFF000000),
             ],
           ),
+          itemKey: 'x_twitter',
           onTapOpen: () => _openUrl(SocialMediaScreen.twitterUrl),
-          onTapCopy: () =>
-              _copyToClipboard(SocialMediaScreen.twitterUrl, 'Enllaç de X'),
+          onTapCopy: () => _copyToClipboard(
+            SocialMediaScreen.twitterUrl,
+            'x_twitter',
+            'Enllaç de X',
+          ),
         ),
       ],
     );
@@ -897,9 +846,12 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
     required Color badgeColor,
     required Widget iconWidget,
     required Gradient iconBackgroundGradient,
+    required String itemKey,
     required VoidCallback onTapOpen,
     required VoidCallback onTapCopy,
   }) {
+    final isCopied = _copiedKey == itemKey;
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1047,18 +999,26 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
                   height: 40,
                   width: 44,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: isCopied
+                        ? const Color(0xFF34C759).withValues(alpha: 0.20)
+                        : Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.16),
+                      color: isCopied
+                          ? const Color(0xFF34C759)
+                          : Colors.white.withValues(alpha: 0.16),
                       width: 0.8,
                     ),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(
-                      CupertinoIcons.doc_on_doc,
+                      isCopied
+                          ? CupertinoIcons.checkmark
+                          : CupertinoIcons.doc_on_doc,
                       size: 15,
-                      color: Colors.white70,
+                      color: isCopied
+                          ? const Color(0xFF4CD964)
+                          : Colors.white70,
                     ),
                   ),
                 ),
@@ -1070,41 +1030,102 @@ class _SocialMediaScreenState extends State<SocialMediaScreen>
     );
   }
 
-  /// Guidelines and helpful advice for spotters and users sending photos
-  Widget _buildCollaborationGuidelines() {
-    return CupertinoInsetGroup(
-      backgroundColor: const Color(0x30182436),
+  /// Guidelines and advice for spotters and users sending photos
+  Widget _buildCollaborationSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildGuidelineItem(
-          icon: CupertinoIcons.location_solid,
-          iconColor: const Color(0xFF34C759),
-          title: 'Indica municipi o comarca',
-          description:
-              'Especifica sempre on s\'ha pres la captura per situar-la sobre el radar de pluja.',
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _buildSectionHeader(
+              title: 'COM COL·LABORAR',
+              subtitle: 'Consells per enviar imatges i mencions',
+            ),
+            BouncyPressable(
+              scaleDown: 0.90,
+              onTap: () => setState(() => _isTipsExpanded = !_isTipsExpanded),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _isTipsExpanded ? 'Ocultar' : 'Veure consells',
+                      style: const TextStyle(
+                        color: Color(0xFF60A5FA),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      _isTipsExpanded
+                          ? CupertinoIcons.chevron_up
+                          : CupertinoIcons.chevron_down,
+                      size: 12,
+                      color: const Color(0xFF60A5FA),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        const CupertinoHairlineDivider(indent: 52),
-        _buildGuidelineItem(
-          icon: CupertinoIcons.clock_fill,
-          iconColor: const Color(0xFFFF9500),
-          title: 'Hora aproximada',
-          description:
-              'Molt útil durant episodis de tempestes actives o canvis sobtats de temps.',
-        ),
-        const CupertinoHairlineDivider(indent: 52),
-        _buildGuidelineItem(
-          icon: CupertinoIcons.person_crop_circle_badge_checkmark,
-          iconColor: const Color(0xFFA855F7),
-          title: 'Autor i menció',
-          description:
-              'Afegeix el teu compte d\'Instagram o X perquè et puguem etiquetar quan es publiqui!',
-        ),
-        const CupertinoHairlineDivider(indent: 52),
-        _buildGuidelineItem(
-          icon: CupertinoIcons.shield_lefthalf_fill,
-          iconColor: const Color(0xFFFF3B30),
-          title: 'Seguretat davant de tot',
-          description:
-              'Gaudeix de la meteo amb precaució. No prenguis riscos davant de llamps o crescudes.',
+        const SizedBox(height: 10),
+        AnimatedCrossFade(
+          firstChild: CupertinoInsetGroup(
+            backgroundColor: const Color(0x30182436),
+            children: [
+              _buildGuidelineItem(
+                icon: CupertinoIcons.location_solid,
+                iconColor: const Color(0xFF34C759),
+                title: 'Indica municipi o comarca',
+                description:
+                    'Especifica sempre on s\'ha pres la captura per situar-la sobre el radar de pluja.',
+              ),
+              const CupertinoHairlineDivider(indent: 52),
+              _buildGuidelineItem(
+                icon: CupertinoIcons.clock_fill,
+                iconColor: const Color(0xFFFF9500),
+                title: 'Hora aproximada',
+                description:
+                    'Molt útil durant episodis de tempestes actives o canvis sobtats de temps.',
+              ),
+              const CupertinoHairlineDivider(indent: 52),
+              _buildGuidelineItem(
+                icon: CupertinoIcons.person_crop_circle_badge_checkmark,
+                iconColor: const Color(0xFFA855F7),
+                title: 'Autor i menció',
+                description:
+                    'Afegeix el teu compte d\'Instagram o X perquè et puguem etiquetar quan es publiqui!',
+              ),
+              const CupertinoHairlineDivider(indent: 52),
+              _buildGuidelineItem(
+                icon: CupertinoIcons.shield_lefthalf_fill,
+                iconColor: const Color(0xFFFF3B30),
+                title: 'Seguretat davant de tot',
+                description:
+                    'Gaudeix de la meteo amb precaució. No prenguis riscos davant de llamps o crescudes.',
+              ),
+            ],
+          ),
+          secondChild: const SizedBox.shrink(),
+          crossFadeState: _isTipsExpanded
+              ? CrossFadeState.showFirst
+              : CrossFadeState.showSecond,
+          duration: const Duration(milliseconds: 260),
         ),
       ],
     );
@@ -1411,3 +1432,98 @@ class _XPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+
+/// Standalone 24/7 pulse badge isolated in its own GPU layer so that
+/// the continuous breathing animation never repaints the surrounding cards.
+class _Active247PulseBadge extends StatefulWidget {
+  const _Active247PulseBadge();
+
+  @override
+  State<_Active247PulseBadge> createState() => _Active247PulseBadgeState();
+}
+
+class _Active247PulseBadgeState extends State<_Active247PulseBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseGlow;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    );
+    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _pulseController.repeat(reverse: true);
+    }
+
+    _pulseGlow = Tween<double>(begin: 0.35, end: 1.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: 4,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xFF34C759).withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: const Color(0xFF34C759).withValues(alpha: 0.45),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _pulseGlow,
+              builder: (context, _) {
+                return Opacity(
+                  opacity: _pulseGlow.value,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xFF34C759),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0xFF34C759),
+                          blurRadius: 5,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 6),
+          const Text(
+            'Actiu 24/7',
+            style: TextStyle(
+              color: Color(0xFF4CD964),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

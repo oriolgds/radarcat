@@ -43,6 +43,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       final showLocation = prefs.getBool('$_prefsKey.showLocation');
       final showLegend = prefs.getBool('$_prefsKey.showLegend');
       final showPrediction = prefs.getBool('$_prefsKey.showPrediction');
+      final showXemaStations = prefs.getBool('$_prefsKey.showXemaStations');
 
       state = state.copyWith(
         basemap:
@@ -61,6 +62,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
         showLocation: showLocation ?? state.showLocation,
         showLegend: showLegend ?? state.showLegend,
         showPrediction: showPrediction ?? state.showPrediction,
+        showXemaStations: showXemaStations ?? state.showXemaStations,
       );
     } catch (_) {}
   }
@@ -93,6 +95,10 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       await prefs.setBool('$_prefsKey.showLocation', state.showLocation);
       await prefs.setBool('$_prefsKey.showLegend', state.showLegend);
       await prefs.setBool('$_prefsKey.showPrediction', state.showPrediction);
+      await prefs.setBool(
+        '$_prefsKey.showXemaStations',
+        state.showXemaStations,
+      );
     } catch (_) {}
   }
 
@@ -188,6 +194,16 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
 
   void setShowPrediction(bool val) {
     state = state.copyWith(showPrediction: val);
+    _saveToPrefs();
+  }
+
+  void toggleXemaStations() {
+    state = state.copyWith(showXemaStations: !state.showXemaStations);
+    _saveToPrefs();
+  }
+
+  void setShowXemaStations(bool val) {
+    state = state.copyWith(showXemaStations: val);
     _saveToPrefs();
   }
 }
