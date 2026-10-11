@@ -110,6 +110,7 @@ class SatelliteTilePreloader {
   static Future<void> prefetchAndPrewarm(
     List<String> urls, {
     int concurrency = 12,
+    bool Function()? isCancelled,
     void Function(int completed, int total)? onProgress,
   }) async {
     if (urls.isEmpty) return;
@@ -118,11 +119,15 @@ class SatelliteTilePreloader {
       urls,
       concurrency: concurrency,
       sourceKey: 'eumetsat',
+      isCancelled: isCancelled,
       onProgress: onProgress,
     );
 
+    if (isCancelled?.call() == true) return;
+
     // Pre-warm Flutter's decoded GPU image cache
     for (final url in urls) {
+      if (isCancelled?.call() == true) return;
       CachedTileImageProvider(
         url: url,
         sourceKey: 'eumetsat',

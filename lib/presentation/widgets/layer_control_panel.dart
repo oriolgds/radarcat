@@ -32,7 +32,7 @@ class LayerControlPanel extends StatelessWidget {
     final panelWidth = isDocked ? 360.0 : min(mediaQuery.size.width, 500.0);
     final maxHeight = isDocked
         ? mediaQuery.size.height
-        : mediaQuery.size.height * 0.88;
+        : (scrollController != null ? double.infinity : mediaQuery.size.height * 0.88);
 
     return CupertinoGlassContainer(
       width: panelWidth,
@@ -45,7 +45,7 @@ class LayerControlPanel extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       padding: EdgeInsets.zero,
       child: Column(
-        mainAxisSize: isDocked ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisSize: (isDocked || scrollController != null) ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header & drag handle for the sheet

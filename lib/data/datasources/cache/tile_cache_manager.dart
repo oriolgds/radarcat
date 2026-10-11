@@ -186,12 +186,14 @@ class TileCacheManager {
     await getTileBytes(url, headers: headers, sourceKey: sourceKey);
   }
 
-  /// Concurrently pre-warms a list of tile URLs using a worker pool.
+  /// Concurrently pre-warms a list of tile URLs using a worker pool,
+  /// with cancellation token check to stop workers if cancelled.
   Future<void> prefetchTilesConcurrently(
     List<String> urls, {
     int concurrency = 12,
     Map<String, String>? headers,
     String sourceKey = 'general',
+    bool Function()? isCancelled,
     void Function(int completed, int total)? onProgress,
   }) async {
     if (urls.isEmpty) return;
@@ -201,12 +203,14 @@ class TileCacheManager {
 
     Future<void> worker() async {
       while (true) {
+        if (isCancelled?.call() == true) return;
         if (nextIndex >= total) return;
         final current = nextIndex++;
         final url = urls[current];
         try {
           await prefetchTile(url, headers: headers, sourceKey: sourceKey);
         } catch (_) {}
+        if (isCancelled?.call() == true) return;
         completed++;
         onProgress?.call(completed, total);
       }
@@ -214,6 +218,58 @@ class TileCacheManager {
 
     final workerCount = concurrency.clamp(1, urls.length);
     await Future.wait(List.generate(workerCount, (_) => worker()));
+  }
+
+  /// Automatically prunes old tiles from disk based on age (default 3 days)
+  /// and total directory size quota (default 250 MB).
+  Future<void> pruneOldCache({
+    Duration maxAge = const Duration(days: 3),
+    int maxSizeBytes = 250 * 1024 * 1024,
+  }) async {
+    try {
+      final cacheDir = await _getCacheDirectory();
+      if (!await cacheDir.exists()) return;
+
+      final now = DateTime.now();
+      final allFiles = <File>[];
+      int totalSize = 0;
+
+      await for (final entity in cacheDir.list(recursive: true, followLinks: false)) {
+        if (entity is File) {
+          try {
+            final stat = await entity.stat();
+            final age = now.difference(stat.modified);
+            if (age > maxAge) {
+              await entity.delete();
+            } else {
+              allFiles.add(entity);
+              totalSize += stat.size;
+            }
+          } catch (_) {}
+        }
+      }
+
+      // If total size exceeds maxSizeBytes, delete oldest files first
+      if (totalSize > maxSizeBytes && allFiles.isNotEmpty) {
+        final fileStats = <({File file, DateTime modified, int size})>[];
+        for (final file in allFiles) {
+          try {
+            final s = await file.stat();
+            fileStats.add((file: file, modified: s.modified, size: s.size));
+          } catch (_) {}
+        }
+
+        fileStats.sort((a, b) => a.modified.compareTo(b.modified));
+
+        for (final item in fileStats) {
+          if (totalSize <= maxSizeBytes) break;
+          try {
+            await item.file.delete();
+            totalSize -= item.size;
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
   }
 
   /// Clears the memory cache.

@@ -371,6 +371,14 @@ class _ComarquesLabelsWidget extends ConsumerWidget {
 class _XemaStationsLayerWidget extends ConsumerWidget {
   const _XemaStationsLayerWidget();
 
+  Color _getTemperatureColor(double temp) {
+    if (temp <= 0) return const Color(0xFF6C5CE7); // Below 0°C: Violet/Purple
+    if (temp < 10) return const Color(0xFF0984E3); // Cold: Crisp Blue
+    if (temp < 18) return const Color(0xFF00B894); // Mild/Pleasant: Emerald Green
+    if (temp < 25) return const Color(0xFFFFA502); // Warm: Amber/Gold
+    return const Color(0xFFFF4757); // Hot: Coral Red
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final showStations = ref.watch(
@@ -385,10 +393,17 @@ class _XemaStationsLayerWidget extends ConsumerWidget {
       data: (stations) {
         return MarkerLayer(
           markers: stations.map((st) {
+            final temp = st.currentTemperature;
+            final hasTemp = temp != null;
+            final tempStr = hasTemp ? '${temp.toStringAsFixed(1)}°' : '--';
+            final badgeColor = hasTemp
+                ? _getTemperatureColor(temp)
+                : const Color(0xFF007AFF);
+
             return Marker(
               point: st.coordinates,
-              width: 32,
-              height: 32,
+              width: 44,
+              height: 24,
               child: GestureDetector(
                 onTap: () {
                   HapticFeedback.lightImpact();
@@ -396,26 +411,41 @@ class _XemaStationsLayerWidget extends ConsumerWidget {
                 },
                 child: Container(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF007AFF), Color(0xFF0051B3)],
+                    borderRadius: BorderRadius.circular(12),
+                    gradient: LinearGradient(
+                      colors: [
+                        badgeColor.withValues(alpha: 0.95),
+                        badgeColor.withValues(alpha: 0.78),
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    border: Border.all(color: Colors.white, width: 1.5),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      width: 1.0,
+                    ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF007AFF).withValues(alpha: 0.45),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+                        color: badgeColor.withValues(alpha: 0.40),
+                        blurRadius: 6,
+                        offset: const Offset(0, 1.5),
+                      ),
+                      const BoxShadow(
+                        color: Colors.black38,
+                        blurRadius: 4,
+                        offset: Offset(0, 1),
                       ),
                     ],
                   ),
-                  child: const Center(
-                    child: Icon(
-                      CupertinoIcons.antenna_radiowaves_left_right,
-                      size: 14,
-                      color: Colors.white,
+                  child: Center(
+                    child: Text(
+                      tempStr,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
@@ -1265,10 +1295,10 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
           final Widget topWidget;
 
           if (_activeSlotIsB) {
-            // Slot B is incoming on top of Slot A
+            // Slot B is incoming on top of Slot A (Slot A remains visible underneath at baseOpacity)
             bottomWidget = _buildSatelliteTileLayer(
               _slotAIsoTime,
-              isAnimating ? baseOpacity : 0.0,
+              baseOpacity,
               cloudsOnly,
               'slotA',
             );
@@ -1279,10 +1309,10 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
               'slotB',
             );
           } else {
-            // Slot A is incoming on top of Slot B
+            // Slot A is incoming on top of Slot B (Slot B remains visible underneath at baseOpacity)
             bottomWidget = _buildSatelliteTileLayer(
               _slotBIsoTime,
-              isAnimating ? baseOpacity : 0.0,
+              baseOpacity,
               cloudsOnly,
               'slotB',
             );

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'core/theme/app_theme.dart';
+import 'data/datasources/cache/tile_cache_manager.dart';
 import 'presentation/screens/radar_screen.dart';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -42,6 +43,9 @@ Future<void> main() async {
   try {
     await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
   } catch (_) {}
+
+  // Prune expired tile cache in the background on startup
+  TileCacheManager.instance.pruneOldCache().ignore();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 

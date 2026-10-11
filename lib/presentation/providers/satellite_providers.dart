@@ -179,6 +179,7 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
     await SatelliteTilePreloader.prefetchAndPrewarm(
       missingUrls,
       concurrency: 12,
+      isCancelled: () => _epoch != currentEpoch,
       onProgress: (completed, total) {
         if (_epoch != currentEpoch) return;
         final progress = (completed / total).clamp(0.0, 1.0);

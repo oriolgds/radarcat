@@ -59,9 +59,23 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
-      enableDrag: true,
+      enableDrag: false,
       useSafeArea: true,
-      builder: (context) => const LayerControlPanel(),
+      builder: (context) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.78,
+          minChildSize: 0.35,
+          maxChildSize: 0.90,
+          snap: true,
+          snapSizes: const [0.78],
+          builder: (context, scrollController) {
+            return LayerControlPanel(
+              scrollController: scrollController,
+              onClose: () => Navigator.of(context).pop(),
+            );
+          },
+        );
+      },
     );
   }
 

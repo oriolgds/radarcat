@@ -11,6 +11,8 @@ class XemaStation {
   final String municipality;
   final String comarca;
   final String status;
+  final double? currentTemperature;
+  final double? currentPrecipitation;
 
   const XemaStation({
     required this.code,
@@ -21,9 +23,37 @@ class XemaStation {
     this.municipality = '',
     this.comarca = '',
     this.status = 'Operativa',
+    this.currentTemperature,
+    this.currentPrecipitation,
   });
 
   LatLng get coordinates => LatLng(lat, lon);
+
+  XemaStation copyWith({
+    String? code,
+    String? name,
+    double? lat,
+    double? lon,
+    double? altitude,
+    String? municipality,
+    String? comarca,
+    String? status,
+    double? currentTemperature,
+    double? currentPrecipitation,
+  }) {
+    return XemaStation(
+      code: code ?? this.code,
+      name: name ?? this.name,
+      lat: lat ?? this.lat,
+      lon: lon ?? this.lon,
+      altitude: altitude ?? this.altitude,
+      municipality: municipality ?? this.municipality,
+      comarca: comarca ?? this.comarca,
+      status: status ?? this.status,
+      currentTemperature: currentTemperature ?? this.currentTemperature,
+      currentPrecipitation: currentPrecipitation ?? this.currentPrecipitation,
+    );
+  }
 
   factory XemaStation.fromJson(Map<String, dynamic> json) {
     final coords = json['coordenades'] as Map<String, dynamic>? ?? {};
@@ -45,6 +75,10 @@ class XemaStation {
       municipality: (mun['nom'] ?? json['municipality'] ?? '').toString(),
       comarca: (com['nom'] ?? json['comarca'] ?? '').toString(),
       status: (json['estat'] ?? json['status'] ?? 'Operativa').toString(),
+      currentTemperature: (json['currentTemperature'] as num?)?.toDouble() ??
+          (json['temperatura'] as num?)?.toDouble(),
+      currentPrecipitation: (json['currentPrecipitation'] as num?)?.toDouble() ??
+          (json['precipitacio'] as num?)?.toDouble(),
     );
   }
 
@@ -57,6 +91,8 @@ class XemaStation {
     'municipality': municipality,
     'comarca': comarca,
     'status': status,
+    'currentTemperature': currentTemperature,
+    'currentPrecipitation': currentPrecipitation,
   };
 }
 

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/entities/xema_entities.dart';
+import '../providers/favorites_providers.dart';
 import '../providers/xema_providers.dart';
 import '../widgets/cupertino_glass.dart';
 
@@ -193,10 +195,79 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                                   ),
                                 ),
 
-                                // Actions: Refresh & Close
+                                // Actions: Favorite, Refresh & Close
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    Builder(
+                                      builder: (context) {
+                                        final favoritesAsync = ref.watch(favoritesStreamProvider);
+                                        final favoritesController = ref.read(favoritesControllerProvider);
+                                        final isFavorite = favoritesAsync.value?.any(
+                                              (f) =>
+                                                  (f.latitude - widget.station.lat).abs() < 0.005 &&
+                                                  (f.longitude - widget.station.lon).abs() < 0.005,
+                                            ) ==
+                                            true;
+
+                                        return CupertinoCrystalPill(
+                                          padding: const EdgeInsets.all(6),
+                                          borderRadius: 10,
+                                          backgroundColor: isFavorite
+                                              ? const Color(0xFFF5A623).withValues(alpha: 0.22)
+                                              : Colors.white.withValues(alpha: 0.08),
+                                          borderColor: isFavorite
+                                              ? const Color(0xFFF5A623).withValues(alpha: 0.5)
+                                              : Colors.white.withValues(alpha: 0.16),
+                                          glowColor: isFavorite ? const Color(0xFFF5A623) : null,
+                                          onTap: () async {
+                                            HapticFeedback.lightImpact();
+                                            final added = await favoritesController.toggleFavorite(
+                                              name: widget.station.name,
+                                              displayName: widget.station.name,
+                                              latitude: widget.station.lat,
+                                              longitude: widget.station.lon,
+                                            );
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(
+                                                  backgroundColor: const Color(0xF218202A),
+                                                  content: Text(
+                                                    added
+                                                        ? 'Afegit "${widget.station.name}" als preferits'
+                                                        : 'Eliminat "${widget.station.name}" dels preferits',
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                  duration: const Duration(seconds: 2),
+                                                  behavior: SnackBarBehavior.floating,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(14),
+                                                    side: const BorderSide(
+                                                      color: Colors.white24,
+                                                      width: 0.8,
+                                                    ),
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                          },
+                                          child: Icon(
+                                            isFavorite
+                                                ? CupertinoIcons.star_fill
+                                                : CupertinoIcons.star,
+                                            size: 15,
+                                            color: isFavorite
+                                                ? const Color(0xFFF5A623)
+                                                : Colors.white70,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(width: 6),
                                     CupertinoCrystalPill(
                                       padding: const EdgeInsets.all(6),
                                       borderRadius: 10,
@@ -852,11 +923,35 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
 
     return BarChart(
       BarChartData(
-        maxY: maxVal * 1.25,
+        maxY: (maxVal * 1.3).clamp(1.0, 200.0),
+        barTouchData: BarTouchData(
+          enabled: true,
+          touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => const Color(0xF0182438),
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltipMargin: 8,
+            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+              final hour = (group.x * 0.5).floor();
+              final min = ((group.x % 2) * 30).toInt();
+              final timeStr = '${hour.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
+              return BarTooltipItem(
+                '${rod.toY.toStringAsFixed(1)} mm\n$timeStr',
+                const TextStyle(
+                  color: Color(0xFF00D4FF),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 10.5,
+                ),
+              );
+            },
+          ),
+        ),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          getDrawingHorizontalLine: (val) => FlLine(color: Colors.white10, strokeWidth: 0.8),
+          getDrawingHorizontalLine: (val) =>
+              const FlLine(color: Colors.white10, strokeWidth: 0.8),
         ),
         titlesData: FlTitlesData(
           leftTitles: AxisTitles(
@@ -872,7 +967,7 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              interval: 6, // Every 3 hours (6 intervals of 30 min)
+              interval: 12, // Every 6 hours (12 semi-hourly intervals)
               getTitlesWidget: (val, meta) {
                 final hour = (val.toInt() * 0.5).floor();
                 return Padding(
@@ -899,29 +994,85 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
       return const Center(child: Text('Sense dades de temperatura', style: TextStyle(color: Colors.white54)));
     }
 
+    // Determine actual temperature range dynamically
+    var minT = temps.isNotEmpty ? temps.reduce(math.min) : 0.0;
+    var maxT = temps.isNotEmpty ? temps.reduce(math.max) : 30.0;
+    if (minT == maxT) {
+      minT -= 2.0;
+      maxT += 2.0;
+    }
+    final tPadding = math.max(1.5, (maxT - minT) * 0.15);
+    final tempMinY = (minT - tPadding).floorToDouble();
+    final tempMaxY = (maxT + tPadding).ceilToDouble();
+    final tempSpan = (tempMaxY - tempMinY).clamp(1.0, 100.0);
+
     final tempSpots = <FlSpot>[];
     for (var i = 0; i < temps.length; i++) {
       tempSpots.add(FlSpot(i.toDouble(), temps[i]));
     }
 
+    // Map humidity (0% - 100%) proportionally into the temperature vertical coordinate space
     final humSpots = <FlSpot>[];
     for (var i = 0; i < hums.length; i++) {
-      // Scale humidity (0-100) into chart range
-      humSpots.add(FlSpot(i.toDouble(), hums[i]));
+      final normalizedHum = tempMinY + (hums[i].clamp(0.0, 100.0) / 100.0) * tempSpan;
+      humSpots.add(FlSpot(i.toDouble(), normalizedHum));
     }
 
     return LineChart(
       LineChartData(
+        minY: tempMinY,
+        maxY: tempMaxY,
+        lineTouchData: LineTouchData(
+          enabled: true,
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => const Color(0xF0182438),
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltipMargin: 8,
+            getTooltipItems: (touchedSpots) {
+              return touchedSpots.map((spot) {
+                final isTemp = spot.barIndex == 0;
+                final hour = (spot.x * 0.5).floor();
+                final min = ((spot.x % 2) * 30).toInt();
+                final timeStr = '${hour.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
+                if (isTemp) {
+                  return LineTooltipItem(
+                    '${spot.y.toStringAsFixed(1)}°C\n$timeStr',
+                    const TextStyle(
+                      color: Color(0xFFFF9500),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10.5,
+                    ),
+                  );
+                } else {
+                  // Invert back normalized humidity to percentage
+                  final origHum = ((spot.y - tempMinY) / tempSpan * 100.0).clamp(0.0, 100.0);
+                  return LineTooltipItem(
+                    '${origHum.round()}%\n$timeStr',
+                    const TextStyle(
+                      color: Color(0xFF5AC8FA),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 10.5,
+                    ),
+                  );
+                }
+              }).toList();
+            },
+          ),
+        ),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          getDrawingHorizontalLine: (val) => FlLine(color: Colors.white10, strokeWidth: 0.8),
+          getDrawingHorizontalLine: (val) =>
+              const FlLine(color: Colors.white10, strokeWidth: 0.8),
         ),
         titlesData: FlTitlesData(
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 32,
+              interval: math.max(1.0, ((tempMaxY - tempMinY) / 4).roundToDouble()),
               getTitlesWidget: (val, meta) => Text(
                 '${val.toInt()}°',
                 style: const TextStyle(fontSize: 10, color: Color(0xFFFF9500)),
@@ -932,16 +1083,20 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 32,
-              getTitlesWidget: (val, meta) => Text(
-                '${val.toInt()}%',
-                style: const TextStyle(fontSize: 10, color: Color(0xFF5AC8FA)),
-              ),
+              interval: math.max(1.0, ((tempMaxY - tempMinY) / 4).roundToDouble()),
+              getTitlesWidget: (val, meta) {
+                final humPercent = ((val - tempMinY) / tempSpan * 100.0).clamp(0.0, 100.0).round();
+                return Text(
+                  '$humPercent%',
+                  style: const TextStyle(fontSize: 10, color: Color(0xFF5AC8FA)),
+                );
+              },
             ),
           ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              interval: 6,
+              interval: 12, // Every 6 hours
               getTitlesWidget: (val, meta) {
                 final hour = (val.toInt() * 0.5).floor();
                 return Padding(
@@ -961,6 +1116,7 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           LineChartBarData(
             spots: tempSpots,
             isCurved: true,
+            curveSmoothness: 0.25,
             color: const Color(0xFFFF9500),
             barWidth: 2.5,
             dotData: const FlDotData(show: false),
@@ -968,6 +1124,7 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           LineChartBarData(
             spots: humSpots,
             isCurved: true,
+            curveSmoothness: 0.25,
             color: const Color(0xFF5AC8FA),
             barWidth: 1.8,
             dashArray: [4, 4],
@@ -990,10 +1147,36 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
 
     return LineChart(
       LineChartData(
+        lineTouchData: LineTouchData(
+          enabled: true,
+          touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => const Color(0xF0182438),
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltipMargin: 8,
+            getTooltipItems: (touchedSpots) {
+              return touchedSpots.map((spot) {
+                final hour = (spot.x * 0.5).floor();
+                final min = ((spot.x % 2) * 30).toInt();
+                final timeStr = '${hour.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
+                return LineTooltipItem(
+                  '${spot.y.toStringAsFixed(1)} km/h\n$timeStr',
+                  const TextStyle(
+                    color: Color(0xFFAF52DE),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10.5,
+                  ),
+                );
+              }).toList();
+            },
+          ),
+        ),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
-          getDrawingHorizontalLine: (val) => FlLine(color: Colors.white10, strokeWidth: 0.8),
+          getDrawingHorizontalLine: (val) =>
+              const FlLine(color: Colors.white10, strokeWidth: 0.8),
         ),
         titlesData: FlTitlesData(
           leftTitles: AxisTitles(
@@ -1009,7 +1192,7 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              interval: 6,
+              interval: 12, // Every 6 hours
               getTitlesWidget: (val, meta) {
                 final hour = (val.toInt() * 0.5).floor();
                 return Padding(
@@ -1030,6 +1213,7 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           LineChartBarData(
             spots: spots,
             isCurved: true,
+            curveSmoothness: 0.25,
             color: const Color(0xFFAF52DE),
             barWidth: 2.2,
             dotData: const FlDotData(show: false),

@@ -115,6 +115,20 @@ class MeteocatXemaRemoteDataSource {
           }
         }
       }
+
+      // 3. Attach latest temperature and precipitation into each station
+      for (var i = 0; i < stations.length; i++) {
+        final st = stations[i];
+        final obs = latestObs[st.code];
+        if (obs != null) {
+          final temp = (obs['temperatura'] as num?)?.toDouble();
+          final precip = (obs['precipitacio'] as num?)?.toDouble();
+          stations[i] = st.copyWith(
+            currentTemperature: temp,
+            currentPrecipitation: precip,
+          );
+        }
+      }
     } catch (_) {}
 
     return (stations: stations, latestObservations: latestObs);
