@@ -100,7 +100,8 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
         // Fluidly drive the expansion progress (0.0 to 1.0) directly by upward scroll distance
         if (_isDraggingInteractive && _activeInteractiveRoute != null) {
           final screenHeight = MediaQuery.sizeOf(context).height;
-          final progress = (delta / (screenHeight * 0.38)).clamp(0.0, 1.0);
+          final maxDistance = (screenHeight * 0.35).clamp(220.0, 450.0);
+          final progress = (delta / maxDistance).clamp(0.0, 1.0);
           _activeInteractiveRoute?.controller?.value = progress;
         }
       },
@@ -113,20 +114,20 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
           final velocity = details.primaryVelocity ?? 0.0;
           final currentVal = route.controller?.value ?? 0.0;
 
-          // If flinging upward or past 28% threshold, snap to full screen
-          if (velocity < -220 || currentVal > 0.28) {
+          // If flinging upward or past 25% threshold, snap to full screen
+          if (velocity < -180 || currentVal > 0.25) {
             HapticFeedback.lightImpact();
             route.controller?.animateTo(
               1.0,
-              duration: const Duration(milliseconds: 320),
+              duration: const Duration(milliseconds: 300),
               curve: const Cubic(0.16, 1.0, 0.3, 1.0),
             );
           } else {
             // Otherwise spring back down to dock and dismiss route
-            route.controller?.animateBack(
+            route.controller?.animateTo(
               0.0,
               duration: const Duration(milliseconds: 220),
-              curve: Curves.easeInCubic,
+              curve: Curves.easeOutCubic,
             ).then((_) {
               if (mounted && Navigator.of(context).canPop()) {
                 Navigator.of(context).pop();
@@ -691,28 +692,8 @@ class _PrecipLineChart extends StatelessWidget {
         maxX: (series.length - 1).toDouble(),
         minY: 0,
         maxY: maxY,
-        lineTouchData: LineTouchData(
-          enabled: true,
-          touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => const Color(0xF0182438),
-            fitInsideHorizontally: true,
-            fitInsideVertically: true,
-            getTooltipItems: (touchedSpots) {
-              return touchedSpots.map((spot) {
-                final idx = spot.spotIndex;
-                final time = idx < series.length ? (series[idx].time as DateTime) : null;
-                final timeStr = time != null ? DateFormat('HH:mm').format(time) : '';
-                return LineTooltipItem(
-                  '${spot.y.toStringAsFixed(1)} mm\n$timeStr',
-                  const TextStyle(
-                    color: Color(0xFF00D4FF),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 10,
-                  ),
-                );
-              }).toList();
-            },
-          ),
+        lineTouchData: const LineTouchData(
+          enabled: false,
         ),
         gridData: FlGridData(
           show: true,

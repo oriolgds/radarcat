@@ -1761,12 +1761,6 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-      reverseCurve: Curves.easeInCubic,
-    );
-
     final screenSize = MediaQuery.sizeOf(context);
     final targetRect = Rect.fromLTWH(0, 0, screenSize.width, screenSize.height);
     final startRect = sourceRect ??
@@ -1778,9 +1772,12 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
         );
 
     return AnimatedBuilder(
-      animation: curved,
+      animation: animation,
       builder: (context, _) {
-        final t = curved.value;
+        final val = animation.value.clamp(0.0, 1.0);
+        final t = (isInteractive && (_controller?.isAnimating != true))
+            ? val
+            : const Cubic(0.16, 1.0, 0.3, 1.0).transform(val);
         final currentRect = Rect.lerp(startRect, targetRect, t)!;
         final currentRadius = lerpDouble(24.0, 0.0, t) ?? 0.0;
         final fade = t.clamp(0.0, 1.0);
