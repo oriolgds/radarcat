@@ -1780,7 +1780,7 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
             : const Cubic(0.16, 1.0, 0.3, 1.0).transform(val);
         final currentRect = Rect.lerp(startRect, targetRect, t)!;
         final currentRadius = lerpDouble(24.0, 0.0, t) ?? 0.0;
-        final fade = t.clamp(0.0, 1.0);
+        final fade = (t * 3.5).clamp(0.25, 1.0);
 
         return Stack(
           children: [
