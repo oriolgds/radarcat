@@ -87,6 +87,7 @@ class StationDetailView extends ConsumerStatefulWidget {
 class StationDetailViewState extends ConsumerState<StationDetailView> {
   int _selectedChartTab = 0; // 0: Precipitació, 1: Temp & Humitat, 2: Vent
   late Future<XemaStationDetails> _detailsFuture;
+  int? _lastTouchedSpotIndex;
 
   @override
   void initState() {
@@ -1092,8 +1093,14 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
         barTouchData: BarTouchData(
           enabled: true,
           touchCallback: (event, response) {
-            if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
-              if (response != null && response.spot != null) {
+            if (response == null || response.spot == null) {
+              _lastTouchedSpotIndex = null;
+              return;
+            }
+            final spotIndex = response.spot!.touchedBarGroupIndex;
+            if (spotIndex != _lastTouchedSpotIndex) {
+              _lastTouchedSpotIndex = spotIndex;
+              if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
                 HapticFeedback.selectionClick();
               }
             }
@@ -1221,8 +1228,14 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
         lineTouchData: LineTouchData(
           enabled: true,
           touchCallback: (event, response) {
-            if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
-              if (response != null && response.lineBarSpots != null && response.lineBarSpots!.isNotEmpty) {
+            if (response == null || response.lineBarSpots == null || response.lineBarSpots!.isEmpty) {
+              _lastTouchedSpotIndex = null;
+              return;
+            }
+            final spotIndex = response.lineBarSpots!.first.spotIndex;
+            if (spotIndex != _lastTouchedSpotIndex) {
+              _lastTouchedSpotIndex = spotIndex;
+              if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
                 HapticFeedback.selectionClick();
               }
             }
@@ -1407,8 +1420,14 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
         lineTouchData: LineTouchData(
           enabled: true,
           touchCallback: (event, response) {
-            if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
-              if (response != null && response.lineBarSpots != null && response.lineBarSpots!.isNotEmpty) {
+            if (response == null || response.lineBarSpots == null || response.lineBarSpots!.isEmpty) {
+              _lastTouchedSpotIndex = null;
+              return;
+            }
+            final spotIndex = response.lineBarSpots!.first.spotIndex;
+            if (spotIndex != _lastTouchedSpotIndex) {
+              _lastTouchedSpotIndex = spotIndex;
+              if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
                 HapticFeedback.selectionClick();
               }
             }

@@ -995,11 +995,6 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
               ),
             ),
           ),
-
-          const SizedBox(height: 6),
-
-          // Timeline Player Controls (rock-solid, zero translation)
-          const TimelinePlayerControls(),
         ],
       ),
     );
@@ -1063,93 +1058,98 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     final collapsedMarginBottom = 12.0 + mq.padding.bottom;
 
     final isModalVisible = hasActivePrecip || _entranceController.value > 0.001;
+    const timelineDockHeight = 84.0;
+    final upperModalBottomMargin = collapsedMarginBottom + timelineDockHeight + 10.0;
 
-    // 1. If modal is completely closed and inactive, render compact floating player dock directly
-    if (!isModalVisible) {
-      return Align(
-        alignment: Alignment.bottomCenter,
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.only(
-              left: collapsedMarginLeft,
-              right: collapsedMarginRight,
-              bottom: 12,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: widget.useLateralLayout ? 640 : double.infinity,
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // 1. Permanent Fixed Timeline Player Dock (Zero animation, rock-solid)
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: collapsedMarginLeft,
+                right: collapsedMarginRight,
+                bottom: 12,
               ),
-              child: CupertinoGlassContainer(
-                borderRadius: 24,
-                blurSigma: 12,
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                backgroundColor: const Color(0x60141E2B),
-                child: const TimelinePlayerControls(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: widget.useLateralLayout ? 640 : double.infinity,
+                ),
+                child: const CupertinoGlassContainer(
+                  borderRadius: 24,
+                  blurSigma: 12,
+                  padding: EdgeInsets.fromLTRB(14, 12, 14, 10),
+                  backgroundColor: Color(0x60141E2B),
+                  child: TimelinePlayerControls(),
+                ),
               ),
             ),
           ),
         ),
-      );
-    }
 
-    // 2. Active Precipitation Point -> Morphing Full-Screen Station Sheet with Entrance Animation
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final totalHeight = constraints.maxHeight.isFinite
-            ? constraints.maxHeight
-            : mq.size.height;
+        // 2. Active Precipitation Point -> Independent Upper Modal Card
+        if (isModalVisible)
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final totalHeight = constraints.maxHeight.isFinite
+                    ? constraints.maxHeight
+                    : mq.size.height;
 
-        return AnimatedBuilder(
-          animation: Listenable.merge([
-            _expandController,
-            _entranceController,
-            _heightController,
-          ]),
-          builder: (context, _) {
-            final t = _expandController.value;
-            final entranceT = const Cubic(0.16, 1.0, 0.3, 1.0)
-                .transform(_entranceController.value);
-            final entranceOpacity = entranceT.clamp(0.0, 1.0);
+                return AnimatedBuilder(
+                  animation: Listenable.merge([
+                    _expandController,
+                    _entranceController,
+                    _heightController,
+                  ]),
+                  builder: (context, _) {
+                    final t = _expandController.value;
+                    final entranceT = const Cubic(0.16, 1.0, 0.3, 1.0)
+                        .transform(_entranceController.value);
+                    final entranceOpacity = entranceT.clamp(0.0, 1.0);
 
-            final hasChart = effectiveState.result != null &&
-                effectiveState.result!.series.isNotEmpty;
-            final targetLoadedHeight = hasChart ? 328.0 : 240.0;
-            const loadingHeight = 224.0;
-            const dockHeight = 96.0;
+                    final hasChart = effectiveState.result != null &&
+                        effectiveState.result!.series.isNotEmpty;
+                    final targetLoadedHeight = hasChart ? 245.0 : 160.0;
+                    const loadingHeight = 150.0;
+                    const dockHeight = 60.0;
 
-            final heightT = const Cubic(0.16, 1.0, 0.3, 1.0)
-                .transform(_heightController.value);
-            final targetHeight =
-                lerpDouble(loadingHeight, targetLoadedHeight, heightT)!;
-            final collapsedHeight =
-                lerpDouble(dockHeight, targetHeight, entranceT)!;
-            final collapsedTop = (totalHeight -
-                    collapsedHeight -
-                    collapsedMarginBottom)
-                .clamp(0.0, totalHeight);
-            final travelDistance = (totalHeight - targetHeight - collapsedMarginBottom).clamp(0.0, totalHeight);
+                    final heightT = const Cubic(0.16, 1.0, 0.3, 1.0)
+                        .transform(_heightController.value);
+                    final targetHeight =
+                        lerpDouble(loadingHeight, targetLoadedHeight, heightT)!;
+                    final collapsedHeight =
+                        lerpDouble(dockHeight, targetHeight, entranceT)!;
+                    final collapsedTop = (totalHeight -
+                            collapsedHeight -
+                            upperModalBottomMargin)
+                        .clamp(0.0, totalHeight);
+                    final travelDistance = (totalHeight - targetHeight - upperModalBottomMargin).clamp(0.0, totalHeight);
 
-            final currentTop = lerpDouble(collapsedTop, 0.0, t)!;
-            final currentLeft = lerpDouble(collapsedMarginLeft, 0.0, t)!;
-            final currentRight = lerpDouble(collapsedMarginRight, 0.0, t)!;
-            final currentBottom = lerpDouble(collapsedMarginBottom, 0.0, t)!;
-            final currentRadius = lerpDouble(24.0, 0.0, t)!;
-            final topPadding = lerpDouble(8.0, mq.padding.top + 6.0, t)!;
+                    final currentTop = lerpDouble(collapsedTop, 0.0, t)!;
+                    final currentLeft = lerpDouble(collapsedMarginLeft, 0.0, t)!;
+                    final currentRight = lerpDouble(collapsedMarginRight, 0.0, t)!;
+                    final currentBottom = lerpDouble(upperModalBottomMargin, 0.0, t)!;
+                    final currentRadius = lerpDouble(24.0, 0.0, t)!;
+                    final topPadding = lerpDouble(8.0, mq.padding.top + 6.0, t)!;
 
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Scrim backdrop when pulling up or expanded
-                if (t > 0.01)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _animateToCollapsed,
-                      child: Container(
-                        color: Colors.black.withValues(alpha: 0.45 * t),
-                      ),
-                    ),
-                  ),
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Scrim backdrop when pulling up or expanded
+                        if (t > 0.01)
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _animateToCollapsed,
+                              child: Container(
+                                color: Colors.black.withValues(alpha: 0.45 * t),
+                              ),
+                            ),
+                          ),
 
                 // Liquid Crystal Expanding Modal Card (anchored at bottom, no jump)
                 Positioned(
@@ -1329,13 +1329,13 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                           is OverscrollNotification &&
                                                       notification
                                                               .overscroll <
-                                                          -6) {
+                                                          -45) {
                                                     _animateToCollapsed();
                                                   } else if (notification
                                                           is ScrollUpdateNotification &&
                                                       notification
                                                               .metrics.pixels <
-                                                          -20) {
+                                                          -70) {
                                                     _animateToCollapsed();
                                                   }
                                                   return false;
@@ -1377,8 +1377,11 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
           },
         );
       },
-    );
-  }
+    ),
+  ),
+],
+);
+}
 
   Widget _buildPinnedHeaderRow(
     BuildContext context,

@@ -357,6 +357,61 @@ void main() {
       expect(find.byType(StationDetailView), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'TimelinePlayerControls remains rendered and fixed when station card is active',
+    (tester) async {
+      final mockTimelineNotifier = MockTimelineNotifier(
+        TimelineState(
+          frames: frames,
+          currentIndex: 2,
+          isPlaying: false,
+        ),
+      );
+
+      final mockPrecipNotifier = MockPointPrecipNotifier(
+        PointPrecipitationState(
+          tappedPoint: const LatLng(41.47, 1.98),
+          locationName: 'Castellbisbal',
+          nearestStation: const XemaStation(
+            code: 'UG',
+            name: 'Castellbisbal',
+            lat: 41.47,
+            lon: 1.98,
+          ),
+          result: const PrecipPointResult(
+            point: LatLng(41.47, 1.98),
+            totalMm: 0.0,
+            incomplete: false,
+            series: [],
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            timelineProvider.overrideWith((ref) => mockTimelineNotifier),
+            pointPrecipitationProvider.overrideWith((ref) => mockPrecipNotifier),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, height: 800, child: TimelineSlider()),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Both the upper station card and the fixed bottom timeline controls are rendered
+      expect(find.text('Castellbisbal'), findsOneWidget);
+      expect(find.byType(TimelinePlayerControls), findsOneWidget);
+    },
+  );
 }
 
 
