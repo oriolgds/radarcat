@@ -1,8 +1,15 @@
+import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../providers/favorites_providers.dart';
+import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
+import '../providers/search_providers.dart';
+import '../screens/station_detail_screen.dart';
 import 'cupertino_glass.dart';
 import 'precip_bottom_sheet.dart';
 
@@ -190,8 +197,8 @@ class PredictionSliderTrackShape extends RoundedRectSliderTrackShape {
 }
 
 
-class TimelineSlider extends ConsumerWidget {
-  const TimelineSlider({super.key});
+class TimelinePlayerControls extends ConsumerWidget {
+  const TimelinePlayerControls({super.key});
 
   String _formatOffsetBadge({
     required bool isPrediction,
@@ -263,19 +270,9 @@ class TimelineSlider extends ConsumerWidget {
               ? 'Cercant dades...'
               : (state.errorMessage ?? 'Sense dades'));
 
-    return CupertinoGlassContainer(
-      borderRadius: 24,
-      blurSigma: 12,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      backgroundColor: const Color(0x60141E2B),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.bottomCenter,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const PrecipExtension(),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
 
             // Row 1: Header (Play/Pause button, Time & Context Badge, Live / Jump-to-Now button)
           Row(
@@ -595,12 +592,10 @@ class TimelineSlider extends ConsumerWidget {
                 ],
               ),
             ),
-        ],
-        ),
-      ),
-    );
-  }
-}
+          ],
+        );
+      }
+    }
 
 class _PulsingLiveDot extends StatefulWidget {
   const _PulsingLiveDot();
@@ -657,3 +652,1026 @@ class _PulsingLiveDotState extends State<_PulsingLiveDot>
     );
   }
 }
+
+/// Liquid Crystal Control Dock & Station Details Morph Sheet.
+///
+/// When in standard radar playback mode, renders the sleek floating crystal dock.
+/// When a location or weather station is tapped, provides an interactive 1:1 finger-tracked
+/// sheet expansion that smoothly pulls up and converts into the full Station Detail screen.
+class TimelineSlider extends ConsumerStatefulWidget {
+  final bool useLateralLayout;
+  final bool isLayerPanelOpen;
+
+  const TimelineSlider({
+    super.key,
+    this.useLateralLayout = false,
+    this.isLayerPanelOpen = false,
+  });
+
+  @override
+  ConsumerState<TimelineSlider> createState() => _TimelineSliderState();
+}
+
+class _TimelineSliderState extends ConsumerState<TimelineSlider>
+    with TickerProviderStateMixin {
+  late final AnimationController _expandController;
+  late final AnimationController _entranceController;
+  late final AnimationController _heightController;
+  late final ScrollController _detailScrollController;
+
+  PointPrecipitationState? _lastKnownPrecipState;
+  bool _isClosing = false;
+  double _dragStartY = 0.0;
+  double _dragStartValue = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _expandController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+      reverseDuration: const Duration(milliseconds: 240),
+    );
+    _heightController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+    );
+    _detailScrollController = ScrollController();
+
+    // Preserve open state if mounted with active precipitation point
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final initialPrecip = ref.read(pointPrecipitationProvider);
+      final hasInitial = initialPrecip.isLoading ||
+          initialPrecip.result != null ||
+          initialPrecip.errorMessage != null;
+      if (hasInitial) {
+        _entranceController.value = 1.0;
+        if (initialPrecip.result != null) {
+          _heightController.value = 1.0;
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _expandController.dispose();
+    _entranceController.dispose();
+    _heightController.dispose();
+    _detailScrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _dismissSheet() async {
+    if (_isClosing) return;
+    _isClosing = true;
+    HapticFeedback.lightImpact();
+    if (_expandController.value > 0.05) {
+      await _expandController.animateTo(
+        0.0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    await _entranceController.reverse();
+    if (mounted) {
+      ref.read(pointPrecipitationProvider.notifier).clear();
+      ref.read(searchProvider.notifier).clearSearch();
+      _lastKnownPrecipState = null;
+    }
+    _isClosing = false;
+  }
+
+  void _animateToExpanded() {
+    HapticFeedback.lightImpact();
+    _expandController.animateTo(
+      1.0,
+      duration: const Duration(milliseconds: 320),
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+    );
+  }
+
+  void _animateToCollapsed() {
+    HapticFeedback.lightImpact();
+    _expandController.animateTo(
+      0.0,
+      duration: const Duration(milliseconds: 280),
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+    );
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    _dragStartY = details.globalPosition.dy;
+    _dragStartValue = _expandController.value;
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, double travelDistance) {
+    if (travelDistance <= 0) return;
+    final deltaY = _dragStartY - details.globalPosition.dy;
+    final nextVal = (_dragStartValue + deltaY / travelDistance).clamp(0.0, 1.0);
+    _expandController.value = nextVal;
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0.0;
+    // Downward swipe on collapsed sheet dismisses it gracefully
+    if (_expandController.value <= 0.05 && velocity > 120) {
+      _dismissSheet();
+      return;
+    }
+    if (velocity < -120) {
+      _animateToExpanded();
+    } else if (velocity > 120) {
+      _animateToCollapsed();
+    } else if (_expandController.value > 0.35) {
+      _animateToExpanded();
+    } else {
+      _animateToCollapsed();
+    }
+  }
+
+  void _onDragCancel() {
+    if (_expandController.value > 0.40) {
+      _animateToExpanded();
+    } else {
+      _animateToCollapsed();
+    }
+  }
+
+  Widget _buildLoadingIndicator() {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            const Color(0xFF007AFF).withValues(alpha: 0.14),
+            const Color(0xFF00C7FF).withValues(alpha: 0.06),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFF00C7FF).withValues(alpha: 0.32),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF007AFF).withValues(alpha: 0.10),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.2,
+              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00D4FF)),
+            ),
+          ),
+          SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              'Consultant dades del radar...',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Color(0xFFE0F2FE),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.1,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorIndicator(String message) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFF453A).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: const Color(0xFFFF453A).withValues(alpha: 0.35),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            CupertinoIcons.exclamationmark_triangle_fill,
+            size: 14,
+            color: Color(0xFFFF6961),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFFFFB4AB),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactCardBody(
+    BuildContext context,
+    PointPrecipitationState state,
+    double travelDistance,
+  ) {
+    final hasResult = state.result != null;
+    final isLoading = state.isLoading;
+    final hasError = state.errorMessage != null;
+
+    return SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Dynamic Middle Section: Loading Capsule vs Summary + Chart
+          if (isLoading && !hasResult)
+            _buildLoadingIndicator()
+          else if (hasError && !hasResult)
+            _buildErrorIndicator(state.errorMessage!)
+          else if (hasResult) ...[
+            _buildSummaryRow(state),
+            const SizedBox(height: 4),
+            if (state.result!.series.isNotEmpty) ...[
+              SizedBox(
+                height: 54,
+                child: PrecipLineChart(series: state.result!.series),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                state.isRealStationData
+                    ? "Dades reals d'estació automàtica XEMA (Meteocat)"
+                    : "Estimació radar Meteocat (imatge cada 6 min)",
+                style: const TextStyle(
+                  fontSize: 9.5,
+                  color: Colors.white38,
+                ),
+              ),
+            ],
+            if (state.nearestStation != null) ...[
+              const SizedBox(height: 3),
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _animateToExpanded,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        CupertinoIcons.chevron_compact_up,
+                        size: 14,
+                        color: Colors.white.withValues(alpha: 0.45),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Llisca cap amunt per a més detalls',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -0.1,
+                          color: Colors.white.withValues(alpha: 0.55),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+
+          const SizedBox(height: 6),
+
+          // Timeline Player Controls
+          const TimelinePlayerControls(),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final precipState = ref.watch(pointPrecipitationProvider);
+    final hasActivePrecip = precipState.isLoading ||
+        precipState.result != null ||
+        precipState.errorMessage != null;
+
+    if (hasActivePrecip) {
+      _lastKnownPrecipState = precipState;
+    }
+
+    final effectiveState = hasActivePrecip
+        ? precipState
+        : (_lastKnownPrecipState ?? precipState);
+
+    ref.listen<PointPrecipitationState>(pointPrecipitationProvider, (prev, next) {
+      final hadPrecip = prev != null &&
+          (prev.isLoading || prev.result != null || prev.errorMessage != null);
+      final hasNow =
+          next.isLoading || next.result != null || next.errorMessage != null;
+
+      if (!hadPrecip && hasNow) {
+        _expandController.value = 0.0;
+        _entranceController.forward(from: 0.0);
+        if (next.result != null) {
+          _heightController.value = 1.0;
+        } else {
+          _heightController.value = 0.0;
+        }
+      } else if (hadPrecip && hasNow) {
+        if (prev.result == null && next.result != null) {
+          _heightController.animateTo(
+            1.0,
+            duration: const Duration(milliseconds: 340),
+            curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+          );
+        } else if (prev.result != null && next.result == null && next.isLoading) {
+          _heightController.animateTo(
+            0.0,
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      } else if (hadPrecip && !hasNow) {
+        if (!_isClosing && _entranceController.value > 0.0) {
+          _dismissSheet();
+        }
+      }
+    });
+
+    final mq = MediaQuery.of(context);
+    final collapsedMarginLeft = widget.useLateralLayout ? 92.0 : 14.0;
+    final collapsedMarginRight =
+        (widget.useLateralLayout && widget.isLayerPanelOpen) ? 370.0 : 14.0;
+    final collapsedMarginBottom = 12.0 + mq.padding.bottom;
+
+    final isModalVisible = hasActivePrecip || _entranceController.value > 0.001;
+
+    // 1. If modal is completely closed and inactive, render compact floating player dock directly
+    if (!isModalVisible) {
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: SafeArea(
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: collapsedMarginLeft,
+              right: collapsedMarginRight,
+              bottom: 12,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: widget.useLateralLayout ? 640 : double.infinity,
+              ),
+              child: CupertinoGlassContainer(
+                borderRadius: 24,
+                blurSigma: 12,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                backgroundColor: const Color(0x60141E2B),
+                child: const TimelinePlayerControls(),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 2. Active Precipitation Point -> Morphing Full-Screen Station Sheet with Entrance Animation
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final totalHeight = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : mq.size.height;
+
+        return AnimatedBuilder(
+          animation: Listenable.merge([
+            _expandController,
+            _entranceController,
+            _heightController,
+          ]),
+          builder: (context, _) {
+            final t = _expandController.value;
+            final entranceT = const Cubic(0.16, 1.0, 0.3, 1.0)
+                .transform(_entranceController.value);
+            final entranceY = (1.0 - entranceT) * 64.0;
+            final entranceOpacity = entranceT.clamp(0.0, 1.0);
+            final entranceScale = lerpDouble(0.96, 1.0, entranceT)!;
+
+            final hasChart = effectiveState.result != null &&
+                effectiveState.result!.series.isNotEmpty;
+            final targetLoadedHeight = hasChart ? 328.0 : 240.0;
+            const loadingHeight = 216.0;
+
+            final heightT = const Cubic(0.16, 1.0, 0.3, 1.0)
+                .transform(_heightController.value);
+            final collapsedHeight =
+                lerpDouble(loadingHeight, targetLoadedHeight, heightT)!;
+            final collapsedTop = (totalHeight -
+                    collapsedHeight -
+                    collapsedMarginBottom)
+                .clamp(0.0, totalHeight);
+            final travelDistance = collapsedTop;
+
+            final currentTop = lerpDouble(collapsedTop, 0.0, t)!;
+            final currentLeft = lerpDouble(collapsedMarginLeft, 0.0, t)!;
+            final currentRight = lerpDouble(collapsedMarginRight, 0.0, t)!;
+            final currentBottom = lerpDouble(collapsedMarginBottom, 0.0, t)!;
+            final currentRadius = lerpDouble(24.0, 0.0, t)!;
+            final topPadding = lerpDouble(8.0, mq.padding.top + 6.0, t)!;
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Compact dock fading out smoothly while modal enters
+                if (_entranceController.value < 0.999 && t < 0.05)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SafeArea(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          left: collapsedMarginLeft,
+                          right: collapsedMarginRight,
+                          bottom: 12,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth:
+                                widget.useLateralLayout ? 640 : double.infinity,
+                          ),
+                          child: Opacity(
+                            opacity: (1.0 - entranceT).clamp(0.0, 1.0),
+                            child: CupertinoGlassContainer(
+                              borderRadius: 24,
+                              blurSigma: 12,
+                              padding:
+                                  const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                              backgroundColor: const Color(0x60141E2B),
+                              child: const TimelinePlayerControls(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                // Scrim backdrop when pulling up or expanded
+                if (t > 0.01)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _animateToCollapsed,
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.45 * t),
+                      ),
+                    ),
+                  ),
+
+                // Liquid Crystal Expanding Modal Card with Entrance Transform
+                Positioned(
+                  top: currentTop,
+                  left: currentLeft,
+                  right: currentRight,
+                  bottom: currentBottom,
+                  child: Transform.translate(
+                    offset: Offset(0, entranceY),
+                    child: Transform.scale(
+                      scale: entranceScale,
+                      alignment: Alignment.bottomCenter,
+                      child: Opacity(
+                        opacity: entranceOpacity,
+                        child: RepaintBoundary(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: t < 0.5
+                                  ? Color.lerp(
+                                      const Color(0x60141E2B),
+                                      const Color(0xFF142032),
+                                      t * 2,
+                                    )
+                                  : null,
+                              gradient: t >= 0.5
+                                  ? LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Color.lerp(
+                                          const Color(0xFF18283E),
+                                          const Color(0xFF142032),
+                                          (t - 0.5) * 2,
+                                        )!,
+                                        Color.lerp(
+                                          const Color(0xFF101C2B),
+                                          const Color(0xFF0C131D),
+                                          (t - 0.5) * 2,
+                                        )!,
+                                        Color.lerp(
+                                          const Color(0xFF0A121C),
+                                          const Color(0xFF080D14),
+                                          (t - 0.5) * 2,
+                                        )!,
+                                      ],
+                                    )
+                                  : null,
+                              borderRadius:
+                                  BorderRadius.circular(currentRadius),
+                              border: Border.all(
+                                color: Colors.white.withValues(
+                                  alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
+                                ),
+                                width: 0.8,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black
+                                      .withValues(alpha: 0.5 * (1.0 - t * 0.4)),
+                                  blurRadius: lerpDouble(24.0, 0.0, t)!,
+                                  offset: Offset(0, lerpDouble(8.0, 0.0, t)!),
+                                ),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(currentRadius),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(
+                                  sigmaX: lerpDouble(16.0, 0.0, t)!,
+                                  sigmaY: lerpDouble(16.0, 0.0, t)!,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    // Pinned Top Drag Handle & Header Row
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.translucent,
+                                      onVerticalDragStart: _onDragStart,
+                                      onVerticalDragUpdate: (d) =>
+                                          _onDragUpdate(d, travelDistance),
+                                      onVerticalDragEnd: _onDragEnd,
+                                      onVerticalDragCancel: _onDragCancel,
+                                      child: Padding(
+                                        padding: EdgeInsets.fromLTRB(
+                                            14, topPadding, 14, 6),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            // Grab handle pill
+                                            Center(
+                                              child: Container(
+                                                width: 38,
+                                                height: 4.0,
+                                                margin: const EdgeInsets.only(
+                                                    bottom: 6),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.28),
+                                                  borderRadius:
+                                                      BorderRadius.circular(2.0),
+                                                ),
+                                              ),
+                                            ),
+
+                                            // Header Row: Gem + Titles + Action Pills
+                                            _buildPinnedHeaderRow(
+                                              context,
+                                              effectiveState,
+                                              t,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+
+                                    // Morphing Body: Compact Preview vs Full StationDetailView
+                                    Expanded(
+                                      child: Stack(
+                                        children: [
+                                          // 1. Compact View (Preview + Timeline Controls)
+                                          if (t < 0.30)
+                                            Positioned.fill(
+                                              child: Opacity(
+                                                opacity: ((0.30 - t) / 0.30)
+                                                    .clamp(0.0, 1.0),
+                                                child: GestureDetector(
+                                                  behavior: HitTestBehavior
+                                                      .translucent,
+                                                  onVerticalDragStart:
+                                                      _onDragStart,
+                                                  onVerticalDragUpdate: (d) =>
+                                                      _onDragUpdate(
+                                                          d, travelDistance),
+                                                  onVerticalDragEnd: _onDragEnd,
+                                                  onVerticalDragCancel:
+                                                      _onDragCancel,
+                                                  child:
+                                                      _buildCompactCardBody(
+                                                    context,
+                                                    effectiveState,
+                                                    travelDistance,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+
+                                          // 2. Full Station Detail View
+                                          if (t >= 0.20 &&
+                                              effectiveState.nearestStation !=
+                                                  null)
+                                            Positioned.fill(
+                                              child: Opacity(
+                                                opacity: ((t - 0.20) / 0.80)
+                                                    .clamp(0.0, 1.0),
+                                                child: NotificationListener<
+                                                    ScrollNotification>(
+                                                  onNotification:
+                                                      (notification) {
+                                                    if (notification
+                                                            is OverscrollNotification &&
+                                                        notification
+                                                                .overscroll <
+                                                            0) {
+                                                      _animateToCollapsed();
+                                                    } else if (notification
+                                                            is ScrollUpdateNotification &&
+                                                        notification
+                                                                .metrics.pixels <
+                                                            -15) {
+                                                      _animateToCollapsed();
+                                                    }
+                                                    return false;
+                                                  },
+                                                  child: StationDetailView(
+                                                    station: effectiveState
+                                                        .nearestStation!,
+                                                    distanceKm: effectiveState
+                                                        .stationDistanceKm,
+                                                    initialDetails:
+                                                        effectiveState
+                                                            .stationDetails,
+                                                    showHeader: false,
+                                                    scrollController:
+                                                        _detailScrollController,
+                                                    onClose:
+                                                        _animateToCollapsed,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildPinnedHeaderRow(
+    BuildContext context,
+    PointPrecipitationState state,
+    double t,
+  ) {
+    final favoritesAsync = ref.watch(favoritesStreamProvider);
+    final favoritesController = ref.read(favoritesControllerProvider);
+
+    final point = state.tappedPoint;
+    final isFavorite = point != null &&
+        favoritesAsync.value?.any(
+          (f) =>
+              (f.latitude - point.latitude).abs() < 0.005 &&
+              (f.longitude - point.longitude).abs() < 0.005,
+        ) == true;
+
+    final locationName = (state.locationName != null && state.locationName!.isNotEmpty)
+        ? state.locationName!
+        : 'Punt al mapa';
+
+    final totalMm = state.result != null
+        ? (state.result!.totalMm as num).toDouble()
+        : 0.0;
+    final hasRain = totalMm > 0.05;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Liquid Crystal Location Gem
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: hasRain
+                  ? const [Color(0x50007AFF), Color(0x200051B3)]
+                  : const [Color(0x35007AFF), Color(0x120051B3)],
+            ),
+            border: Border.all(
+              color: const Color(0x8060A5FA),
+              width: 0.8,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF007AFF).withValues(alpha: 0.25),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Center(
+            child: Icon(
+              hasRain ? CupertinoIcons.drop_fill : CupertinoIcons.location_fill,
+              color: const Color(0xFF60A5FA),
+              size: 15,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+
+        // Title and Station Subtitle
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                locationName,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  color: Colors.white,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1),
+              Text(
+                state.nearestStation != null
+                    ? 'Estació: ${state.nearestStation!.name}${state.stationDistanceKm != null && state.stationDistanceKm! > 0.1 ? ' (a ${state.stationDistanceKm!.toStringAsFixed(1)} km)' : ''}'
+                    : (point != null
+                        ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
+                        : 'Radar Meteocat'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white54,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+
+        // Action Buttons: Favorite, Chevron, Close
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (point != null)
+              CupertinoCrystalPill(
+                padding: const EdgeInsets.all(6),
+                borderRadius: 10,
+                backgroundColor: isFavorite
+                    ? const Color(0xFFF5A623).withValues(alpha: 0.22)
+                    : Colors.white.withValues(alpha: 0.08),
+                borderColor: isFavorite
+                    ? const Color(0xFFF5A623).withValues(alpha: 0.5)
+                    : Colors.white.withValues(alpha: 0.16),
+                glowColor: isFavorite ? const Color(0xFFF5A623) : null,
+                onTap: () async {
+                  HapticFeedback.lightImpact();
+                  String name;
+                  String displayName;
+                  if (state.locationName != null && state.locationName!.isNotEmpty) {
+                    name = state.locationName!;
+                    displayName = state.locationName!;
+                  } else {
+                    final searchUseCase = ref.read(searchLocationUseCaseProvider);
+                    final resolved = await searchUseCase.reverseGeocode(
+                      point.latitude,
+                      point.longitude,
+                    );
+                    name = resolved.name;
+                    displayName = resolved.displayName;
+                  }
+                  final added = await favoritesController.toggleFavorite(
+                    name: name,
+                    displayName: displayName,
+                    latitude: point.latitude,
+                    longitude: point.longitude,
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        backgroundColor: const Color(0xF218202A),
+                        content: Text(
+                          added
+                              ? 'Afegit "$name" als preferits'
+                              : 'Eliminat "$name" dels preferits',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        duration: const Duration(seconds: 2),
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: const BorderSide(
+                            color: Colors.white24,
+                            width: 0.8,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: Icon(
+                  isFavorite ? CupertinoIcons.star_fill : CupertinoIcons.star,
+                  size: 15,
+                  color: isFavorite ? const Color(0xFFF5A623) : Colors.white70,
+                ),
+              ),
+            const SizedBox(width: 6),
+
+            // Chevron Button: expands if collapsed, collapses if expanded
+            if (state.nearestStation != null) ...[
+              CupertinoCrystalPill(
+                padding: const EdgeInsets.all(6),
+                borderRadius: 10,
+                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                borderColor: Colors.white.withValues(alpha: 0.16),
+                onTap: () {
+                  if (t > 0.05) {
+                    _animateToCollapsed();
+                  } else {
+                    _animateToExpanded();
+                  }
+                },
+                child: Icon(
+                  t > 0.5 ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_up,
+                  size: 15,
+                  color: Colors.white70,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+
+            // Close button: collapses if expanded, dismisses with smooth exit animation if collapsed
+            CupertinoCrystalPill(
+              padding: const EdgeInsets.all(6),
+              borderRadius: 10,
+              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              borderColor: Colors.white.withValues(alpha: 0.16),
+              onTap: () {
+                if (t > 0.05) {
+                  _animateToCollapsed();
+                } else {
+                  _dismissSheet();
+                }
+              },
+              child: const Icon(
+                CupertinoIcons.xmark,
+                size: 15,
+                color: Colors.white70,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSummaryRow(PointPrecipitationState state) {
+    final totalMm = (state.result!.totalMm as num).toDouble();
+    final hasRain = totalMm > 0.05;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              totalMm.toStringAsFixed(1),
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: Color(0xFF00D4FF),
+              ),
+            ),
+            const SizedBox(width: 3),
+            const Text(
+              'mm',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.white70,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(width: 10),
+
+        // Live Weather Intensity Badge
+        CupertinoCrystalPill(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+          backgroundColor: hasRain
+              ? const Color(0xFF007AFF).withValues(alpha: 0.22)
+              : Colors.white.withValues(alpha: 0.08),
+          borderColor: hasRain
+              ? const Color(0xFF007AFF).withValues(alpha: 0.6)
+              : Colors.white.withValues(alpha: 0.14),
+          glowColor: hasRain ? const Color(0xFF007AFF) : null,
+          borderRadius: 8,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                hasRain
+                    ? CupertinoIcons.drop_fill
+                    : CupertinoIcons.cloud_sun_fill,
+                size: 12,
+                color: hasRain
+                    ? const Color(0xFF60A5FA)
+                    : Colors.white60,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                formatPrecipIntensity(totalMm),
+                style: TextStyle(
+                  color: hasRain
+                      ? const Color(0xFF90CAF9)
+                      : Colors.white70,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Spacer(),
+
+        // Real XEMA Badge
+        CupertinoCrystalPill(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          borderRadius: 7,
+          backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.18),
+          borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
+          child: Text(
+            state.isRealStationData ? 'Dades reals XEMA' : 'Estimació radar',
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF90CAF9),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+

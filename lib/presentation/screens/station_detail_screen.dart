@@ -14,7 +14,7 @@ import '../widgets/cupertino_glass.dart';
 
 /// Screen displaying comprehensive real-time and historical meteorological data
 /// from an official Meteocat XEMA weather station, adhering to Apple Liquid Crystal UI.
-class StationDetailScreen extends ConsumerStatefulWidget {
+class StationDetailScreen extends StatelessWidget {
   final XemaStation station;
   final double? distanceKm;
   final XemaStationDetails? initialDetails;
@@ -27,10 +27,62 @@ class StationDetailScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<StationDetailScreen> createState() => _StationDetailScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF142032),
+              Color(0xFF0C131D),
+              Color(0xFF080D14),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: StationDetailView(
+            station: station,
+            distanceKm: distanceKm,
+            initialDetails: initialDetails,
+            showHeader: true,
+            onClose: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
+/// Embeddable Station Detail View supporting standalone full-screen presentation
+/// or embedded morphing sheet rendering with external pinned headers.
+class StationDetailView extends ConsumerStatefulWidget {
+  final XemaStation station;
+  final double? distanceKm;
+  final XemaStationDetails? initialDetails;
+  final ScrollController? scrollController;
+  final bool showHeader;
+  final VoidCallback? onClose;
+  final VoidCallback? onRefresh;
+
+  const StationDetailView({
+    super.key,
+    required this.station,
+    this.distanceKm,
+    this.initialDetails,
+    this.scrollController,
+    this.showHeader = true,
+    this.onClose,
+    this.onRefresh,
+  });
+
+  @override
+  ConsumerState<StationDetailView> createState() => StationDetailViewState();
+}
+
+class StationDetailViewState extends ConsumerState<StationDetailView> {
   int _selectedChartTab = 0; // 0: Precipitació, 1: Temp & Humitat, 2: Vent
   late Future<XemaStationDetails> _detailsFuture;
 
@@ -38,6 +90,14 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
   void initState() {
     super.initState();
     _loadDetails();
+  }
+
+  @override
+  void didUpdateWidget(StationDetailView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.station.code != oldWidget.station.code) {
+      _loadDetails();
+    }
   }
 
   void _loadDetails({bool forceRefresh = false}) {
@@ -58,56 +118,47 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
             : 'A ${widget.distanceKm!.toStringAsFixed(1)} km del punt')
         : null;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF142032),
-              Color(0xFF0C131D),
-              Color(0xFF080D14),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: FutureBuilder<XemaStationDetails>(
-            future: _detailsFuture,
-            builder: (context, snapshot) {
-              final details = snapshot.data ?? widget.initialDetails;
-              final isLoading =
-                  snapshot.connectionState == ConnectionState.waiting &&
-                  details == null;
-              final totalMm = details?.summary.totalPrecipitationMm ?? 0.0;
-              final hasRain = totalMm > 0.05;
+    final scrollable = FutureBuilder<XemaStationDetails>(
+      future: _detailsFuture,
+      builder: (context, snapshot) {
+        final details = snapshot.data ?? widget.initialDetails;
+        final isLoading =
+            snapshot.connectionState == ConnectionState.waiting &&
+            details == null;
+        final totalMm = details?.summary.totalPrecipitationMm ?? 0.0;
+        final hasRain = totalMm > 0.05;
 
-              return CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  // A. Liquid Glass Top Navigation Header (Morph-aligned with bottom modal)
-                  SliverToBoxAdapter(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onVerticalDragUpdate: (dragDetails) {
-                        if (dragDetails.primaryDelta != null &&
-                            dragDetails.primaryDelta! > 8) {
-                          Navigator.of(context).maybePop();
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Pull-down indicator pill
-                            Center(
-                              child: Container(
-                                width: 38,
-                                height: 4.5,
-                                margin:
-                                    const EdgeInsets.only(top: 4, bottom: 10),
+        return CustomScrollView(
+          controller: widget.scrollController,
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            if (widget.showHeader)
+              // A. Liquid Glass Top Navigation Header (Morph-aligned with bottom modal)
+              SliverToBoxAdapter(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onVerticalDragUpdate: (dragDetails) {
+                    if (dragDetails.primaryDelta != null &&
+                        dragDetails.primaryDelta! > 8) {
+                      if (widget.onClose != null) {
+                        widget.onClose!();
+                      } else {
+                        Navigator.of(context).maybePop();
+                      }
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Pull-down indicator pill
+                        Center(
+                          child: Container(
+                            width: 38,
+                            height: 4.5,
+                            margin:
+                                const EdgeInsets.only(top: 4, bottom: 10),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.28),
                                   borderRadius: BorderRadius.circular(2.5),
@@ -295,8 +346,13 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                                           Colors.white.withValues(alpha: 0.08),
                                       borderColor:
                                           Colors.white.withValues(alpha: 0.16),
-                                      onTap: () =>
-                                          Navigator.of(context).pop(),
+                                      onTap: () {
+                                        if (widget.onClose != null) {
+                                          widget.onClose!();
+                                        } else {
+                                          Navigator.of(context).pop();
+                                        }
+                                      },
                                       child: const Icon(
                                         CupertinoIcons.xmark,
                                         size: 15,
@@ -412,20 +468,6 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                               ],
                             ),
 
-                            // Specular hairline separator
-                            Container(
-                              height: 0.8,
-                              margin: const EdgeInsets.only(top: 10),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.white.withValues(alpha: 0.02),
-                                    Colors.white.withValues(alpha: 0.22),
-                                    Colors.white.withValues(alpha: 0.02),
-                                  ],
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -544,12 +586,18 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                               _buildChartSegmentedControl(),
                               const SizedBox(height: 14),
                               RepaintBoundary(
-                                child: CupertinoGlassContainer(
-                                  borderRadius: 20,
+                                child: Container(
                                   padding: const EdgeInsets.all(16),
-                                  backgroundColor: const Color(0x35192636),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x35192636),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.12),
+                                      width: 0.8,
+                                    ),
+                                  ),
                                   child: SizedBox(
-                                    height: 220,
+                                    height: 224,
                                     child: _buildSelectedChart(details),
                                   ),
                                 ),
@@ -604,42 +652,147 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                   ],
                 );
               },
+            );
+
+    if (widget.showHeader) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xFF142032),
+                Color(0xFF0C131D),
+                Color(0xFF080D14),
+              ],
             ),
+          ),
+          child: SafeArea(
+            child: scrollable,
           ),
         ),
       );
+    }
+
+    return scrollable;
   }
 
   Widget _buildStationMetadataRow(XemaStationDetails? details, String? distText) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _buildCrystalBadge(
-          icon: CupertinoIcons.alt,
-          label: '${widget.station.altitude.toInt()} m',
+    final dateStr = DateFormat('dd/MM/yyyy').format(details?.date ?? DateTime.now());
+    final altitudeStr = '${widget.station.altitude.toInt()} m';
+    final comarcaStr = widget.station.comarca.isNotEmpty
+        ? widget.station.comarca
+        : 'Catalunya';
+    final isOperativa = widget.station.status.toLowerCase().contains('operativa') ||
+        widget.station.status.toLowerCase().contains('activa');
+    final statusColor = isOperativa ? const Color(0xFF34C759) : const Color(0xFFFF9500);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.11),
+          width: 0.8,
         ),
-        _buildCrystalBadge(
-          icon: CupertinoIcons.check_mark_circled_solid,
-          label: widget.station.status,
-          color: const Color(0xFF34C759),
-        ),
-        if (distText != null)
-          _buildCrystalBadge(
-            icon: CupertinoIcons.location_fill,
-            label: distText,
-            color: const Color(0xFF007AFF),
+      ),
+      child: Row(
+        children: [
+          // Comarca & Altitud
+          const Icon(
+            CupertinoIcons.map_pin_ellipse,
+            size: 13,
+            color: Color(0xFF60A5FA),
           ),
-        if (widget.station.comarca.isNotEmpty)
-          _buildCrystalBadge(
-            icon: CupertinoIcons.map_pin_ellipse,
-            label: widget.station.comarca,
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              comarcaStr,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+                letterSpacing: -0.2,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        _buildCrystalBadge(
-          icon: CupertinoIcons.calendar,
-          label: DateFormat('dd/MM/yyyy').format(details?.date ?? DateTime.now()),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            child: Text(
+              '•',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.3),
+                fontSize: 11,
+              ),
+            ),
+          ),
+          const Icon(
+            Icons.landscape_rounded,
+            size: 13,
+            color: Colors.white70,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            altitudeStr,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Colors.white70,
+            ),
+          ),
+
+          const Spacer(),
+
+          // Status with luminous glowing indicator dot
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: statusColor,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: statusColor.withValues(alpha: 0.8),
+                  blurRadius: 5,
+                  spreadRadius: 0.5,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            widget.station.status,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: statusColor,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(
+              '•',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.3),
+                fontSize: 11,
+              ),
+            ),
+          ),
+          Text(
+            dateStr,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.5),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -648,40 +801,6 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
     if (mm < 2.0) return 'Pluja feble';
     if (mm < 15.0) return 'Pluja moderada';
     return 'Pluja forta';
-  }
-
-  Widget _buildCrystalBadge({
-    required IconData icon,
-    required String label,
-    Color? color,
-  }) {
-    final activeColor = color ?? Colors.white70;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: activeColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: activeColor.withValues(alpha: 0.28),
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: activeColor),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: activeColor,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildDailySummaryGrid(XemaDailySummary summary) {
@@ -771,10 +890,16 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
     required IconData icon,
     required Color accentColor,
   }) {
-    return CupertinoGlassContainer(
-      borderRadius: 18,
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      backgroundColor: const Color(0x35192636),
+      decoration: BoxDecoration(
+        color: const Color(0x35192636),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 0.8,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -810,8 +935,6 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
               fontWeight: FontWeight.w500,
               color: Colors.white38,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -912,7 +1035,14 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           barRods: [
             BarChartRodData(
               toY: val,
-              color: val > 0 ? const Color(0xFF00D4FF) : const Color(0xFF2C3E50),
+              gradient: val > 0
+                  ? const LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [Color(0xFF007AFF), Color(0xFF00D4FF)],
+                    )
+                  : null,
+              color: val > 0 ? null : const Color(0xFF2C3E50),
               width: 5,
               borderRadius: BorderRadius.circular(2.5),
             ),
@@ -926,23 +1056,47 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
         maxY: (maxVal * 1.3).clamp(1.0, 200.0),
         barTouchData: BarTouchData(
           enabled: true,
+          touchCallback: (event, response) {
+            if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
+              if (response != null && response.spot != null) {
+                HapticFeedback.selectionClick();
+              }
+            }
+          },
           touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => const Color(0xF0182438),
+            getTooltipColor: (_) => const Color(0xE8142232),
             fitInsideHorizontally: true,
             fitInsideVertically: true,
-            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltipPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             tooltipMargin: 8,
+            tooltipBorder: BorderSide(
+              color: Colors.white.withValues(alpha: 0.22),
+              width: 0.8,
+            ),
+            tooltipBorderRadius: BorderRadius.circular(12),
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final hour = (group.x * 0.5).floor();
               final min = ((group.x % 2) * 30).toInt();
               final timeStr = '${hour.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
               return BarTooltipItem(
-                '${rod.toY.toStringAsFixed(1)} mm\n$timeStr',
-                const TextStyle(
-                  color: Color(0xFF00D4FF),
-                  fontWeight: FontWeight.w700,
-                  fontSize: 10.5,
+                '$timeStr\n',
+                TextStyle(
+                  color: Colors.white.withValues(alpha: 0.65),
+                  fontWeight: FontWeight.w500,
+                  fontSize: 10,
+                  letterSpacing: -0.1,
                 ),
+                children: [
+                  TextSpan(
+                    text: '${rod.toY.toStringAsFixed(1)} mm',
+                    style: const TextStyle(
+                      color: Color(0xFF00D4FF),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ],
               );
             },
           ),
@@ -967,14 +1121,19 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              interval: 12, // Every 6 hours (12 semi-hourly intervals)
+              interval: 12,
+              reservedSize: 22,
               getTitlesWidget: (val, meta) {
-                final hour = (val.toInt() * 0.5).floor();
+                final intVal = val.round();
+                if (intVal % 12 != 0 || intVal < 0 || intVal > 48) {
+                  return const SizedBox.shrink();
+                }
+                final hour = (intVal * 0.5).floor();
                 return Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     '${hour.toString().padLeft(2, '0')}h',
-                    style: const TextStyle(fontSize: 9.5, color: Colors.white38),
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w500, color: Colors.white38),
                   ),
                 );
               },
@@ -986,6 +1145,8 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
         borderData: FlBorderData(show: false),
         barGroups: barGroups,
       ),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
     );
   }
 
@@ -1024,12 +1185,46 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
         maxY: tempMaxY,
         lineTouchData: LineTouchData(
           enabled: true,
+          touchCallback: (event, response) {
+            if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
+              if (response != null && response.lineBarSpots != null && response.lineBarSpots!.isNotEmpty) {
+                HapticFeedback.selectionClick();
+              }
+            }
+          },
+          getTouchedSpotIndicator: (barData, spotIndexes) {
+            return spotIndexes.map((spotIndex) {
+              return TouchedSpotIndicatorData(
+                FlLine(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  strokeWidth: 1.2,
+                  dashArray: [4, 4],
+                ),
+                FlDotData(
+                  show: true,
+                  getDotPainter: (spot, percent, bar, index) {
+                    return FlDotCirclePainter(
+                      radius: 4.5,
+                      color: bar.color ?? const Color(0xFFFF9500),
+                      strokeWidth: 2,
+                      strokeColor: Colors.white,
+                    );
+                  },
+                ),
+              );
+            }).toList();
+          },
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => const Color(0xF0182438),
+            getTooltipColor: (_) => const Color(0xE8142232),
             fitInsideHorizontally: true,
             fitInsideVertically: true,
-            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltipPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             tooltipMargin: 8,
+            tooltipBorder: BorderSide(
+              color: Colors.white.withValues(alpha: 0.22),
+              width: 0.8,
+            ),
+            tooltipBorderRadius: BorderRadius.circular(12),
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 final isTemp = spot.barIndex == 0;
@@ -1038,23 +1233,43 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                 final timeStr = '${hour.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
                 if (isTemp) {
                   return LineTooltipItem(
-                    '${spot.y.toStringAsFixed(1)}°C\n$timeStr',
-                    const TextStyle(
-                      color: Color(0xFFFF9500),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 10.5,
+                    '$timeStr\n',
+                    TextStyle(
+                      color: Colors.white.withValues(alpha: 0.65),
+                      fontWeight: FontWeight.w500,
+                      fontSize: 10,
                     ),
+                    children: [
+                      TextSpan(
+                        text: '${spot.y.toStringAsFixed(1)}°C',
+                        style: const TextStyle(
+                          color: Color(0xFFFF9500),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   );
                 } else {
                   // Invert back normalized humidity to percentage
                   final origHum = ((spot.y - tempMinY) / tempSpan * 100.0).clamp(0.0, 100.0);
                   return LineTooltipItem(
-                    '${origHum.round()}%\n$timeStr',
-                    const TextStyle(
-                      color: Color(0xFF5AC8FA),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 10.5,
+                    '$timeStr\n',
+                    TextStyle(
+                      color: Colors.white.withValues(alpha: 0.65),
+                      fontWeight: FontWeight.w500,
+                      fontSize: 10,
                     ),
+                    children: [
+                      TextSpan(
+                        text: '${origHum.round()}%',
+                        style: const TextStyle(
+                          color: Color(0xFF5AC8FA),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   );
                 }
               }).toList();
@@ -1097,13 +1312,18 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
             sideTitles: SideTitles(
               showTitles: true,
               interval: 12, // Every 6 hours
+              reservedSize: 22,
               getTitlesWidget: (val, meta) {
-                final hour = (val.toInt() * 0.5).floor();
+                final intVal = val.round();
+                if (intVal % 12 != 0 || intVal < 0 || intVal > 48) {
+                  return const SizedBox.shrink();
+                }
+                final hour = (intVal * 0.5).floor();
                 return Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     '${hour.toString().padLeft(2, '0')}h',
-                    style: const TextStyle(fontSize: 9.5, color: Colors.white38),
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w500, color: Colors.white38),
                   ),
                 );
               },
@@ -1132,6 +1352,8 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           ),
         ],
       ),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
     );
   }
 
@@ -1149,24 +1371,68 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
       LineChartData(
         lineTouchData: LineTouchData(
           enabled: true,
+          touchCallback: (event, response) {
+            if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
+              if (response != null && response.lineBarSpots != null && response.lineBarSpots!.isNotEmpty) {
+                HapticFeedback.selectionClick();
+              }
+            }
+          },
+          getTouchedSpotIndicator: (barData, spotIndexes) {
+            return spotIndexes.map((spotIndex) {
+              return TouchedSpotIndicatorData(
+                FlLine(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  strokeWidth: 1.2,
+                  dashArray: [4, 4],
+                ),
+                FlDotData(
+                  show: true,
+                  getDotPainter: (spot, percent, bar, index) {
+                    return FlDotCirclePainter(
+                      radius: 4.5,
+                      color: const Color(0xFFAF52DE),
+                      strokeWidth: 2,
+                      strokeColor: Colors.white,
+                    );
+                  },
+                ),
+              );
+            }).toList();
+          },
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => const Color(0xF0182438),
+            getTooltipColor: (_) => const Color(0xE8142232),
             fitInsideHorizontally: true,
             fitInsideVertically: true,
-            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltipPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             tooltipMargin: 8,
+            tooltipBorder: BorderSide(
+              color: Colors.white.withValues(alpha: 0.22),
+              width: 0.8,
+            ),
+            tooltipBorderRadius: BorderRadius.circular(12),
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 final hour = (spot.x * 0.5).floor();
                 final min = ((spot.x % 2) * 30).toInt();
                 final timeStr = '${hour.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}';
                 return LineTooltipItem(
-                  '${spot.y.toStringAsFixed(1)} km/h\n$timeStr',
-                  const TextStyle(
-                    color: Color(0xFFAF52DE),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 10.5,
+                  '$timeStr\n',
+                  TextStyle(
+                    color: Colors.white.withValues(alpha: 0.65),
+                    fontWeight: FontWeight.w500,
+                    fontSize: 10,
                   ),
+                  children: [
+                    TextSpan(
+                      text: '${spot.y.toStringAsFixed(1)} km/h',
+                      style: const TextStyle(
+                        color: Color(0xFFAF52DE),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 );
               }).toList();
             },
@@ -1193,13 +1459,18 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
             sideTitles: SideTitles(
               showTitles: true,
               interval: 12, // Every 6 hours
+              reservedSize: 22,
               getTitlesWidget: (val, meta) {
-                final hour = (val.toInt() * 0.5).floor();
+                final intVal = val.round();
+                if (intVal % 12 != 0 || intVal < 0 || intVal > 48) {
+                  return const SizedBox.shrink();
+                }
+                final hour = (intVal * 0.5).floor();
                 return Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     '${hour.toString().padLeft(2, '0')}h',
-                    style: const TextStyle(fontSize: 9.5, color: Colors.white38),
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w500, color: Colors.white38),
                   ),
                 );
               },
@@ -1224,72 +1495,205 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           ),
         ],
       ),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
     );
   }
 
   Widget _buildPeriodObservationsTable(List<XemaObservationPeriod> periods) {
     if (periods.isEmpty) {
-      return const CupertinoGlassContainer(
-        borderRadius: 16,
-        padding: EdgeInsets.all(20),
-        child: Center(
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0x35192636),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 0.8),
+        ),
+        child: const Center(
           child: Text('Sense registres de període', style: TextStyle(color: Colors.white54)),
         ),
       );
     }
 
-    return CupertinoGlassContainer(
-      borderRadius: 18,
-      padding: const EdgeInsets.all(8),
-      backgroundColor: const Color(0x35192636),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: DataTable(
-          headingTextStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF60A5FA),
-          ),
-          dataTextStyle: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: Colors.white,
-          ),
-          columnSpacing: 18,
-          horizontalMargin: 8,
-          columns: const [
-            DataColumn(label: Text('Període')),
-            DataColumn(label: Text('Temp (°C)')),
-            DataColumn(label: Text('Humitat (%)')),
-            DataColumn(label: Text('Pluja (mm)')),
-            DataColumn(label: Text('Vent (km/h)')),
-            DataColumn(label: Text('Ratxa (km/h)')),
-            DataColumn(label: Text('Radiació')),
-          ],
-          rows: periods.reversed.map((p) {
-            final hasRain = p.precipitationMm > 0.0;
-            return DataRow(
-              cells: [
-                DataCell(Text(p.period, style: const TextStyle(fontWeight: FontWeight.w600))),
-                DataCell(Text(p.tempAvg != null ? '${p.tempAvg!.toStringAsFixed(1)}°' : '-')),
-                DataCell(Text(p.humidity != null ? '${p.humidity!.toInt()}%' : '-')),
-                DataCell(
-                  Text(
-                    '${p.precipitationMm.toStringAsFixed(1)} mm',
+    final reversedPeriods = periods.reversed.toList();
+    final hasPressure = reversedPeriods.any((p) => p.pressure != null);
+    final hasRadiation = reversedPeriods.any((p) => p.solarRadiation != null);
+    const double rowHeight = 36.0;
+    const double headerHeight = 38.0;
+    const double periodColWidth = 96.0;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0x35192636),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 0.8,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. Pinned First Column (Període)
+          Container(
+            width: periodColWidth,
+            decoration: BoxDecoration(
+              color: const Color(0x45162232),
+              border: Border(
+                right: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  width: 1.0,
+                ),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: 6,
+                  offset: const Offset(2, 0),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                // Header cell
+                Container(
+                  height: headerHeight,
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  color: const Color(0x253B82F6),
+                  child: const Text(
+                    'Període',
                     style: TextStyle(
-                      color: hasRain ? const Color(0xFF00D4FF) : Colors.white70,
-                      fontWeight: hasRain ? FontWeight.w700 : FontWeight.w500,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF60A5FA),
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
-                DataCell(Text(p.windSpeed != null ? p.windSpeed!.toStringAsFixed(1) : '-')),
-                DataCell(Text(p.windGust != null ? p.windGust!.toStringAsFixed(1) : '-')),
-                DataCell(Text(p.solarRadiation != null ? p.solarRadiation!.toInt().toString() : '-')),
+                // Rows
+                ...List.generate(reversedPeriods.length, (index) {
+                  final p = reversedPeriods[index];
+                  final isEven = index % 2 == 0;
+                  return Container(
+                    height: rowHeight,
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    color: isEven ? Colors.transparent : Colors.white.withValues(alpha: 0.025),
+                    child: Text(
+                      p.period,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  );
+                }),
               ],
-            );
-          }).toList(),
-        ),
+            ),
+          ),
+
+          // 2. Horizontally scrollable observation metrics
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: SizedBox(
+                width: 414.0 + (hasPressure ? 88.0 : 0.0) + (hasRadiation ? 84.0 : 0.0),
+                child: Column(
+                  children: [
+                    // Header row
+                    Container(
+                      height: headerHeight,
+                      color: const Color(0x203B82F6),
+                      child: Row(
+                        children: [
+                          const _TableColHeader(title: 'Temp (°C)', width: 76),
+                          const _TableColHeader(title: 'Humitat (%)', width: 84),
+                          const _TableColHeader(title: 'Pluja (mm)', width: 82),
+                          const _TableColHeader(title: 'Vent (km/h)', width: 86),
+                          const _TableColHeader(title: 'Ratxa (km/h)', width: 86),
+                          if (hasPressure)
+                            const _TableColHeader(title: 'Pressió (hPa)', width: 88),
+                          if (hasRadiation)
+                            const _TableColHeader(title: 'Radiació', width: 84),
+                        ],
+                      ),
+                    ),
+                    // Data rows
+                    ...List.generate(reversedPeriods.length, (index) {
+                      final p = reversedPeriods[index];
+                      final isEven = index % 2 == 0;
+                      final hasRain = p.precipitationMm > 0.0;
+                      return Container(
+                        height: rowHeight,
+                        color: isEven ? Colors.transparent : Colors.white.withValues(alpha: 0.025),
+                        child: Row(
+                          children: [
+                            _TableCell(
+                              width: 76,
+                              text: p.tempAvg != null ? '${p.tempAvg!.toStringAsFixed(1)}°' : '-',
+                              color: p.tempAvg != null
+                                  ? (p.tempAvg! > 25
+                                      ? const Color(0xFFFF9500)
+                                      : (p.tempAvg! < 10
+                                          ? const Color(0xFF5AC8FA)
+                                          : Colors.white))
+                                  : Colors.white54,
+                            ),
+                            _TableCell(
+                              width: 84,
+                              text: p.humidity != null ? '${p.humidity!.toInt()}%' : '-',
+                              color: p.humidity != null ? const Color(0xFF5AC8FA) : Colors.white54,
+                            ),
+                            _TableCell(
+                              width: 82,
+                              text: '${p.precipitationMm.toStringAsFixed(1)} mm',
+                              color: hasRain ? const Color(0xFF00D4FF) : Colors.white60,
+                              isBold: hasRain,
+                            ),
+                            _TableCell(
+                              width: 86,
+                              text: p.windSpeed != null ? p.windSpeed!.toStringAsFixed(1) : '-',
+                              color: Colors.white70,
+                            ),
+                            _TableCell(
+                              width: 86,
+                              text: p.windGust != null ? p.windGust!.toStringAsFixed(1) : '-',
+                              color: p.windGust != null && p.windGust! > 25
+                                  ? const Color(0xFFAF52DE)
+                                  : Colors.white70,
+                            ),
+                            if (hasPressure)
+                              _TableCell(
+                                width: 88,
+                                text: p.pressure != null
+                                    ? (p.pressure! % 1 == 0
+                                        ? p.pressure!.toInt().toString()
+                                        : p.pressure!.toStringAsFixed(1))
+                                    : '-',
+                                color: const Color(0xFF64D2FF),
+                              ),
+                            if (hasRadiation)
+                              _TableCell(
+                                width: 84,
+                                text: p.solarRadiation != null ? p.solarRadiation!.toInt().toString() : '-',
+                                color: Colors.white70,
+                              ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1333,6 +1737,67 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
           style: TextStyle(fontSize: 10.5, color: Colors.white38, height: 1.3),
         ),
       ],
+    );
+  }
+}
+
+class _TableColHeader extends StatelessWidget {
+  final String title;
+  final double width;
+
+  const _TableColHeader({required this.title, required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF60A5FA),
+            letterSpacing: -0.2,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+}
+
+class _TableCell extends StatelessWidget {
+  final double width;
+  final String text;
+  final Color color;
+  final bool isBold;
+
+  const _TableCell({
+    required this.width,
+    required this.text,
+    this.color = Colors.white,
+    this.isBold = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
+            color: color,
+          ),
+          textAlign: TextAlign.center,
+          maxLines: 1,
+        ),
+      ),
     );
   }
 }

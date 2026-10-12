@@ -26,6 +26,34 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
   double _dragStartY = 0.0;
   bool _isDraggingInteractive = false;
 
+  void _finishDrag({required double velocity, bool isCancel = false}) {
+    if (!_isDraggingInteractive || _activeInteractiveRoute == null) return;
+    _isDraggingInteractive = false;
+    final route = _activeInteractiveRoute!;
+    _activeInteractiveRoute = null;
+
+    final currentVal = route.controller?.value ?? 0.0;
+
+    if (velocity < -120 || currentVal > 0.18 || (isCancel && currentVal > 0.12)) {
+      HapticFeedback.lightImpact();
+      route.controller?.animateTo(
+        1.0,
+        duration: const Duration(milliseconds: 280),
+        curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+      );
+    } else {
+      route.controller?.animateTo(
+        0.0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      ).then((_) {
+        if (mounted && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(pointPrecipitationProvider);
@@ -100,40 +128,16 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
         // Fluidly drive the expansion progress (0.0 to 1.0) directly by upward scroll distance
         if (_isDraggingInteractive && _activeInteractiveRoute != null) {
           final screenHeight = MediaQuery.sizeOf(context).height;
-          final progress = (delta / (screenHeight * 0.38)).clamp(0.0, 1.0);
+          final maxDistance = (screenHeight * 0.30).clamp(180.0, 320.0);
+          final progress = (delta / maxDistance).clamp(0.0, 1.0);
           _activeInteractiveRoute?.controller?.value = progress;
         }
       },
       onVerticalDragEnd: (details) {
-        if (_isDraggingInteractive && _activeInteractiveRoute != null) {
-          _isDraggingInteractive = false;
-          final route = _activeInteractiveRoute!;
-          _activeInteractiveRoute = null;
-
-          final velocity = details.primaryVelocity ?? 0.0;
-          final currentVal = route.controller?.value ?? 0.0;
-
-          // If flinging upward or past 28% threshold, snap to full screen
-          if (velocity < -220 || currentVal > 0.28) {
-            HapticFeedback.lightImpact();
-            route.controller?.animateTo(
-              1.0,
-              duration: const Duration(milliseconds: 320),
-              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-            );
-          } else {
-            // Otherwise spring back down to dock and dismiss route
-            route.controller?.animateBack(
-              0.0,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeInCubic,
-            ).then((_) {
-              if (mounted && Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              }
-            });
-          }
-        }
+        _finishDrag(velocity: details.primaryVelocity ?? 0.0);
+      },
+      onVerticalDragCancel: () {
+        _finishDrag(velocity: 0.0, isCancel: true);
       },
       child: Padding(
         padding: const EdgeInsets.only(bottom: 2),
@@ -657,18 +661,22 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
     );
   }
 
-  String _formatIntensity(double mm) {
-    if (mm < 0.1) return 'Sense pluja';
-    if (mm < 2.0) return 'Pluja feble';
-    if (mm < 15.0) return 'Pluja moderada';
-    return 'Pluja forta';
-  }
+  String _formatIntensity(double mm) => formatPrecipIntensity(mm);
 }
 
-class _PrecipLineChart extends StatelessWidget {
+String formatPrecipIntensity(double mm) {
+  if (mm < 0.1) return 'Sense pluja';
+  if (mm < 2.0) return 'Pluja feble';
+  if (mm < 15.0) return 'Pluja moderada';
+  return 'Pluja forta';
+}
+
+typedef _PrecipLineChart = PrecipLineChart;
+
+class PrecipLineChart extends StatelessWidget {
   final List<dynamic> series; // List<PrecipPointSeries>
 
-  const _PrecipLineChart({required this.series});
+  const PrecipLineChart({super.key, required this.series});
 
   @override
   Widget build(BuildContext context) {
@@ -691,28 +699,8 @@ class _PrecipLineChart extends StatelessWidget {
         maxX: (series.length - 1).toDouble(),
         minY: 0,
         maxY: maxY,
-        lineTouchData: LineTouchData(
-          enabled: true,
-          touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => const Color(0xF0182438),
-            fitInsideHorizontally: true,
-            fitInsideVertically: true,
-            getTooltipItems: (touchedSpots) {
-              return touchedSpots.map((spot) {
-                final idx = spot.spotIndex;
-                final time = idx < series.length ? (series[idx].time as DateTime) : null;
-                final timeStr = time != null ? DateFormat('HH:mm').format(time) : '';
-                return LineTooltipItem(
-                  '${spot.y.toStringAsFixed(1)} mm\n$timeStr',
-                  const TextStyle(
-                    color: Color(0xFF00D4FF),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 10,
-                  ),
-                );
-              }).toList();
-            },
-          ),
+        lineTouchData: const LineTouchData(
+          enabled: false,
         ),
         gridData: FlGridData(
           show: true,

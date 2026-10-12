@@ -376,16 +376,96 @@ class MeteocatXemaRemoteDataSource {
   static List<XemaObservationPeriod> parseObservationPeriods(String html) {
     final periods = <XemaObservationPeriod>[];
 
-    // Find table with caption "Dades de període"
+    // Find table containing "Dades de període"
     final tableMatch = RegExp(
-      r'<caption>Dades de per&iacute;ode</caption>\s*<tbody>(.*?)</tbody>',
+      r'<caption>Dades de per&iacute;ode</caption>(.*?)(?:</table>|$)',
       dotAll: true,
+      caseSensitive: false,
     ).firstMatch(html);
 
-    final tbody = tableMatch != null ? tableMatch.group(1)! : html;
+    final tableHtml = tableMatch != null ? tableMatch.group(1)! : html;
+
+    // Detect column mapping from header row if available
+    final headerRowMatch = RegExp(
+      r'<tr[^>]*>(.*?)</tr>',
+      dotAll: true,
+    ).firstMatch(tableHtml);
+
+    int? tempAvgCol;
+    int? tempMaxCol;
+    int? tempMinCol;
+    int? humidityCol;
+    int? precipCol;
+    int? windSpeedCol;
+    int? windDirCol;
+    int? windGustCol;
+    int? pressureCol;
+    int? radiationCol;
+
+    if (headerRowMatch != null) {
+      final thMatches = RegExp(r'<th[^>]*>(.*?)</th>', dotAll: true)
+          .allMatches(headerRowMatch.group(1)!)
+          .toList();
+
+      // thMatches[0] is typically the period header (scope="col" or class="sortable")
+      // Data cells (<td>) correspond to thMatches starting from index 1.
+      if (thMatches.length > 1) {
+        for (var i = 1; i < thMatches.length; i++) {
+          final thFull = thMatches[i].group(0)!.toLowerCase();
+          final thContent = thMatches[i].group(1)!;
+
+          // Check tooltip span or stripped text
+          final tooltipMatch = RegExp(
+            r'<span[^>]*class="tooltip"[^>]*>([^<]+)</span>',
+            caseSensitive: false,
+          ).firstMatch(thContent);
+          final abbr = (tooltipMatch != null
+                  ? tooltipMatch.group(1)!
+                  : thContent.replaceAll(RegExp(r'<.*?>'), ' '))
+              .trim()
+              .toUpperCase();
+
+          final colIdx = i - 1;
+
+          if (abbr == 'TM' || thFull.contains('temperatura mitjana')) {
+            tempAvgCol ??= colIdx;
+          } else if (abbr == 'TX' ||
+              thFull.contains('temperatura m&agrave;xima') ||
+              thFull.contains('temperatura màxima')) {
+            tempMaxCol ??= colIdx;
+          } else if (abbr == 'TN' ||
+              thFull.contains('temperatura m&iacute;nima') ||
+              thFull.contains('temperatura mínima')) {
+            tempMinCol ??= colIdx;
+          } else if (abbr == 'HRM' || thFull.contains('humitat')) {
+            humidityCol ??= colIdx;
+          } else if (abbr == 'PPT' || thFull.contains('precipitaci')) {
+            precipCol ??= colIdx;
+          } else if (abbr.startsWith('VVM') || thFull.contains('velocitat mitjana')) {
+            windSpeedCol ??= colIdx;
+          } else if (abbr.startsWith('DVM') || thFull.contains('direcci')) {
+            windDirCol ??= colIdx;
+          } else if (abbr.startsWith('VVX') || thFull.contains('ratxa')) {
+            windGustCol ??= colIdx;
+          } else if (abbr == 'PM' ||
+              abbr.startsWith('PM') ||
+              thFull.contains('pressi') ||
+              thFull.contains('hpa')) {
+            pressureCol ??= colIdx;
+          } else if (abbr == 'RS' ||
+              abbr.startsWith('RS') ||
+              thFull.contains('irradi') ||
+              thFull.contains('radiaci') ||
+              thFull.contains('w/m')) {
+            radiationCol ??= colIdx;
+          }
+        }
+      }
+    }
+
     final rowRegex = RegExp(r'<tr[^>]*>\s*<th[^>]*>(.*?)</th>(.*?)</tr>', dotAll: true);
 
-    for (final match in rowRegex.allMatches(tbody)) {
+    for (final match in rowRegex.allMatches(tableHtml)) {
       final periodStr = match.group(1)!.replaceAll(RegExp(r'<.*?>'), '').trim();
       // Must match a time format e.g. "00:00 - 00:30"
       if (!periodStr.contains('-') || !periodStr.contains(':')) continue;
@@ -396,20 +476,72 @@ class MeteocatXemaRemoteDataSource {
           .map((m) => m.group(1)!.replaceAll(RegExp(r'<.*?>'), '').trim())
           .toList();
 
-      if (cells.length >= 6) {
-        // [TM, TX, TN, HRM, PPT, VVM, DVM, VVX, RS]
+      if (cells.isNotEmpty) {
+        double? getVal(int? colIdx) {
+          if (colIdx != null && colIdx >= 0 && colIdx < cells.length) {
+            return _parseDouble(cells[colIdx]);
+          }
+          return null;
+        }
+
+        double? tempAvg = getVal(tempAvgCol);
+        double? tempMax = getVal(tempMaxCol);
+        double? tempMin = getVal(tempMinCol);
+        double? humidity = getVal(humidityCol);
+        double? precip = getVal(precipCol);
+        double? windSpeed = getVal(windSpeedCol);
+        double? windDir = getVal(windDirCol);
+        double? windGust = getVal(windGustCol);
+        double? pressure = getVal(pressureCol);
+        double? solarRadiation = getVal(radiationCol);
+
+        // Fallback when headers were absent or unmapped
+        if (tempAvgCol == null && cells.length >= 5) {
+          tempAvg = _parseDouble(cells[0]);
+          tempMax = cells.length > 1 ? _parseDouble(cells[1]) : null;
+          tempMin = cells.length > 2 ? _parseDouble(cells[2]) : null;
+          humidity = cells.length > 3 ? _parseDouble(cells[3]) : null;
+          precip = cells.length > 4 ? _parseDouble(cells[4]) : null;
+          windSpeed = cells.length > 5 ? _parseDouble(cells[5]) : null;
+          windDir = cells.length > 6 ? _parseDouble(cells[6]) : null;
+          windGust = cells.length > 7 ? _parseDouble(cells[7]) : null;
+
+          if (cells.length > 8) {
+            final val8 = _parseDouble(cells[8]);
+            if (val8 != null) {
+              if (val8 > 700) {
+                // Clearly atmospheric pressure in hPa
+                pressure = val8;
+                if (cells.length > 9) {
+                  solarRadiation = _parseDouble(cells[9]);
+                }
+              } else {
+                solarRadiation = val8;
+              }
+            }
+          }
+        } else {
+          // Extra guard: If a value parsed as radiation is in typical pressure range (> 700)
+          // and pressure is unset, reassign it to pressure.
+          if (solarRadiation != null && solarRadiation > 700 && pressure == null) {
+            pressure = solarRadiation;
+            solarRadiation = null;
+          }
+        }
+
         periods.add(
           XemaObservationPeriod(
             period: periodStr,
-            tempAvg: _parseDouble(cells[0]),
-            tempMax: cells.length > 1 ? _parseDouble(cells[1]) : null,
-            tempMin: cells.length > 2 ? _parseDouble(cells[2]) : null,
-            humidity: cells.length > 3 ? _parseDouble(cells[3]) : null,
-            precipitationMm: cells.length > 4 ? (_parseDouble(cells[4]) ?? 0.0) : 0.0,
-            windSpeed: cells.length > 5 ? _parseDouble(cells[5]) : null,
-            windDirection: cells.length > 6 ? _parseDouble(cells[6]) : null,
-            windGust: cells.length > 7 ? _parseDouble(cells[7]) : null,
-            solarRadiation: cells.length > 8 ? _parseDouble(cells[8]) : null,
+            tempAvg: tempAvg,
+            tempMax: tempMax,
+            tempMin: tempMin,
+            humidity: humidity,
+            precipitationMm: precip ?? 0.0,
+            windSpeed: windSpeed,
+            windDirection: windDir,
+            windGust: windGust,
+            solarRadiation: solarRadiation,
+            pressure: pressure,
           ),
         );
       }

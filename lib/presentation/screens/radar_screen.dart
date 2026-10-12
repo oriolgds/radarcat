@@ -392,20 +392,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
               ),
             ),
 
-            // 4. Bottom Control Dock (Timeline Player & City Weather Extension)
-            Positioned(
-              left: useLateralLayout ? 92 : 14,
-              right: (useLateralLayout && _isLayerPanelOpen) ? 370 : 14,
-              bottom: 12,
-              child: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: useLateralLayout ? 640 : double.infinity,
-                    ),
-                    child: const TimelineSlider(),
-                  ),
-                ),
+            // 4. Bottom Control Dock (Timeline Player & Station Details Morph Sheet)
+            Positioned.fill(
+              child: TimelineSlider(
+                useLateralLayout: useLateralLayout,
+                isLayerPanelOpen: _isLayerPanelOpen,
               ),
             ),
           ],
