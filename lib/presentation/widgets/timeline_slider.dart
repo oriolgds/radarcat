@@ -728,11 +728,19 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
 
   void _onDragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0.0;
-    if (velocity < -300) {
+    if (velocity < -120) {
       _animateToExpanded();
-    } else if (velocity > 300) {
+    } else if (velocity > 120) {
       _animateToCollapsed();
-    } else if (_expandController.value > 0.40) {
+    } else if (_expandController.value > 0.35) {
+      _animateToExpanded();
+    } else {
+      _animateToCollapsed();
+    }
+  }
+
+  void _onDragCancel() {
+    if (_expandController.value > 0.40) {
       _animateToExpanded();
     } else {
       _animateToCollapsed();
@@ -788,7 +796,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
             : mq.size.height;
 
         // Collapsed height tailored to compact weather summary + mini chart + player
-        const collapsedHeight = 350.0;
+        const collapsedHeight = 368.0;
         final collapsedTop =
             (totalHeight - collapsedHeight - collapsedMarginBottom).clamp(0.0, totalHeight);
         final travelDistance = collapsedTop;
@@ -804,7 +812,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
             final currentRight = lerpDouble(collapsedMarginRight, 0.0, t)!;
             final currentBottom = lerpDouble(collapsedMarginBottom, 0.0, t)!;
             final currentRadius = lerpDouble(24.0, 0.0, t)!;
-            final topPadding = lerpDouble(10.0, mq.padding.top + 6.0, t)!;
+            final topPadding = lerpDouble(8.0, mq.padding.top + 6.0, t)!;
 
             return Stack(
               clipBehavior: Clip.none,
@@ -863,9 +871,9 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                         borderRadius: BorderRadius.circular(currentRadius),
                         border: Border.all(
                           color: Colors.white.withValues(
-                            alpha: (0.24 * (1.0 - t)).clamp(0.0, 0.24),
+                            alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
                           ),
-                          width: lerpDouble(0.8, 0.0, t)!,
+                          width: 0.8,
                         ),
                         boxShadow: [
                           BoxShadow(
@@ -891,6 +899,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                 onVerticalDragStart: _onDragStart,
                                 onVerticalDragUpdate: (d) => _onDragUpdate(d, travelDistance),
                                 onVerticalDragEnd: _onDragEnd,
+                                onVerticalDragCancel: _onDragCancel,
                                 child: Padding(
                                   padding: EdgeInsets.fromLTRB(14, topPadding, 14, 6),
                                   child: Column(
@@ -900,11 +909,11 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                       Center(
                                         child: Container(
                                           width: 38,
-                                          height: 4.5,
-                                          margin: const EdgeInsets.only(bottom: 8),
+                                          height: 4.0,
+                                          margin: const EdgeInsets.only(bottom: 6),
                                           decoration: BoxDecoration(
                                             color: Colors.white.withValues(alpha: 0.28),
-                                            borderRadius: BorderRadius.circular(2.5),
+                                            borderRadius: BorderRadius.circular(2.0),
                                           ),
                                         ),
                                       ),
@@ -928,21 +937,21 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                 child: Stack(
                                   children: [
                                     // 1. Compact View (Mini chart + hint + timeline controls)
-                                    if (t < 0.45)
+                                    if (t < 0.30)
                                       Positioned.fill(
                                         child: Opacity(
-                                          opacity: ((0.45 - t) / 0.45).clamp(0.0, 1.0),
-                                          child: IgnorePointer(
-                                            ignoring: t > 0.08,
-                                            child: GestureDetector(
-                                              behavior: HitTestBehavior.translucent,
-                                              onVerticalDragStart: _onDragStart,
-                                              onVerticalDragUpdate: (d) => _onDragUpdate(d, travelDistance),
-                                              onVerticalDragEnd: _onDragEnd,
-                                              child: Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 14),
-                                                child: Column(
-                                                  mainAxisSize: MainAxisSize.min,
+                                          opacity: ((0.30 - t) / 0.30).clamp(0.0, 1.0),
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.translucent,
+                                            onVerticalDragStart: _onDragStart,
+                                            onVerticalDragUpdate: (d) => _onDragUpdate(d, travelDistance),
+                                            onVerticalDragEnd: _onDragEnd,
+                                            onVerticalDragCancel: _onDragCancel,
+                                            child: SingleChildScrollView(
+                                              physics: const ClampingScrollPhysics(),
+                                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
                                                   children: [
                                                     if (precipState.isLoading)
                                                       const Padding(
@@ -995,14 +1004,14 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                       )
                                                     else if (precipState.result != null) ...[
                                                       if (precipState.result!.series.isNotEmpty) ...[
-                                                        const SizedBox(height: 4),
+                                                        const SizedBox(height: 2),
                                                         SizedBox(
-                                                          height: 68,
+                                                          height: 60,
                                                           child: PrecipLineChart(
                                                             series: precipState.result!.series,
                                                           ),
                                                         ),
-                                                        const SizedBox(height: 4),
+                                                        const SizedBox(height: 3),
                                                         Text(
                                                           precipState.isRealStationData
                                                               ? "Dades reals d'estació automàtica XEMA (Meteocat)"
@@ -1014,7 +1023,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                         ),
                                                       ],
                                                       if (precipState.nearestStation != null) ...[
-                                                        const SizedBox(height: 4),
+                                                        const SizedBox(height: 3),
                                                         GestureDetector(
                                                           behavior: HitTestBehavior.translucent,
                                                           onTap: _animateToExpanded,
@@ -1045,20 +1054,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                       ],
                                                     ],
 
-                                                    // Hairline divider
-                                                    Container(
-                                                      height: 0.8,
-                                                      margin: const EdgeInsets.only(top: 8, bottom: 6),
-                                                      decoration: BoxDecoration(
-                                                        gradient: LinearGradient(
-                                                          colors: [
-                                                            Colors.white.withValues(alpha: 0.02),
-                                                            Colors.white.withValues(alpha: 0.22),
-                                                            Colors.white.withValues(alpha: 0.02),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
+                                                    const SizedBox(height: 6),
 
                                                     // Timeline Player Controls
                                                     const TimelinePlayerControls(),
@@ -1068,39 +1064,30 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                             ),
                                           ),
                                         ),
-                                      ),
 
                                     // 2. Full Station Detail View
-                                    if (t > 0.08 && precipState.nearestStation != null)
+                                    if (t >= 0.20 && precipState.nearestStation != null)
                                       Positioned.fill(
                                         child: Opacity(
-                                          opacity: ((t - 0.08) / 0.92).clamp(0.0, 1.0),
-                                          child: IgnorePointer(
-                                            ignoring: t < 0.85,
-                                            child: NotificationListener<ScrollNotification>(
-                                              onNotification: (notification) {
-                                                if (notification is OverscrollNotification &&
-                                                    notification.overscroll < 0) {
-                                                  final delta = -notification.overscroll;
-                                                  final nextVal = (_expandController.value - delta / travelDistance).clamp(0.0, 1.0);
-                                                  _expandController.value = nextVal;
-                                                } else if (notification is ScrollEndNotification) {
-                                                  if (_expandController.value < 0.85) {
-                                                    _animateToCollapsed();
-                                                  } else if (_expandController.value < 1.0) {
-                                                    _animateToExpanded();
-                                                  }
-                                                }
-                                                return false;
-                                              },
-                                              child: StationDetailView(
-                                                station: precipState.nearestStation!,
-                                                distanceKm: precipState.stationDistanceKm,
-                                                initialDetails: precipState.stationDetails,
-                                                showHeader: false,
-                                                scrollController: _detailScrollController,
-                                                onClose: _animateToCollapsed,
-                                              ),
+                                          opacity: ((t - 0.20) / 0.80).clamp(0.0, 1.0),
+                                          child: NotificationListener<ScrollNotification>(
+                                            onNotification: (notification) {
+                                              if (notification is OverscrollNotification &&
+                                                  notification.overscroll < 0) {
+                                                _animateToCollapsed();
+                                              } else if (notification is ScrollUpdateNotification &&
+                                                  notification.metrics.pixels < -15) {
+                                                _animateToCollapsed();
+                                              }
+                                              return false;
+                                            },
+                                            child: StationDetailView(
+                                              station: precipState.nearestStation!,
+                                              distanceKm: precipState.stationDistanceKm,
+                                              initialDetails: precipState.stationDetails,
+                                              showHeader: false,
+                                              scrollController: _detailScrollController,
+                                              onClose: _animateToCollapsed,
                                             ),
                                           ),
                                         ),
@@ -1349,105 +1336,86 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     final totalMm = (state.result!.totalMm as num).toDouble();
     final hasRain = totalMm > 0.05;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  totalMm.toStringAsFixed(1),
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: Color(0xFF00D4FF),
-                  ),
-                ),
-                const SizedBox(width: 3),
-                const Text(
-                  'mm',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: 10),
-
-            // Live Weather Intensity Badge
-            CupertinoCrystalPill(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-              backgroundColor: hasRain
-                  ? const Color(0xFF007AFF).withValues(alpha: 0.22)
-                  : Colors.white.withValues(alpha: 0.08),
-              borderColor: hasRain
-                  ? const Color(0xFF007AFF).withValues(alpha: 0.6)
-                  : Colors.white.withValues(alpha: 0.14),
-              glowColor: hasRain ? const Color(0xFF007AFF) : null,
-              borderRadius: 8,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    hasRain
-                        ? CupertinoIcons.drop_fill
-                        : CupertinoIcons.cloud_sun_fill,
-                    size: 12,
-                    color: hasRain
-                        ? const Color(0xFF60A5FA)
-                        : Colors.white60,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    formatPrecipIntensity(totalMm),
-                    style: TextStyle(
-                      color: hasRain
-                          ? const Color(0xFF90CAF9)
-                          : Colors.white70,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+            Text(
+              totalMm.toStringAsFixed(1),
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: Color(0xFF00D4FF),
               ),
             ),
-            const Spacer(),
-
-            // Real XEMA Badge
-            CupertinoCrystalPill(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              borderRadius: 7,
-              backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.18),
-              borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
-              child: Text(
-                state.isRealStationData ? 'Dades reals XEMA' : 'Estimació radar',
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF90CAF9),
-                ),
+            const SizedBox(width: 3),
+            const Text(
+              'mm',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.white70,
               ),
             ),
           ],
         ),
-        // Specular hairline separator
-        Container(
-          height: 0.8,
-          margin: const EdgeInsets.only(top: 8, bottom: 4),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Colors.white.withValues(alpha: 0.02),
-                Colors.white.withValues(alpha: 0.22),
-                Colors.white.withValues(alpha: 0.02),
-              ],
+        const SizedBox(width: 10),
+
+        // Live Weather Intensity Badge
+        CupertinoCrystalPill(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+          backgroundColor: hasRain
+              ? const Color(0xFF007AFF).withValues(alpha: 0.22)
+              : Colors.white.withValues(alpha: 0.08),
+          borderColor: hasRain
+              ? const Color(0xFF007AFF).withValues(alpha: 0.6)
+              : Colors.white.withValues(alpha: 0.14),
+          glowColor: hasRain ? const Color(0xFF007AFF) : null,
+          borderRadius: 8,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                hasRain
+                    ? CupertinoIcons.drop_fill
+                    : CupertinoIcons.cloud_sun_fill,
+                size: 12,
+                color: hasRain
+                    ? const Color(0xFF60A5FA)
+                    : Colors.white60,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                formatPrecipIntensity(totalMm),
+                style: TextStyle(
+                  color: hasRain
+                      ? const Color(0xFF90CAF9)
+                      : Colors.white70,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Spacer(),
+
+        // Real XEMA Badge
+        CupertinoCrystalPill(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          borderRadius: 7,
+          backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.18),
+          borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
+          child: Text(
+            state.isRealStationData ? 'Dades reals XEMA' : 'Estimació radar',
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF90CAF9),
             ),
           ),
         ),

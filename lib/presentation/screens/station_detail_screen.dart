@@ -468,20 +468,6 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                               ],
                             ),
 
-                            // Specular hairline separator
-                            Container(
-                              height: 0.8,
-                              margin: const EdgeInsets.only(top: 10),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Colors.white.withValues(alpha: 0.02),
-                                    Colors.white.withValues(alpha: 0.22),
-                                    Colors.white.withValues(alpha: 0.02),
-                                  ],
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
