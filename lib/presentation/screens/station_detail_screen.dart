@@ -1516,6 +1516,8 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
     }
 
     final reversedPeriods = periods.reversed.toList();
+    final hasPressure = reversedPeriods.any((p) => p.pressure != null);
+    final hasRadiation = reversedPeriods.any((p) => p.solarRadiation != null);
     const double rowHeight = 36.0;
     const double headerHeight = 38.0;
     const double periodColWidth = 96.0;
@@ -1601,21 +1603,24 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
               child: SizedBox(
-                width: 492,
+                width: 414.0 + (hasPressure ? 88.0 : 0.0) + (hasRadiation ? 84.0 : 0.0),
                 child: Column(
                   children: [
                     // Header row
                     Container(
                       height: headerHeight,
                       color: const Color(0x203B82F6),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          _TableColHeader(title: 'Temp (°C)', width: 76),
-                          _TableColHeader(title: 'Humitat (%)', width: 84),
-                          _TableColHeader(title: 'Pluja (mm)', width: 82),
-                          _TableColHeader(title: 'Vent (km/h)', width: 86),
-                          _TableColHeader(title: 'Ratxa (km/h)', width: 86),
-                          _TableColHeader(title: 'Radiació', width: 78),
+                          const _TableColHeader(title: 'Temp (°C)', width: 76),
+                          const _TableColHeader(title: 'Humitat (%)', width: 84),
+                          const _TableColHeader(title: 'Pluja (mm)', width: 82),
+                          const _TableColHeader(title: 'Vent (km/h)', width: 86),
+                          const _TableColHeader(title: 'Ratxa (km/h)', width: 86),
+                          if (hasPressure)
+                            const _TableColHeader(title: 'Pressió (hPa)', width: 88),
+                          if (hasRadiation)
+                            const _TableColHeader(title: 'Radiació', width: 84),
                         ],
                       ),
                     ),
@@ -1663,11 +1668,22 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                                   ? const Color(0xFFAF52DE)
                                   : Colors.white70,
                             ),
-                            _TableCell(
-                              width: 78,
-                              text: p.solarRadiation != null ? p.solarRadiation!.toInt().toString() : '-',
-                              color: Colors.white70,
-                            ),
+                            if (hasPressure)
+                              _TableCell(
+                                width: 88,
+                                text: p.pressure != null
+                                    ? (p.pressure! % 1 == 0
+                                        ? p.pressure!.toInt().toString()
+                                        : p.pressure!.toStringAsFixed(1))
+                                    : '-',
+                                color: const Color(0xFF64D2FF),
+                              ),
+                            if (hasRadiation)
+                              _TableCell(
+                                width: 84,
+                                text: p.solarRadiation != null ? p.solarRadiation!.toInt().toString() : '-',
+                                color: Colors.white70,
+                              ),
                           ],
                         ),
                       );

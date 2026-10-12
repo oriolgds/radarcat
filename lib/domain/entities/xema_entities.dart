@@ -139,6 +139,7 @@ class XemaObservationPeriod {
   final double? windDirection;
   final double? windGust;
   final double? solarRadiation;
+  final double? pressure;
 
   const XemaObservationPeriod({
     required this.period,
@@ -151,6 +152,7 @@ class XemaObservationPeriod {
     this.windDirection,
     this.windGust,
     this.solarRadiation,
+    this.pressure,
   });
 }
 

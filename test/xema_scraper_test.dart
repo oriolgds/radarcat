@@ -124,5 +124,85 @@ void main() {
       expect(details.windSpeedSeries, equals([5.8, 9.0]));
       expect(details.windDirectionSeries, equals([18.0, 13.0]));
     });
+
+    test('correctly maps PM as pressure and RS as solarRadiation from table headers', () {
+      const htmlWithPmAndRs = '''
+        <table>
+          <caption>Dades de per&iacute;ode</caption>
+          <tr>
+            <th class="sortable" scope="col"><span class="tooltip" title="Període">Període</span></th>
+            <th scope="col"><span class="tooltip" title="Temperatura mitjana">TM</span></th>
+            <th scope="col"><span class="tooltip" title="Temperatura màxima">TX</span></th>
+            <th scope="col"><span class="tooltip" title="Temperatura mínima">TN</span></th>
+            <th scope="col"><span class="tooltip" title="Humitat">HRM</span></th>
+            <th scope="col"><span class="tooltip" title="Precipitació">PPT</span></th>
+            <th scope="col"><span class="tooltip" title="Velocitat mitjana">VVM (10 m)</span></th>
+            <th scope="col"><span class="tooltip" title="Direcció mitjana">DVM (10 m)</span></th>
+            <th scope="col"><span class="tooltip" title="Ratxa màxima">VVX (10 m)</span></th>
+            <th scope="col"><span class="tooltip" title="Pressió atmosfèrica mitjana (hPa)">PM</span><div>hPa</div></th>
+            <th scope="col"><span class="tooltip" title="Irradiància solar global">RS</span><div>W/m2</div></th>
+          </tr>
+          <tr>
+            <th scope="row">16:30 - 17:00</th>
+            <td>18.2</td><td>19.0</td><td>17.5</td><td>60</td><td>0.0</td><td>7.2</td><td>180</td><td>14.0</td><td>1018.4</td><td>450</td>
+          </tr>
+        </table>
+      ''';
+
+      final periods = MeteocatXemaRemoteDataSource.parseObservationPeriods(htmlWithPmAndRs);
+      expect(periods.length, equals(1));
+      expect(periods[0].period, equals('16:30 - 17:00'));
+      expect(periods[0].tempAvg, equals(18.2));
+      expect(periods[0].pressure, equals(1018.4));
+      expect(periods[0].solarRadiation, equals(450.0));
+    });
+
+    test('correctly identifies pressure when only PM column is present', () {
+      const htmlWithPmOnly = '''
+        <table>
+          <caption>Dades de per&iacute;ode</caption>
+          <tr>
+            <th scope="col">Període</th>
+            <th scope="col">TM</th>
+            <th scope="col">TX</th>
+            <th scope="col">TN</th>
+            <th scope="col">HRM</th>
+            <th scope="col">PPT</th>
+            <th scope="col">VVM</th>
+            <th scope="col">DVM</th>
+            <th scope="col">VVX</th>
+            <th scope="col"><span class="tooltip">PM</span></th>
+          </tr>
+          <tr>
+            <th scope="row">16:30 - 17:00</th>
+            <td>18.2</td><td>19.0</td><td>17.5</td><td>60</td><td>0.0</td><td>3.6</td><td>180</td><td>9.4</td><td>1019.0</td>
+          </tr>
+        </table>
+      ''';
+
+      final periods = MeteocatXemaRemoteDataSource.parseObservationPeriods(htmlWithPmOnly);
+      expect(periods.length, equals(1));
+      expect(periods[0].pressure, equals(1019.0));
+      expect(periods[0].solarRadiation, isNull);
+    });
+
+    test('fallback correctly routes values > 700 to pressure even if headers are absent', () {
+      const htmlNoHeader = '''
+        <table>
+          <caption>Dades de per&iacute;ode</caption>
+          <tbody>
+            <tr>
+              <th scope="row">16:30 - 17:00</th>
+              <td>18.2</td><td>19.0</td><td>17.5</td><td>60</td><td>0.0</td><td>3.6</td><td>180</td><td>9.4</td><td>1018</td>
+            </tr>
+          </tbody>
+        </table>
+      ''';
+
+      final periods = MeteocatXemaRemoteDataSource.parseObservationPeriods(htmlNoHeader);
+      expect(periods.length, equals(1));
+      expect(periods[0].pressure, equals(1018.0));
+      expect(periods[0].solarRadiation, isNull);
+    });
   });
 }
