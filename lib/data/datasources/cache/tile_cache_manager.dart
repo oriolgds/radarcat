@@ -20,14 +20,18 @@ class TileCacheManager {
   Completer<Directory>? _initCompleter;
 
   TileCacheManager._internal()
-    : _maxMemoryEntries = 1000,
+    : _maxMemoryEntries = 2000,
       _memoryCache = LinkedHashMap<String, Uint8List>(),
       _dio = Dio(
         BaseOptions(
-          connectTimeout: const Duration(seconds: 6),
-          receiveTimeout: const Duration(seconds: 6),
+          connectTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
           responseType: ResponseType.bytes,
           validateStatus: (status) => status != null && status < 400,
+          headers: const {
+            'Accept': 'image/png,image/*;q=0.8',
+            'Connection': 'keep-alive',
+          },
         ),
       ) {
     _getCacheDirectory().ignore();

@@ -104,6 +104,7 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
     return SatelliteTilePreloader.generateUrlsForFrames(
       tileCoordinates: coords,
       frames: frames,
+      currentIsoTime: timeline.currentFrame?.eumetsatIsoTime,
     );
   }
 
@@ -168,21 +169,27 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
       return;
     }
 
+    final totalCount = urls.length;
+    final cachedCount = totalCount - missingUrls.length;
+    final initialProgress = (cachedCount / totalCount).clamp(0.0, 1.0);
+
     final currentEpoch = ++_epoch;
 
     state = state.copyWith(
       isPreloading: true,
-      preloadProgress: 0.0,
+      preloadProgress: initialProgress,
       isAllPreloaded: false,
     );
+    _ref.read(timelineProvider.notifier).updatePreloadProgress(initialProgress);
 
     await SatelliteTilePreloader.prefetchAndPrewarm(
       missingUrls,
-      concurrency: 12,
+      concurrency: 16,
       isCancelled: () => _epoch != currentEpoch,
-      onProgress: (completed, total) {
+      onProgress: (completed, _) {
         if (_epoch != currentEpoch) return;
-        final progress = (completed / total).clamp(0.0, 1.0);
+        final progress =
+            ((cachedCount + completed) / totalCount).clamp(0.0, 1.0);
         state = state.copyWith(preloadProgress: progress);
         _ref.read(timelineProvider.notifier).updatePreloadProgress(progress);
       },

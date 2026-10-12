@@ -72,23 +72,51 @@ class SatelliteTilePreloader {
   }
 
   /// Generates the full set of EUMETSAT WMS GetMap URLs for all observation frames
-  /// across the given [tileCoordinates].
+  /// across the given [tileCoordinates], ordered by priority:
+  /// 1. Current frame first (or latest observation frame if [currentIsoTime] is provided).
+  /// 2. Remaining observation frames ordered from newest to oldest.
+  /// 3. Within each frame, tiles are sorted from center outwards.
   static List<String> generateUrlsForFrames({
     required List<TileCoordinates> tileCoordinates,
     required List<RadarFrame> frames,
+    String? currentIsoTime,
   }) {
     if (tileCoordinates.isEmpty || frames.isEmpty) return const [];
 
     final obsFrames = frames.where((f) => !f.isPrediction).toList();
     if (obsFrames.isEmpty) return const [];
 
-    final uniqueIsoTimes = <String>{};
-    for (final frame in obsFrames) {
-      uniqueIsoTimes.add(frame.eumetsatIsoTime);
+    // Order unique ISO times: current/latest first, then descending by date
+    final orderedIsoTimes = <String>[];
+    if (currentIsoTime != null && currentIsoTime.isNotEmpty) {
+      orderedIsoTimes.add(currentIsoTime);
+    }
+    for (final frame in obsFrames.reversed) {
+      final iso = frame.eumetsatIsoTime;
+      if (!orderedIsoTimes.contains(iso)) {
+        orderedIsoTimes.add(iso);
+      }
+    }
+
+    // Sort tileCoordinates from center outwards so the visible center loads first
+    final sortedCoords = List<TileCoordinates>.from(tileCoordinates);
+    if (sortedCoords.isNotEmpty) {
+      final centerX = sortedCoords.map((c) => c.x).reduce((a, b) => a + b) /
+          sortedCoords.length;
+      final centerY = sortedCoords.map((c) => c.y).reduce((a, b) => a + b) /
+          sortedCoords.length;
+
+      sortedCoords.sort((a, b) {
+        final distA = (a.x - centerX) * (a.x - centerX) +
+            (a.y - centerY) * (a.y - centerY);
+        final distB = (b.x - centerX) * (b.x - centerX) +
+            (b.y - centerY) * (b.y - centerY);
+        return distA.compareTo(distB);
+      });
     }
 
     final urls = <String>[];
-    for (final isoTime in uniqueIsoTimes) {
+    for (final isoTime in orderedIsoTimes) {
       final wms = WMSTileLayerOptions(
         baseUrl: 'https://view.eumetsat.int/geoserver/wms?',
         layers: const [AppConstants.eumetsatLayer],
@@ -98,7 +126,7 @@ class SatelliteTilePreloader {
         otherParameters: {'time': isoTime},
       );
 
-      for (final coord in tileCoordinates) {
+      for (final coord in sortedCoords) {
         urls.add(wms.getUrl(coord, 256, false));
       }
     }
@@ -109,7 +137,7 @@ class SatelliteTilePreloader {
   /// and pre-warms Flutter's decoded GPU texture cache.
   static Future<void> prefetchAndPrewarm(
     List<String> urls, {
-    int concurrency = 12,
+    int concurrency = 16,
     bool Function()? isCancelled,
     void Function(int completed, int total)? onProgress,
   }) async {

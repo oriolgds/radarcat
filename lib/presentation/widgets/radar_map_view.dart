@@ -1286,7 +1286,7 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
           // The incoming top slot dissolves in from 0.0 to satelliteOpacity.
           // When idle (not animating), the active slot is at satelliteOpacity, and the inactive slot is at 0.0.
           final isAnimating = _fadeController.isAnimating;
-          final double baseOpacity = satelliteOpacity;
+          final double baseOpacity = isAnimating ? satelliteOpacity : 0.0;
           final double incomingOpacity = isAnimating
               ? progress * satelliteOpacity
               : satelliteOpacity;
@@ -1346,7 +1346,7 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
     final clampedOpacity = opacity.clamp(0.0, 1.0);
 
     final tileLayer = TileLayer(
-      key: ValueKey('satellite_${slotKey}_$isoTime'),
+      key: ValueKey('satellite_$slotKey'),
       wmsOptions: WMSTileLayerOptions(
         baseUrl: 'https://view.eumetsat.int/geoserver/wms?',
         layers: const [AppConstants.eumetsatLayer],
