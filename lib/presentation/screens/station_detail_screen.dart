@@ -113,6 +113,23 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
     }
   }
 
+  bool _shouldTriggerChartHaptic(FlTouchEvent event) {
+    if (widget.physics is NeverScrollableScrollPhysics) return false;
+    if (widget.scrollController?.hasClients == true &&
+        widget.scrollController!.position.isScrollingNotifier.value) {
+      return false;
+    }
+    if (event is FlTapUpEvent) return true;
+    if (event is FlPanUpdateEvent) {
+      final delta = event.details.delta;
+      if (delta.dy.abs() > delta.dx.abs()) {
+        return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final distText = widget.distanceKm != null
@@ -1100,7 +1117,7 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
             final spotIndex = response.spot!.touchedBarGroupIndex;
             if (spotIndex != _lastTouchedSpotIndex) {
               _lastTouchedSpotIndex = spotIndex;
-              if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
+              if (_shouldTriggerChartHaptic(event)) {
                 HapticFeedback.selectionClick();
               }
             }
@@ -1235,7 +1252,7 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
             final spotIndex = response.lineBarSpots!.first.spotIndex;
             if (spotIndex != _lastTouchedSpotIndex) {
               _lastTouchedSpotIndex = spotIndex;
-              if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
+              if (_shouldTriggerChartHaptic(event)) {
                 HapticFeedback.selectionClick();
               }
             }
@@ -1427,7 +1444,7 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
             final spotIndex = response.lineBarSpots!.first.spotIndex;
             if (spotIndex != _lastTouchedSpotIndex) {
               _lastTouchedSpotIndex = spotIndex;
-              if (event is FlTapUpEvent || event is FlPanUpdateEvent) {
+              if (_shouldTriggerChartHaptic(event)) {
                 HapticFeedback.selectionClick();
               }
             }

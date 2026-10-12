@@ -682,6 +682,11 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   PointPrecipitationState? _lastKnownPrecipState;
   bool _isClosing = false;
   double _dragStartY = 0.0;
+  bool _dragActionTriggered = false;
+  double _dragStartValue = 0.0;
+  bool _isCollapsing = false;
+  final GlobalKey _timelineDockKey = GlobalKey();
+  double _measuredTimelineDockHeight = 134.0;
 
   @override
   void initState() {
@@ -690,6 +695,12 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
       vsync: this,
       duration: const Duration(milliseconds: 320),
     );
+    _expandController.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed ||
+          status == AnimationStatus.completed) {
+        _isCollapsing = false;
+      }
+    });
     _entranceController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 340),
@@ -704,6 +715,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     // Preserve open state if mounted with active precipitation point
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _updateTimelineDockHeight();
       final initialPrecip = ref.read(pointPrecipitationProvider);
       final hasInitial = initialPrecip.isLoading ||
           initialPrecip.result != null ||
@@ -715,6 +727,21 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         }
       }
     });
+  }
+
+  void _updateTimelineDockHeight() {
+    final renderBox =
+        _timelineDockKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox != null && renderBox.hasSize) {
+      final h = renderBox.size.height;
+      if ((h - _measuredTimelineDockHeight).abs() > 0.5) {
+        if (mounted) {
+          setState(() {
+            _measuredTimelineDockHeight = h;
+          });
+        }
+      }
+    }
   }
 
   @override
@@ -747,7 +774,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   }
 
   void _animateToExpanded() {
-    if (_expandController.value >= 0.99 ||
+    if (_isCollapsing ||
+        _expandController.value >= 0.99 ||
         _expandController.status == AnimationStatus.forward) {
       return;
     }
@@ -760,10 +788,12 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   }
 
   void _animateToCollapsed() {
-    if (_expandController.value <= 0.01 ||
+    if (_isCollapsing ||
+        _expandController.value <= 0.01 ||
         _expandController.status == AnimationStatus.reverse) {
       return;
     }
+    _isCollapsing = true;
     HapticFeedback.lightImpact();
     _expandController.animateTo(
       0.0,
@@ -774,41 +804,61 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
 
   void _onDragStart(DragStartDetails details) {
     _dragStartY = details.globalPosition.dy;
+    _dragStartValue = _expandController.value;
+    _dragActionTriggered = false;
   }
 
   void _onDragUpdate(DragUpdateDetails details, double travelDistance) {
+    if (_dragActionTriggered) return;
     final deltaY = _dragStartY - details.globalPosition.dy;
-    // Collapsed: any small upward swipe expands immediately to full screen
-    if (_expandController.value < 0.20 && deltaY > 10.0) {
-      _animateToExpanded();
-    } else if (_expandController.value < 0.20 && deltaY < -15.0) {
-      _dismissSheet();
-    } else if (_expandController.value > 0.80 && deltaY < -15.0) {
-      _animateToCollapsed();
+    // When dragging from expanded/details state, only allow collapsing down
+    if (_dragStartValue > 0.80) {
+      if (deltaY < -15.0) {
+        _dragActionTriggered = true;
+        _animateToCollapsed();
+      }
+    } else if (_dragStartValue < 0.20) {
+      // When dragging from collapsed modal preview: swipe up expands, swipe down dismisses
+      if (deltaY > 10.0) {
+        _dragActionTriggered = true;
+        _animateToExpanded();
+      } else if (deltaY < -15.0) {
+        _dragActionTriggered = true;
+        _dismissSheet();
+      }
     }
   }
 
   void _onDragEnd(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0.0;
-    if (_expandController.value < 0.20) {
-      if (velocity < -30) {
-        _animateToExpanded();
-      } else if (velocity > 60) {
-        _dismissSheet();
-      }
-    } else if (_expandController.value > 0.80) {
-      if (velocity > 60) {
-        _animateToCollapsed();
+    if (!_dragActionTriggered) {
+      final velocity = details.primaryVelocity ?? 0.0;
+      if (_dragStartValue > 0.80) {
+        if (velocity > 60) {
+          _dragActionTriggered = true;
+          _animateToCollapsed();
+        }
+      } else if (_dragStartValue < 0.20) {
+        if (velocity < -30) {
+          _dragActionTriggered = true;
+          _animateToExpanded();
+        } else if (velocity > 60) {
+          _dragActionTriggered = true;
+          _dismissSheet();
+        }
       }
     }
+    _dragActionTriggered = false;
   }
 
   void _onDragCancel() {
-    if (_expandController.value >= 0.5) {
-      _animateToExpanded();
-    } else {
-      _animateToCollapsed();
+    if (!_isCollapsing) {
+      if (_expandController.value >= 0.5) {
+        _animateToExpanded();
+      } else {
+        _animateToCollapsed();
+      }
     }
+    _dragActionTriggered = false;
   }
 
   Widget _buildLoadingIndicator() {
@@ -1058,8 +1108,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     final collapsedMarginBottom = 12.0 + mq.padding.bottom;
 
     final isModalVisible = hasActivePrecip || _entranceController.value > 0.001;
-    const timelineDockHeight = 84.0;
-    final upperModalBottomMargin = collapsedMarginBottom + timelineDockHeight + 10.0;
+    final dockTopFromBottom = collapsedMarginBottom + _measuredTimelineDockHeight;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -1067,24 +1116,27 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         // 1. Permanent Fixed Timeline Player Dock (Zero animation, rock-solid)
         Align(
           alignment: Alignment.bottomCenter,
-          child: SafeArea(
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: collapsedMarginLeft,
-                right: collapsedMarginRight,
-                bottom: 12,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: collapsedMarginLeft,
+              right: collapsedMarginRight,
+              bottom: collapsedMarginBottom,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: widget.useLateralLayout ? 640 : double.infinity,
               ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: widget.useLateralLayout ? 640 : double.infinity,
+              child: CupertinoGlassContainer(
+                key: _timelineDockKey,
+                borderRadius: 24,
+                customBorderRadius: BorderRadius.vertical(
+                  top: Radius.circular(isModalVisible ? 0.0 : 24.0),
+                  bottom: const Radius.circular(24.0),
                 ),
-                child: const CupertinoGlassContainer(
-                  borderRadius: 24,
-                  blurSigma: 12,
-                  padding: EdgeInsets.fromLTRB(14, 12, 14, 10),
-                  backgroundColor: Color(0x60141E2B),
-                  child: TimelinePlayerControls(),
-                ),
+                blurSigma: 12,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                backgroundColor: const Color(0x60141E2B),
+                child: const TimelinePlayerControls(),
               ),
             ),
           ),
@@ -1125,14 +1177,14 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                         lerpDouble(dockHeight, targetHeight, entranceT)!;
                     final collapsedTop = (totalHeight -
                             collapsedHeight -
-                            upperModalBottomMargin)
+                            dockTopFromBottom)
                         .clamp(0.0, totalHeight);
-                    final travelDistance = (totalHeight - targetHeight - upperModalBottomMargin).clamp(0.0, totalHeight);
+                    final travelDistance = (totalHeight - targetHeight - dockTopFromBottom).clamp(0.0, totalHeight);
 
                     final currentTop = lerpDouble(collapsedTop, 0.0, t)!;
                     final currentLeft = lerpDouble(collapsedMarginLeft, 0.0, t)!;
                     final currentRight = lerpDouble(collapsedMarginRight, 0.0, t)!;
-                    final currentBottom = lerpDouble(upperModalBottomMargin, 0.0, t)!;
+                    final currentBottom = lerpDouble(dockTopFromBottom, 0.0, t)!;
                     final currentRadius = lerpDouble(24.0, 0.0, t)!;
                     final topPadding = lerpDouble(8.0, mq.padding.top + 6.0, t)!;
 
@@ -1190,8 +1242,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                 ],
                               )
                             : null,
-                        borderRadius:
-                            BorderRadius.circular(currentRadius),
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(currentRadius),
+                          bottom: Radius.zero,
+                        ),
                         border: Border.all(
                           color: Colors.white.withValues(
                             alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
@@ -1208,8 +1262,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                         ],
                       ),
                       child: ClipRRect(
-                        borderRadius:
-                            BorderRadius.circular(currentRadius),
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(currentRadius),
+                          bottom: Radius.zero,
+                        ),
                         child: BackdropFilter(
                           filter: ImageFilter.blur(
                             sigmaX: lerpDouble(16.0, 0.0, t)!,
@@ -1319,7 +1375,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                 onNotification:
                                                     (notification) {
                                                   // Prevent multi-firing / vibration storm
-                                                  if (_expandController.status ==
+                                                  if (_isCollapsing ||
+                                                      _expandController.status ==
                                                           AnimationStatus.reverse ||
                                                       _expandController.value <
                                                           0.95) {

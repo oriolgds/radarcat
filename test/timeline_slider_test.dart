@@ -10,6 +10,7 @@ import 'package:radarcat/domain/entities/xema_entities.dart';
 import 'package:radarcat/presentation/providers/precipitation_providers.dart';
 import 'package:radarcat/presentation/providers/radar_providers.dart';
 import 'package:radarcat/presentation/screens/station_detail_screen.dart';
+import 'package:radarcat/presentation/widgets/cupertino_glass.dart';
 import 'package:radarcat/presentation/widgets/timeline_slider.dart';
 
 class MockTimelineNotifier extends StateNotifier<TimelineState>
@@ -410,6 +411,113 @@ void main() {
       // Both the upper station card and the fixed bottom timeline controls are rendered
       expect(find.text('Castellbisbal'), findsOneWidget);
       expect(find.byType(TimelinePlayerControls), findsOneWidget);
+
+      // Verify the timeline dock has flat top corners (Radius.zero) to form a seamless block
+      final glassContainers = tester.widgetList<CupertinoGlassContainer>(
+        find.byType(CupertinoGlassContainer),
+      );
+      final dockContainer = glassContainers.firstWhere(
+        (g) => g.child is TimelinePlayerControls,
+      );
+      expect(dockContainer.customBorderRadius, isNotNull);
+      final borderRad = dockContainer.customBorderRadius as BorderRadius;
+      expect(borderRad.topLeft, equals(Radius.zero));
+      expect(borderRad.topRight, equals(Radius.zero));
+      expect(borderRad.bottomLeft, equals(const Radius.circular(24.0)));
+      expect(borderRad.bottomRight, equals(const Radius.circular(24.0)));
+    },
+  );
+
+  testWidgets(
+    'Sliding slowly down from expanded details view collapses to modal without dismissing',
+    (tester) async {
+      final mockTimelineNotifier = MockTimelineNotifier(
+        TimelineState(
+          frames: frames,
+          currentIndex: 2,
+          isLoading: false,
+        ),
+      );
+
+      const station = XemaStation(
+        code: 'D5',
+        name: 'Castellbisbal',
+        lat: 41.47,
+        lon: 1.98,
+        altitude: 120.0,
+        comarca: 'Vallès Occidental',
+        status: 'Operativa',
+      );
+
+      final details = XemaStationDetails(
+        station: station,
+        date: DateTime(2026, 10, 10),
+        summary: const XemaDailySummary(
+          avgTemp: 18.5,
+          maxTemp: 22.0,
+          minTemp: 14.0,
+          avgHumidity: 65.0,
+          totalPrecipitationMm: 0.0,
+          maxWindGust: 20.0,
+          solarRadiation: 15.0,
+          avgPressure: 1015.0,
+        ),
+        periods: const [],
+        precipitationSeries: const [],
+        temperatureSeries: const [],
+        humiditySeries: const [],
+        windSpeedSeries: const [],
+      );
+
+      final mockPrecipNotifier = MockPointPrecipNotifier(
+        PointPrecipitationState(
+          isLoading: false,
+          locationName: 'Castellbisbal',
+          nearestStation: station,
+          stationDistanceKm: 1.2,
+          stationDetails: details,
+          result: const PrecipPointResult(
+            point: LatLng(41.47, 1.98),
+            totalMm: 0.0,
+            incomplete: false,
+            series: [],
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            timelineProvider.overrideWith((ref) => mockTimelineNotifier),
+            pointPrecipitationProvider.overrideWith((ref) => mockPrecipNotifier),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, height: 800, child: TimelineSlider()),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Expand to details page
+      await tester.drag(find.text('Castellbisbal'), const Offset(0, -60));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(StationDetailView), findsOneWidget);
+
+      // Now slowly drag down from the header by -40 px
+      await tester.drag(find.text('Castellbisbal'), const Offset(0, 40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // It should collapse down to modal preview, NOT dismiss
+      expect(find.text('Castellbisbal'), findsOneWidget);
+      expect(mockPrecipNotifier.state.locationName, equals('Castellbisbal'));
     },
   );
 }

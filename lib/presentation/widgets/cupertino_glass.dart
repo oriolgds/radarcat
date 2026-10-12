@@ -119,11 +119,13 @@ class _BouncyPressableState extends State<BouncyPressable>
 /// Directional specular highlight rim painter simulating Apple's physical top-left light incidence.
 class _SpecularBorderPainter extends CustomPainter {
   final double borderRadius;
+  final BorderRadius? customBorderRadius;
   final double borderWidth;
   final Gradient gradient;
 
   const _SpecularBorderPainter({
     required this.borderRadius,
+    this.customBorderRadius,
     required this.borderWidth,
     required this.gradient,
   });
@@ -132,10 +134,12 @@ class _SpecularBorderPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || borderWidth <= 0) return;
     final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(borderWidth / 2),
-      Radius.circular(borderRadius),
-    );
+    final rrect = customBorderRadius != null
+        ? customBorderRadius!.toRRect(rect.deflate(borderWidth / 2))
+        : RRect.fromRectAndRadius(
+            rect.deflate(borderWidth / 2),
+            Radius.circular(borderRadius),
+          );
     final paint = Paint()
       ..shader = gradient.createShader(rect)
       ..style = PaintingStyle.stroke
@@ -146,6 +150,7 @@ class _SpecularBorderPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SpecularBorderPainter oldDelegate) {
     return oldDelegate.borderRadius != borderRadius ||
+        oldDelegate.customBorderRadius != customBorderRadius ||
         oldDelegate.borderWidth != borderWidth ||
         oldDelegate.gradient != gradient;
   }
@@ -156,6 +161,7 @@ class _SpecularBorderPainter extends CustomPainter {
 class CupertinoGlassContainer extends StatelessWidget {
   final Widget child;
   final double borderRadius;
+  final BorderRadius? customBorderRadius;
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
   final double? width;
@@ -175,6 +181,7 @@ class CupertinoGlassContainer extends StatelessWidget {
     super.key,
     required this.child,
     this.borderRadius = 22.0,
+    this.customBorderRadius,
     this.padding,
     this.margin,
     this.width,
@@ -192,6 +199,8 @@ class CupertinoGlassContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveBorderRadius =
+        customBorderRadius ?? BorderRadius.circular(borderRadius);
     final effectiveBg = backgroundColor ?? const Color(0x38162232);
     final effectiveGradient = borderGradient ??
         LinearGradient(
@@ -217,11 +226,11 @@ class CupertinoGlassContainer extends StatelessWidget {
       height: height,
       constraints: constraints,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: effectiveBorderRadius,
         boxShadow: effectiveShadow,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: effectiveBorderRadius,
         clipBehavior: clipBehavior,
         child: Stack(
           fit: StackFit.passthrough,
@@ -231,7 +240,7 @@ class CupertinoGlassContainer extends StatelessWidget {
               child: RepaintBoundary(
                 child: blurSigma > 0
                     ? ClipRRect(
-                        borderRadius: BorderRadius.circular(borderRadius),
+                        borderRadius: effectiveBorderRadius,
                         clipBehavior: clipBehavior,
                         child: BackdropFilter(
                           filter: ImageFilter.blur(
@@ -241,7 +250,7 @@ class CupertinoGlassContainer extends StatelessWidget {
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: effectiveBg,
-                              borderRadius: BorderRadius.circular(borderRadius),
+                              borderRadius: effectiveBorderRadius,
                             ),
                           ),
                         ),
@@ -249,7 +258,7 @@ class CupertinoGlassContainer extends StatelessWidget {
                     : DecoratedBox(
                         decoration: BoxDecoration(
                           color: effectiveBg,
-                          borderRadius: BorderRadius.circular(borderRadius),
+                          borderRadius: effectiveBorderRadius,
                         ),
                       ),
               ),
@@ -261,6 +270,7 @@ class CupertinoGlassContainer extends StatelessWidget {
                 child: CustomPaint(
                   painter: _SpecularBorderPainter(
                     borderRadius: borderRadius,
+                    customBorderRadius: customBorderRadius,
                     borderWidth: borderWidth,
                     gradient: effectiveGradient,
                   ),
