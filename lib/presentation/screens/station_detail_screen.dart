@@ -58,6 +58,9 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
             : 'A ${widget.distanceKm!.toStringAsFixed(1)} km del punt')
         : null;
 
+    final morphProgress = MorphProgress.of(context);
+    final mq = MediaQuery.paddingOf(context);
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Container(
@@ -72,8 +75,7 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
             ],
           ),
         ),
-        child: SafeArea(
-          child: FutureBuilder<XemaStationDetails>(
+        child: FutureBuilder<XemaStationDetails>(
             future: _detailsFuture,
             builder: (context, snapshot) {
               final details = snapshot.data ?? widget.initialDetails;
@@ -97,7 +99,12 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                         }
                       },
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          6 + morphProgress * mq.top,
+                          16,
+                          10,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -412,6 +419,16 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                               ],
                             ),
 
+                            const SizedBox(height: 8),
+
+                            // Compact precipitation evolution chart (mirrors
+                            // the bottom modal so the morph reads as the modal
+                            // itself growing into the details page).
+                            SizedBox(
+                              height: 92,
+                              child: _buildCompactPrecipChart(details),
+                            ),
+
                             // Specular hairline separator
                             Container(
                               height: 0.8,
@@ -601,12 +618,16 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                         ),
                       ),
                     ],
+
+                  // Bottom safe-area inset (applied only when near full screen)
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: morphProgress * mq.bottom),
+                  ),
                   ],
                 );
               },
             ),
           ),
-        ),
       );
   }
 
@@ -894,6 +915,120 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
       default:
         return const SizedBox.shrink();
     }
+  }
+
+  /// Compact cumulative precipitation line chart shown at the top of the
+  /// details header. It mirrors the bottom modal's compact chart so the
+  /// expanding morph reads as the modal itself growing into the details page.
+  Widget _buildCompactPrecipChart(XemaStationDetails? details) {
+    final series = details?.precipitationSeries ?? const <double>[];
+    if (series.isEmpty) return const SizedBox.shrink();
+
+    final spots = <FlSpot>[];
+    var cumulative = 0.0;
+    for (var i = 0; i < series.length; i++) {
+      cumulative += series[i];
+      spots.add(FlSpot(i.toDouble(), cumulative));
+    }
+
+    final maxVal = spots.map((s) => s.y).reduce((a, b) => a > b ? a : b);
+    final maxY = maxVal <= 0.5 ? 1.0 : (maxVal * 1.25);
+    final bottomInterval = (series.length <= 5)
+        ? 1.0
+        : (series.length / 4.0).clamp(2.0, 16.0);
+
+    return LineChart(
+      LineChartData(
+        minX: 0,
+        maxX: (series.length - 1).toDouble(),
+        minY: 0,
+        maxY: maxY,
+        lineTouchData: const LineTouchData(enabled: false),
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          horizontalInterval: maxY / 3,
+          getDrawingHorizontalLine: (_) =>
+              const FlLine(color: Colors.white10, strokeWidth: 1),
+        ),
+        titlesData: FlTitlesData(
+          rightTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          topTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 24,
+              interval: maxY / 2,
+              getTitlesWidget: (val, _) => Text(
+                val.toStringAsFixed(1),
+                style: const TextStyle(color: Colors.white38, fontSize: 8.5),
+              ),
+            ),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 18,
+              interval: bottomInterval,
+              getTitlesWidget: (val, _) {
+                final idx = val.toInt();
+                if (idx < 0 || idx >= series.length) {
+                  return const SizedBox.shrink();
+                }
+                final hour = (idx * 0.5).floor();
+                final min = ((idx % 2) * 30).toInt();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    '${hour.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}',
+                    style:
+                        const TextStyle(color: Colors.white38, fontSize: 8.5),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        borderData: FlBorderData(show: false),
+        lineBarsData: [
+          LineChartBarData(
+            spots: spots,
+            isCurved: true,
+            curveSmoothness: 0.35,
+            gradient: const LinearGradient(
+              colors: [Color(0xFF00D4FF), Color(0xFF007AFF)],
+            ),
+            barWidth: 2.6,
+            isStrokeCapRound: true,
+            dotData: FlDotData(
+              show: true,
+              checkToShowDot: (spot, barData) =>
+                  spot.x == barData.spots.last.x,
+              getDotPainter: (spot, percent, barData, index) =>
+                  FlDotCirclePainter(
+                radius: 3.5,
+                color: Colors.white,
+                strokeWidth: 2.0,
+                strokeColor: const Color(0xFF007AFF),
+              ),
+            ),
+            belowBarData: BarAreaData(
+              show: true,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFF00D4FF).withValues(alpha: 0.28),
+                  const Color(0xFF007AFF).withValues(alpha: 0.02),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildPrecipitationChart(List<double> precip) {

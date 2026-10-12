@@ -1688,6 +1688,28 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
 /// Apple Liquid Crystal Morph Page Route that expands smoothly from a bottom modal
 /// [sourceRect] into a full-screen view with fluid spring deceleration.
 /// Supports interactive scroll-driven expansion via [isInteractive] and [controller].
+/// Exposes the current morph progress (0.0 = collapsed source size,
+/// 1.0 = full screen) to widgets built inside a [LiquidMorphPageRoute] so they
+/// can adapt padding/layout while the surface is expanding.
+class MorphProgress extends InheritedWidget {
+  final double value;
+
+  const MorphProgress({
+    super.key,
+    required this.value,
+    required super.child,
+  });
+
+  static double of(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<MorphProgress>()?.value ??
+        1.0;
+  }
+
+  @override
+  bool updateShouldNotify(MorphProgress oldWidget) =>
+      oldWidget.value != value;
+}
+
 class LiquidMorphPageRoute<T> extends PageRoute<T> {
   final WidgetBuilder builder;
   final Rect? sourceRect;
@@ -1780,7 +1802,6 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
             : const Cubic(0.16, 1.0, 0.3, 1.0).transform(val);
         final currentRect = Rect.lerp(startRect, targetRect, t)!;
         final currentRadius = lerpDouble(24.0, 0.0, t) ?? 0.0;
-        final fade = (t * 3.5).clamp(0.25, 1.0);
 
         return Stack(
           children: [
@@ -1797,8 +1818,8 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
                     maxWidth: screenSize.width,
                     minHeight: screenSize.height,
                     maxHeight: screenSize.height,
-                    child: Opacity(
-                      opacity: fade,
+                    child: MorphProgress(
+                      value: t,
                       child: child,
                     ),
                   ),
