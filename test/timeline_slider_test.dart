@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:radarcat/data/models/radar_frame.dart';
+import 'package:radarcat/domain/entities/app_entities.dart';
+import 'package:radarcat/domain/entities/xema_entities.dart';
 import 'package:radarcat/presentation/providers/precipitation_providers.dart';
 import 'package:radarcat/presentation/providers/radar_providers.dart';
+import 'package:radarcat/presentation/screens/station_detail_screen.dart';
 import 'package:radarcat/presentation/widgets/timeline_slider.dart';
 
 class MockTimelineNotifier extends StateNotifier<TimelineState>
@@ -263,6 +267,94 @@ void main() {
       // Provider should be cleared
       expect(mockPrecipNotifier.state.isLoading, false);
       expect(mockPrecipNotifier.state.locationName, isNull);
+    },
+  );
+
+  testWidgets(
+    'TimelineSlider expands directly to full StationDetailView on small upward swipe',
+    (WidgetTester tester) async {
+      final mockTimelineNotifier = MockTimelineNotifier(
+        TimelineState(
+          frames: frames,
+          currentIndex: 2,
+          isLoading: false,
+        ),
+      );
+
+      const station = XemaStation(
+        code: 'D5',
+        name: 'Castellbisbal',
+        lat: 41.47,
+        lon: 1.98,
+        altitude: 120.0,
+        comarca: 'Vallès Occidental',
+        status: 'Operativa',
+      );
+
+      final details = XemaStationDetails(
+        station: station,
+        date: DateTime(2026, 10, 10),
+        summary: const XemaDailySummary(
+          avgTemp: 18.5,
+          maxTemp: 22.0,
+          minTemp: 14.0,
+          avgHumidity: 65.0,
+          totalPrecipitationMm: 0.0,
+          maxWindGust: 20.0,
+          solarRadiation: 15.0,
+          avgPressure: 1015.0,
+        ),
+        periods: const [],
+        precipitationSeries: const [],
+        temperatureSeries: const [],
+        humiditySeries: const [],
+        windSpeedSeries: const [],
+      );
+
+      final mockPrecipNotifier = MockPointPrecipNotifier(
+        PointPrecipitationState(
+          isLoading: false,
+          locationName: 'Castellbisbal',
+          nearestStation: station,
+          stationDistanceKm: 1.2,
+          stationDetails: details,
+          result: const PrecipPointResult(
+            point: LatLng(41.47, 1.98),
+            totalMm: 0.0,
+            incomplete: false,
+            series: [],
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            timelineProvider.overrideWith((ref) => mockTimelineNotifier),
+            pointPrecipitationProvider.overrideWith((ref) => mockPrecipNotifier),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, height: 800, child: TimelineSlider()),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Castellbisbal'), findsOneWidget);
+
+      // Perform a small upward swipe on the card
+      await tester.drag(find.text('Castellbisbal'), const Offset(0, -60));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // After upward drag, it expanded to show full StationDetailView
+      expect(find.byType(StationDetailView), findsOneWidget);
     },
   );
 }
