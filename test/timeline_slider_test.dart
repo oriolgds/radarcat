@@ -1,8 +1,10 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:radarcat/data/models/radar_frame.dart';
+import 'package:radarcat/presentation/providers/precipitation_providers.dart';
 import 'package:radarcat/presentation/providers/radar_providers.dart';
 import 'package:radarcat/presentation/widgets/timeline_slider.dart';
 
@@ -22,6 +24,19 @@ class MockTimelineNotifier extends StateNotifier<TimelineState>
   void togglePlay([bool? forcePlay]) {
     final next = forcePlay ?? !state.isPlaying;
     state = state.copyWith(isPlaying: next);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class MockPointPrecipNotifier extends StateNotifier<PointPrecipitationState>
+    implements PointPrecipitationNotifier {
+  MockPointPrecipNotifier(super.state);
+
+  @override
+  void clear() {
+    state = const PointPrecipitationState();
   }
 
   @override
@@ -152,4 +167,104 @@ void main() {
       expect(find.text('Ara'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'TimelineSlider displays refined loading capsule when point precipitation is loading',
+    (WidgetTester tester) async {
+      final mockNotifier = MockTimelineNotifier(
+        TimelineState(
+          frames: frames,
+          currentIndex: 2,
+          isLoading: false,
+        ),
+      );
+
+      final precipState = PointPrecipitationState(
+        isLoading: true,
+        locationName: 'Subirats',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            timelineProvider.overrideWith((ref) => mockNotifier),
+            pointPrecipitationProvider.overrideWith(
+              (ref) => MockPointPrecipNotifier(precipState),
+            ),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, height: 800, child: TimelineSlider()),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Location name is displayed in the pinned header
+      expect(find.text('Subirats'), findsOneWidget);
+
+      // Loading capsule is displayed
+      expect(find.text('Consultant dades del radar...'), findsOneWidget);
+
+      // Timeline controls are displayed below
+      expect(find.text('En directe'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'TimelineSlider smoothly dismisses modal and clears provider on close tap',
+    (WidgetTester tester) async {
+      final mockTimelineNotifier = MockTimelineNotifier(
+        TimelineState(
+          frames: frames,
+          currentIndex: 2,
+          isLoading: false,
+        ),
+      );
+
+      final mockPrecipNotifier = MockPointPrecipNotifier(
+        PointPrecipitationState(
+          isLoading: true,
+          locationName: 'Subirats',
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            timelineProvider.overrideWith((ref) => mockTimelineNotifier),
+            pointPrecipitationProvider.overrideWith((ref) => mockPrecipNotifier),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, height: 800, child: TimelineSlider()),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Subirats'), findsOneWidget);
+
+      // Tap on close button
+      await tester.tap(find.byIcon(CupertinoIcons.xmark).hitTestable());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Provider should be cleared
+      expect(mockPrecipNotifier.state.isLoading, false);
+      expect(mockPrecipNotifier.state.locationName, isNull);
+    },
+  );
 }
+
+
