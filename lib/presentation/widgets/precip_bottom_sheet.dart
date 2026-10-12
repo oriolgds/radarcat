@@ -25,9 +25,13 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
   LiquidMorphPageRoute? _activeInteractiveRoute;
   double _dragStartY = 0.0;
   bool _isDraggingInteractive = false;
+  bool _isMorphingActive = false;
 
   @override
   Widget build(BuildContext context) {
+    if (_isMorphingActive) {
+      return const SizedBox.shrink();
+    }
     final state = ref.watch(pointPrecipitationProvider);
 
     if (!state.isLoading &&
@@ -94,13 +98,23 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
             ),
           );
           _activeInteractiveRoute = route;
-          Navigator.of(context).push(route);
+          setState(() {
+            _isMorphingActive = true;
+          });
+          Navigator.of(context).push(route).then((_) {
+            if (mounted) {
+              setState(() {
+                _isMorphingActive = false;
+              });
+            }
+          });
         }
 
-        // Fluidly drive the expansion progress (0.0 to 1.0) directly by upward scroll distance
+        // Fluidly drive the expansion progress (0.0 to 1.0) directly by finger Y position
         if (_isDraggingInteractive && _activeInteractiveRoute != null) {
           final screenHeight = MediaQuery.sizeOf(context).height;
-          final progress = (delta / (screenHeight * 0.38)).clamp(0.0, 1.0);
+          final totalDistance = (_dragStartY - 40).clamp(150.0, screenHeight - 60);
+          final progress = (delta / totalDistance).clamp(0.0, 1.0);
           _activeInteractiveRoute?.controller?.value = progress;
         }
       },

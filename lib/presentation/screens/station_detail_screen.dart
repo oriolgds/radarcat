@@ -58,6 +58,8 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
             : 'A ${widget.distanceKm!.toStringAsFixed(1)} km del punt')
         : null;
 
+    final routeAnimation = ModalRoute.of(context)?.animation;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Container(
@@ -83,6 +85,13 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
               final totalMm = details?.summary.totalPrecipitationMm ?? 0.0;
               final hasRain = totalMm > 0.05;
 
+              final detailsOpacity = routeAnimation != null
+                  ? CurvedAnimation(
+                      parent: routeAnimation,
+                      curve: const Interval(0.20, 0.90, curve: Curves.easeOut),
+                    )
+                  : const AlwaysStoppedAnimation(1.0);
+
               return CustomScrollView(
                 physics: const BouncingScrollPhysics(),
                 slivers: [
@@ -97,20 +106,20 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                         }
                       },
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Pull-down indicator pill
                             Center(
                               child: Container(
-                                width: 38,
-                                height: 4.5,
+                                width: 36,
+                                height: 4,
                                 margin:
-                                    const EdgeInsets.only(top: 4, bottom: 10),
+                                    const EdgeInsets.only(bottom: 7),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.28),
-                                  borderRadius: BorderRadius.circular(2.5),
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
                             ),
@@ -121,10 +130,10 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                               children: [
                                 // Liquid Gem
                                 Container(
-                                  width: 34,
-                                  height: 34,
+                                  width: 32,
+                                  height: 32,
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(11),
+                                    borderRadius: BorderRadius.circular(10),
                                     gradient: LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
@@ -157,7 +166,7 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                                           ? CupertinoIcons.drop_fill
                                           : CupertinoIcons.location_fill,
                                       color: const Color(0xFF60A5FA),
-                                      size: 16,
+                                      size: 15,
                                     ),
                                   ),
                                 ),
@@ -415,7 +424,7 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                             // Specular hairline separator
                             Container(
                               height: 0.8,
-                              margin: const EdgeInsets.only(top: 10),
+                              margin: const EdgeInsets.only(top: 10, bottom: 8),
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [
@@ -432,13 +441,18 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                     ),
                   ),
 
-                  // Metadata Badges Row (Altitude, Status, Comarca, Date)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
-                      child: _buildStationMetadataRow(details, distText),
-                    ),
-                  ),
+                  // Content fading in as the morph route progresses
+                  SliverFadeTransition(
+                    opacity: detailsOpacity,
+                    sliver: SliverMainAxisGroup(
+                      slivers: [
+                        // Metadata Badges Row (Altitude, Status, Comarca, Date)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 2, 16, 14),
+                            child: _buildStationMetadataRow(details, distText),
+                          ),
+                        ),
 
                     if (isLoading)
                       const SliverFillRemaining(
@@ -602,13 +616,16 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                       ),
                     ],
                   ],
-                );
-              },
-            ),
-          ),
-        ),
-      );
-  }
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  ),
+);
+}
 
   Widget _buildStationMetadataRow(XemaStationDetails? details, String? distText) {
     return Wrap(

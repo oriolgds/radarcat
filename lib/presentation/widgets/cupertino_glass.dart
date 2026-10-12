@@ -1783,26 +1783,41 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
         final t = curved.value;
         final currentRect = Rect.lerp(startRect, targetRect, t)!;
         final currentRadius = lerpDouble(24.0, 0.0, t) ?? 0.0;
-        final fade = t.clamp(0.0, 1.0);
 
         return Stack(
           children: [
             Positioned.fromRect(
               rect: currentRect,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(currentRadius),
-                child: SizedBox(
-                  width: currentRect.width,
-                  height: currentRect.height,
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    minWidth: screenSize.width,
-                    maxWidth: screenSize.width,
-                    minHeight: screenSize.height,
-                    maxHeight: screenSize.height,
-                    child: Opacity(
-                      opacity: fade,
-                      child: child,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(currentRadius),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.35 * (1.0 - t)),
+                      blurRadius: 20 * (1.0 - t),
+                      offset: Offset(0, 6 * (1.0 - t)),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(currentRadius),
+                  child: Container(
+                    color: Color.lerp(
+                      const Color(0x60141E2B),
+                      const Color(0xFF0C131D),
+                      t,
+                    ),
+                    child: SizedBox(
+                      width: currentRect.width,
+                      height: currentRect.height,
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minWidth: screenSize.width,
+                        maxWidth: screenSize.width,
+                        minHeight: screenSize.height,
+                        maxHeight: screenSize.height,
+                        child: child,
+                      ),
                     ),
                   ),
                 ),
