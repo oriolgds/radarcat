@@ -14,7 +14,7 @@ import '../widgets/cupertino_glass.dart';
 
 /// Screen displaying comprehensive real-time and historical meteorological data
 /// from an official Meteocat XEMA weather station, adhering to Apple Liquid Crystal UI.
-class StationDetailScreen extends ConsumerStatefulWidget {
+class StationDetailScreen extends StatelessWidget {
   final XemaStation station;
   final double? distanceKm;
   final XemaStationDetails? initialDetails;
@@ -27,10 +27,62 @@ class StationDetailScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<StationDetailScreen> createState() => _StationDetailScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF142032),
+              Color(0xFF0C131D),
+              Color(0xFF080D14),
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: StationDetailView(
+            station: station,
+            distanceKm: distanceKm,
+            initialDetails: initialDetails,
+            showHeader: true,
+            onClose: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
+/// Embeddable Station Detail View supporting standalone full-screen presentation
+/// or embedded morphing sheet rendering with external pinned headers.
+class StationDetailView extends ConsumerStatefulWidget {
+  final XemaStation station;
+  final double? distanceKm;
+  final XemaStationDetails? initialDetails;
+  final ScrollController? scrollController;
+  final bool showHeader;
+  final VoidCallback? onClose;
+  final VoidCallback? onRefresh;
+
+  const StationDetailView({
+    super.key,
+    required this.station,
+    this.distanceKm,
+    this.initialDetails,
+    this.scrollController,
+    this.showHeader = true,
+    this.onClose,
+    this.onRefresh,
+  });
+
+  @override
+  ConsumerState<StationDetailView> createState() => StationDetailViewState();
+}
+
+class StationDetailViewState extends ConsumerState<StationDetailView> {
   int _selectedChartTab = 0; // 0: Precipitació, 1: Temp & Humitat, 2: Vent
   late Future<XemaStationDetails> _detailsFuture;
 
@@ -38,6 +90,14 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
   void initState() {
     super.initState();
     _loadDetails();
+  }
+
+  @override
+  void didUpdateWidget(StationDetailView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.station.code != oldWidget.station.code) {
+      _loadDetails();
+    }
   }
 
   void _loadDetails({bool forceRefresh = false}) {
@@ -58,56 +118,47 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
             : 'A ${widget.distanceKm!.toStringAsFixed(1)} km del punt')
         : null;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF142032),
-              Color(0xFF0C131D),
-              Color(0xFF080D14),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: FutureBuilder<XemaStationDetails>(
-            future: _detailsFuture,
-            builder: (context, snapshot) {
-              final details = snapshot.data ?? widget.initialDetails;
-              final isLoading =
-                  snapshot.connectionState == ConnectionState.waiting &&
-                  details == null;
-              final totalMm = details?.summary.totalPrecipitationMm ?? 0.0;
-              final hasRain = totalMm > 0.05;
+    final scrollable = FutureBuilder<XemaStationDetails>(
+      future: _detailsFuture,
+      builder: (context, snapshot) {
+        final details = snapshot.data ?? widget.initialDetails;
+        final isLoading =
+            snapshot.connectionState == ConnectionState.waiting &&
+            details == null;
+        final totalMm = details?.summary.totalPrecipitationMm ?? 0.0;
+        final hasRain = totalMm > 0.05;
 
-              return CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  // A. Liquid Glass Top Navigation Header (Morph-aligned with bottom modal)
-                  SliverToBoxAdapter(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onVerticalDragUpdate: (dragDetails) {
-                        if (dragDetails.primaryDelta != null &&
-                            dragDetails.primaryDelta! > 8) {
-                          Navigator.of(context).maybePop();
-                        }
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Pull-down indicator pill
-                            Center(
-                              child: Container(
-                                width: 38,
-                                height: 4.5,
-                                margin:
-                                    const EdgeInsets.only(top: 4, bottom: 10),
+        return CustomScrollView(
+          controller: widget.scrollController,
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            if (widget.showHeader)
+              // A. Liquid Glass Top Navigation Header (Morph-aligned with bottom modal)
+              SliverToBoxAdapter(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onVerticalDragUpdate: (dragDetails) {
+                    if (dragDetails.primaryDelta != null &&
+                        dragDetails.primaryDelta! > 8) {
+                      if (widget.onClose != null) {
+                        widget.onClose!();
+                      } else {
+                        Navigator.of(context).maybePop();
+                      }
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Pull-down indicator pill
+                        Center(
+                          child: Container(
+                            width: 38,
+                            height: 4.5,
+                            margin:
+                                const EdgeInsets.only(top: 4, bottom: 10),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.28),
                                   borderRadius: BorderRadius.circular(2.5),
@@ -295,8 +346,13 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                                           Colors.white.withValues(alpha: 0.08),
                                       borderColor:
                                           Colors.white.withValues(alpha: 0.16),
-                                      onTap: () =>
-                                          Navigator.of(context).pop(),
+                                      onTap: () {
+                                        if (widget.onClose != null) {
+                                          widget.onClose!();
+                                        } else {
+                                          Navigator.of(context).pop();
+                                        }
+                                      },
                                       child: const Icon(
                                         CupertinoIcons.xmark,
                                         size: 15,
@@ -604,10 +660,31 @@ class _StationDetailScreenState extends ConsumerState<StationDetailScreen> {
                   ],
                 );
               },
+            );
+
+    if (widget.showHeader) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0xFF142032),
+                Color(0xFF0C131D),
+                Color(0xFF080D14),
+              ],
             ),
+          ),
+          child: SafeArea(
+            child: scrollable,
           ),
         ),
       );
+    }
+
+    return scrollable;
   }
 
   Widget _buildStationMetadataRow(XemaStationDetails? details, String? distText) {

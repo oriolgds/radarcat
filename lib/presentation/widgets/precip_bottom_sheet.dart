@@ -661,18 +661,22 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
     );
   }
 
-  String _formatIntensity(double mm) {
-    if (mm < 0.1) return 'Sense pluja';
-    if (mm < 2.0) return 'Pluja feble';
-    if (mm < 15.0) return 'Pluja moderada';
-    return 'Pluja forta';
-  }
+  String _formatIntensity(double mm) => formatPrecipIntensity(mm);
 }
 
-class _PrecipLineChart extends StatelessWidget {
+String formatPrecipIntensity(double mm) {
+  if (mm < 0.1) return 'Sense pluja';
+  if (mm < 2.0) return 'Pluja feble';
+  if (mm < 15.0) return 'Pluja moderada';
+  return 'Pluja forta';
+}
+
+typedef _PrecipLineChart = PrecipLineChart;
+
+class PrecipLineChart extends StatelessWidget {
   final List<dynamic> series; // List<PrecipPointSeries>
 
-  const _PrecipLineChart({required this.series});
+  const PrecipLineChart({super.key, required this.series});
 
   @override
   Widget build(BuildContext context) {
