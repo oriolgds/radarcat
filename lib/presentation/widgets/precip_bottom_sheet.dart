@@ -22,20 +22,9 @@ class PrecipExtension extends ConsumerStatefulWidget {
 
 class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
   bool _isExpanded = true;
-  bool _isMorphing = false;
   LiquidMorphPageRoute? _activeInteractiveRoute;
   double _dragStartY = 0.0;
   bool _isDraggingInteractive = false;
-
-  /// Pushes a morph route while hiding this modal so the expanding surface
-  /// reads as the modal itself converting into the details page.
-  void _pushMorphRoute(LiquidMorphPageRoute route) {
-    setState(() => _isMorphing = true);
-    route.popped.then((_) {
-      if (mounted) setState(() => _isMorphing = false);
-    });
-    Navigator.of(context).push(route);
-  }
 
   void _finishDrag({required double velocity, bool isCancel = false}) {
     if (!_isDraggingInteractive || _activeInteractiveRoute == null) return;
@@ -58,7 +47,6 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
       ).then((_) {
-        if (mounted) setState(() => _isMorphing = false);
         if (mounted && Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
         }
@@ -110,19 +98,19 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
         if (state.nearestStation == null) return;
         final delta = _dragStartY - details.globalPosition.dy;
 
-        Rect? sourceRect;
-        try {
-          final renderBox = context.findRenderObject() as RenderBox?;
-          if (renderBox != null && renderBox.hasSize) {
-            final origin = renderBox.localToGlobal(Offset.zero);
-            sourceRect = origin & renderBox.size;
-          }
-        } catch (_) {}
-
         // When user scrolls / drags upward by more than 4px, mount the interactive morph route
         if (delta > 4 && !_isDraggingInteractive && _activeInteractiveRoute == null) {
           _isDraggingInteractive = true;
           HapticFeedback.selectionClick();
+
+          Rect? sourceRect;
+          try {
+            final renderBox = context.findRenderObject() as RenderBox?;
+            if (renderBox != null && renderBox.hasSize) {
+              final origin = renderBox.localToGlobal(Offset.zero);
+              sourceRect = origin & renderBox.size;
+            }
+          } catch (_) {}
 
           final route = LiquidMorphPageRoute(
             sourceRect: sourceRect,
@@ -134,15 +122,13 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
             ),
           );
           _activeInteractiveRoute = route;
-          _pushMorphRoute(route);
+          Navigator.of(context).push(route);
         }
 
-        // Drive the expansion 1:1 with the finger: the modal's top edge follows
-        // the finger, reaching full screen when the top edge hits the screen top.
+        // Fluidly drive the expansion progress (0.0 to 1.0) directly by upward scroll distance
         if (_isDraggingInteractive && _activeInteractiveRoute != null) {
           final screenHeight = MediaQuery.sizeOf(context).height;
-          final maxDistance = (sourceRect?.top ?? screenHeight * 0.30)
-              .clamp(120.0, screenHeight);
+          final maxDistance = (screenHeight * 0.30).clamp(180.0, 320.0);
           final progress = (delta / maxDistance).clamp(0.0, 1.0);
           _activeInteractiveRoute?.controller?.value = progress;
         }
@@ -153,11 +139,9 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
       onVerticalDragCancel: () {
         _finishDrag(velocity: 0.0, isCancel: true);
       },
-      child: Opacity(
-        opacity: _isMorphing ? 0.0 : 1.0,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 2),
-          child: Column(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -487,8 +471,7 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
         ],
       ),
     ),
-  ),
-);
+  );
 }
 
   void _openStationDetails(BuildContext context, PointPrecipitationState state) {
@@ -504,7 +487,7 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
       }
     } catch (_) {}
 
-    _pushMorphRoute(
+    Navigator.of(context).push(
       LiquidMorphPageRoute(
         sourceRect: sourceRect,
         builder: (_) => StationDetailScreen(
