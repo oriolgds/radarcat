@@ -748,6 +748,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   }
 
   void _animateToExpanded() {
+    if (_expandController.value >= 0.99 ||
+        _expandController.status == AnimationStatus.forward) {
+      return;
+    }
     HapticFeedback.lightImpact();
     _expandController.animateTo(
       1.0,
@@ -757,6 +761,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   }
 
   void _animateToCollapsed() {
+    if (_expandController.value <= 0.01 ||
+        _expandController.status == AnimationStatus.reverse) {
+      return;
+    }
     HapticFeedback.lightImpact();
     _expandController.animateTo(
       0.0,
@@ -766,6 +774,9 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   }
 
   void _onDragStart(DragStartDetails details) {
+    if (_expandController.isAnimating) {
+      _expandController.stop();
+    }
     _dragStartY = details.globalPosition.dy;
     _dragStartValue = _expandController.value;
   }
@@ -784,11 +795,11 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
       _dismissSheet();
       return;
     }
-    if (velocity < -120) {
+    if (velocity < -80) {
       _animateToExpanded();
-    } else if (velocity > 120) {
+    } else if (velocity > 80) {
       _animateToCollapsed();
-    } else if (_expandController.value > 0.35) {
+    } else if (_expandController.value >= 0.25) {
       _animateToExpanded();
     } else {
       _animateToCollapsed();
@@ -796,7 +807,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   }
 
   void _onDragCancel() {
-    if (_expandController.value > 0.40) {
+    if (_expandController.value >= 0.25) {
       _animateToExpanded();
     } else {
       _animateToCollapsed();
@@ -899,6 +910,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     BuildContext context,
     PointPrecipitationState state,
     double travelDistance,
+    double entranceOpacity,
   ) {
     final hasResult = state.result != null;
     final isLoading = state.isLoading;
@@ -912,64 +924,73 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Dynamic Middle Section: Loading Capsule vs Summary + Chart
-          if (isLoading && !hasResult)
-            _buildLoadingIndicator()
-          else if (hasError && !hasResult)
-            _buildErrorIndicator(state.errorMessage!)
-          else if (hasResult) ...[
-            _buildSummaryRow(state),
-            const SizedBox(height: 4),
-            if (state.result!.series.isNotEmpty) ...[
-              SizedBox(
-                height: 54,
-                child: PrecipLineChart(series: state.result!.series),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                state.isRealStationData
-                    ? "Dades reals d'estació automàtica XEMA (Meteocat)"
-                    : "Estimació radar Meteocat (imatge cada 6 min)",
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  color: Colors.white38,
-                ),
-              ),
-            ],
-            if (state.nearestStation != null) ...[
-              const SizedBox(height: 3),
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _animateToExpanded,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        CupertinoIcons.chevron_compact_up,
-                        size: 14,
-                        color: Colors.white.withValues(alpha: 0.45),
+          Opacity(
+            opacity: entranceOpacity,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isLoading && !hasResult)
+                  _buildLoadingIndicator()
+                else if (hasError && !hasResult)
+                  _buildErrorIndicator(state.errorMessage!)
+                else if (hasResult) ...[
+                  _buildSummaryRow(state),
+                  const SizedBox(height: 4),
+                  if (state.result!.series.isNotEmpty) ...[
+                    SizedBox(
+                      height: 54,
+                      child: PrecipLineChart(series: state.result!.series),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      state.isRealStationData
+                          ? "Dades reals d'estació automàtica XEMA (Meteocat)"
+                          : "Estimació radar Meteocat (imatge cada 6 min)",
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        color: Colors.white38,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Llisca cap amunt per a més detalls',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: -0.1,
-                          color: Colors.white.withValues(alpha: 0.55),
+                    ),
+                  ],
+                  if (state.nearestStation != null) ...[
+                    const SizedBox(height: 3),
+                    GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _animateToExpanded,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.chevron_compact_up,
+                              size: 14,
+                              color: Colors.white.withValues(alpha: 0.45),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Llisca cap amunt per a més detalls',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: -0.1,
+                                color: Colors.white.withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
 
           const SizedBox(height: 6),
 
-          // Timeline Player Controls
+          // Timeline Player Controls (rock-solid, zero translation)
           const TimelinePlayerControls(),
         ],
       ),
@@ -1079,9 +1100,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
             final t = _expandController.value;
             final entranceT = const Cubic(0.16, 1.0, 0.3, 1.0)
                 .transform(_entranceController.value);
-            final entranceY = (1.0 - entranceT) * 64.0;
             final entranceOpacity = entranceT.clamp(0.0, 1.0);
-            final entranceScale = lerpDouble(0.96, 1.0, entranceT)!;
 
             final hasChart = effectiveState.result != null &&
                 effectiveState.result!.series.isNotEmpty;
@@ -1108,38 +1127,6 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
             return Stack(
               clipBehavior: Clip.none,
               children: [
-                // Compact dock fading out smoothly while modal enters
-                if (_entranceController.value < 0.999 && t < 0.05)
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SafeArea(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          left: collapsedMarginLeft,
-                          right: collapsedMarginRight,
-                          bottom: 12,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth:
-                                widget.useLateralLayout ? 640 : double.infinity,
-                          ),
-                          child: Opacity(
-                            opacity: (1.0 - entranceT).clamp(0.0, 1.0),
-                            child: CupertinoGlassContainer(
-                              borderRadius: 24,
-                              blurSigma: 12,
-                              padding:
-                                  const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                              backgroundColor: const Color(0x60141E2B),
-                              child: const TimelinePlayerControls(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
                 // Scrim backdrop when pulling up or expanded
                 if (t > 0.01)
                   Positioned.fill(
@@ -1152,204 +1139,214 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                     ),
                   ),
 
-                // Liquid Crystal Expanding Modal Card with Entrance Transform
+                // Liquid Crystal Expanding Modal Card (anchored at bottom, no jump)
                 Positioned(
                   top: currentTop,
                   left: currentLeft,
                   right: currentRight,
                   bottom: currentBottom,
-                  child: Transform.translate(
-                    offset: Offset(0, entranceY),
-                    child: Transform.scale(
-                      scale: entranceScale,
-                      alignment: Alignment.bottomCenter,
-                      child: Opacity(
-                        opacity: entranceOpacity,
-                        child: RepaintBoundary(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: t < 0.5
-                                  ? Color.lerp(
-                                      const Color(0x60141E2B),
-                                      const Color(0xFF142032),
-                                      t * 2,
-                                    )
-                                  : null,
-                              gradient: t >= 0.5
-                                  ? LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Color.lerp(
-                                          const Color(0xFF18283E),
-                                          const Color(0xFF142032),
-                                          (t - 0.5) * 2,
-                                        )!,
-                                        Color.lerp(
-                                          const Color(0xFF101C2B),
-                                          const Color(0xFF0C131D),
-                                          (t - 0.5) * 2,
-                                        )!,
-                                        Color.lerp(
-                                          const Color(0xFF0A121C),
-                                          const Color(0xFF080D14),
-                                          (t - 0.5) * 2,
-                                        )!,
-                                      ],
-                                    )
-                                  : null,
-                              borderRadius:
-                                  BorderRadius.circular(currentRadius),
-                              border: Border.all(
-                                color: Colors.white.withValues(
-                                  alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
-                                ),
-                                width: 0.8,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black
-                                      .withValues(alpha: 0.5 * (1.0 - t * 0.4)),
-                                  blurRadius: lerpDouble(24.0, 0.0, t)!,
-                                  offset: Offset(0, lerpDouble(8.0, 0.0, t)!),
-                                ),
-                              ],
-                            ),
-                            child: ClipRRect(
-                              borderRadius:
-                                  BorderRadius.circular(currentRadius),
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(
-                                  sigmaX: lerpDouble(16.0, 0.0, t)!,
-                                  sigmaY: lerpDouble(16.0, 0.0, t)!,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    // Pinned Top Drag Handle & Header Row
-                                    GestureDetector(
-                                      behavior: HitTestBehavior.translucent,
-                                      onVerticalDragStart: _onDragStart,
-                                      onVerticalDragUpdate: (d) =>
-                                          _onDragUpdate(d, travelDistance),
-                                      onVerticalDragEnd: _onDragEnd,
-                                      onVerticalDragCancel: _onDragCancel,
-                                      child: Padding(
-                                        padding: EdgeInsets.fromLTRB(
-                                            14, topPadding, 14, 6),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            // Grab handle pill
-                                            Center(
-                                              child: Container(
-                                                width: 38,
-                                                height: 4.0,
-                                                margin: const EdgeInsets.only(
-                                                    bottom: 6),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.28),
-                                                  borderRadius:
-                                                      BorderRadius.circular(2.0),
-                                                ),
-                                              ),
+                  child: RepaintBoundary(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: t < 0.5
+                            ? Color.lerp(
+                                const Color(0x60141E2B),
+                                const Color(0xFF142032),
+                                t * 2,
+                              )
+                            : null,
+                        gradient: t >= 0.5
+                            ? LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color.lerp(
+                                    const Color(0xFF18283E),
+                                    const Color(0xFF142032),
+                                    (t - 0.5) * 2,
+                                  )!,
+                                  Color.lerp(
+                                    const Color(0xFF101C2B),
+                                    const Color(0xFF0C131D),
+                                    (t - 0.5) * 2,
+                                  )!,
+                                  Color.lerp(
+                                    const Color(0xFF0A121C),
+                                    const Color(0xFF080D14),
+                                    (t - 0.5) * 2,
+                                  )!,
+                                ],
+                              )
+                            : null,
+                        borderRadius:
+                            BorderRadius.circular(currentRadius),
+                        border: Border.all(
+                          color: Colors.white.withValues(
+                            alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
+                          ),
+                          width: 0.8,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: 0.5 * (1.0 - t * 0.4)),
+                            blurRadius: lerpDouble(24.0, 0.0, t)!,
+                            offset: Offset(0, lerpDouble(8.0, 0.0, t)!),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius:
+                            BorderRadius.circular(currentRadius),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(
+                            sigmaX: lerpDouble(16.0, 0.0, t)!,
+                            sigmaY: lerpDouble(16.0, 0.0, t)!,
+                          ),
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.stretch,
+                            children: [
+                              // Pinned Top Drag Handle & Header Row
+                              GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onVerticalDragStart: _onDragStart,
+                                onVerticalDragUpdate: (d) =>
+                                    _onDragUpdate(d, travelDistance),
+                                onVerticalDragEnd: _onDragEnd,
+                                onVerticalDragCancel: _onDragCancel,
+                                child: Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                      14, topPadding, 14, 6),
+                                  child: Opacity(
+                                    opacity: entranceOpacity,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        // Grab handle pill
+                                        Center(
+                                          child: Container(
+                                            width: 38,
+                                            height: 4.0,
+                                            margin: const EdgeInsets.only(
+                                                bottom: 6),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.28),
+                                              borderRadius:
+                                                  BorderRadius.circular(2.0),
                                             ),
-
-                                            // Header Row: Gem + Titles + Action Pills
-                                            _buildPinnedHeaderRow(
-                                              context,
-                                              effectiveState,
-                                              t,
-                                            ),
-                                          ],
+                                          ),
                                         ),
-                                      ),
-                                    ),
 
-                                    // Morphing Body: Compact Preview vs Full StationDetailView
-                                    Expanded(
-                                      child: Stack(
-                                        children: [
-                                          // 1. Compact View (Preview + Timeline Controls)
-                                          if (t < 0.30)
-                                            Positioned.fill(
-                                              child: Opacity(
-                                                opacity: ((0.30 - t) / 0.30)
-                                                    .clamp(0.0, 1.0),
-                                                child: GestureDetector(
-                                                  behavior: HitTestBehavior
-                                                      .translucent,
-                                                  onVerticalDragStart:
-                                                      _onDragStart,
-                                                  onVerticalDragUpdate: (d) =>
-                                                      _onDragUpdate(
-                                                          d, travelDistance),
-                                                  onVerticalDragEnd: _onDragEnd,
-                                                  onVerticalDragCancel:
-                                                      _onDragCancel,
-                                                  child:
-                                                      _buildCompactCardBody(
-                                                    context,
-                                                    effectiveState,
-                                                    travelDistance,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-
-                                          // 2. Full Station Detail View
-                                          if (t >= 0.20 &&
-                                              effectiveState.nearestStation !=
-                                                  null)
-                                            Positioned.fill(
-                                              child: Opacity(
-                                                opacity: ((t - 0.20) / 0.80)
-                                                    .clamp(0.0, 1.0),
-                                                child: NotificationListener<
-                                                    ScrollNotification>(
-                                                  onNotification:
-                                                      (notification) {
-                                                    if (notification
-                                                            is OverscrollNotification &&
-                                                        notification
-                                                                .overscroll <
-                                                            0) {
-                                                      _animateToCollapsed();
-                                                    } else if (notification
-                                                            is ScrollUpdateNotification &&
-                                                        notification
-                                                                .metrics.pixels <
-                                                            -15) {
-                                                      _animateToCollapsed();
-                                                    }
-                                                    return false;
-                                                  },
-                                                  child: StationDetailView(
-                                                    station: effectiveState
-                                                        .nearestStation!,
-                                                    distanceKm: effectiveState
-                                                        .stationDistanceKm,
-                                                    initialDetails:
-                                                        effectiveState
-                                                            .stationDetails,
-                                                    showHeader: false,
-                                                    scrollController:
-                                                        _detailScrollController,
-                                                    onClose:
-                                                        _animateToCollapsed,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
+                                        // Header Row: Gem + Titles + Action Pills
+                                        _buildPinnedHeaderRow(
+                                          context,
+                                          effectiveState,
+                                          t,
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
+
+                              // Morphing Body: Compact Preview vs Full StationDetailView
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.translucent,
+                                  onVerticalDragStart:
+                                      t < 0.99 ? _onDragStart : null,
+                                  onVerticalDragUpdate: t < 0.99
+                                      ? (d) => _onDragUpdate(
+                                          d, travelDistance)
+                                      : null,
+                                  onVerticalDragEnd:
+                                      t < 0.99 ? _onDragEnd : null,
+                                  onVerticalDragCancel:
+                                      t < 0.99 ? _onDragCancel : null,
+                                  child: Stack(
+                                    children: [
+                                      // 1. Compact View (Preview + Fixed Timeline Controls)
+                                      if (t < 0.45)
+                                        Positioned.fill(
+                                          child: Opacity(
+                                            opacity: ((0.45 - t) / 0.45)
+                                                .clamp(0.0, 1.0),
+                                            child: IgnorePointer(
+                                              ignoring: t > 0.05,
+                                              child: _buildCompactCardBody(
+                                                context,
+                                                effectiveState,
+                                                travelDistance,
+                                                entranceOpacity,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+
+                                      // 2. Full Station Detail View
+                                      if (t >= 0.15 &&
+                                          effectiveState.nearestStation !=
+                                              null)
+                                        Positioned.fill(
+                                          child: Opacity(
+                                            opacity: ((t - 0.15) / 0.85)
+                                                .clamp(0.0, 1.0),
+                                            child: IgnorePointer(
+                                              ignoring: t < 0.99,
+                                              child: NotificationListener<
+                                                  ScrollNotification>(
+                                                onNotification:
+                                                    (notification) {
+                                                  // Prevent multi-firing / vibration storm
+                                                  if (_expandController.status ==
+                                                          AnimationStatus.reverse ||
+                                                      _expandController.value <
+                                                          0.95) {
+                                                    return false;
+                                                  }
+                                                  if (notification
+                                                          is OverscrollNotification &&
+                                                      notification
+                                                              .overscroll <
+                                                          -6) {
+                                                    _animateToCollapsed();
+                                                  } else if (notification
+                                                          is ScrollUpdateNotification &&
+                                                      notification
+                                                              .metrics.pixels <
+                                                          -20) {
+                                                    _animateToCollapsed();
+                                                  }
+                                                  return false;
+                                                },
+                                                child: StationDetailView(
+                                                  station: effectiveState
+                                                      .nearestStation!,
+                                                  distanceKm: effectiveState
+                                                      .stationDistanceKm,
+                                                  initialDetails:
+                                                      effectiveState
+                                                          .stationDetails,
+                                                  showHeader: false,
+                                                  scrollController:
+                                                      _detailScrollController,
+                                                  physics: t >= 0.99
+                                                      ? const BouncingScrollPhysics()
+                                                      : const NeverScrollableScrollPhysics(),
+                                                  onClose:
+                                                      _animateToCollapsed,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -1427,39 +1424,51 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         ),
         const SizedBox(width: 10),
 
-        // Title and Station Subtitle
+        // Title and Station Subtitle (tap to expand/collapse when station exists)
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                locationName,
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
-                  color: Colors.white,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              if (state.nearestStation != null) {
+                if (t > 0.05) {
+                  _animateToCollapsed();
+                } else {
+                  _animateToExpanded();
+                }
+              }
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  locationName,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                    color: Colors.white,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 1),
-              Text(
-                state.nearestStation != null
-                    ? 'Estació: ${state.nearestStation!.name}${state.stationDistanceKm != null && state.stationDistanceKm! > 0.1 ? ' (a ${state.stationDistanceKm!.toStringAsFixed(1)} km)' : ''}'
-                    : (point != null
-                        ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
-                        : 'Radar Meteocat'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white54,
+                const SizedBox(height: 1),
+                Text(
+                  state.nearestStation != null
+                      ? 'Estació: ${state.nearestStation!.name}${state.stationDistanceKm != null && state.stationDistanceKm! > 0.1 ? ' (a ${state.stationDistanceKm!.toStringAsFixed(1)} km)' : ''}'
+                      : (point != null
+                          ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
+                          : 'Radar Meteocat'),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white54,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
 

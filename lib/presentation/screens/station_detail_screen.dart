@@ -66,6 +66,7 @@ class StationDetailView extends ConsumerStatefulWidget {
   final bool showHeader;
   final VoidCallback? onClose;
   final VoidCallback? onRefresh;
+  final ScrollPhysics? physics;
 
   const StationDetailView({
     super.key,
@@ -76,6 +77,7 @@ class StationDetailView extends ConsumerStatefulWidget {
     this.showHeader = true,
     this.onClose,
     this.onRefresh,
+    this.physics,
   });
 
   @override
@@ -130,7 +132,7 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
 
         return CustomScrollView(
           controller: widget.scrollController,
-          physics: const BouncingScrollPhysics(),
+          physics: widget.physics ?? const BouncingScrollPhysics(),
           slivers: [
             if (widget.showHeader)
               // A. Liquid Glass Top Navigation Header (Morph-aligned with bottom modal)
