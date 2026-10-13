@@ -10,6 +10,7 @@ import 'package:radarcat/domain/entities/xema_entities.dart';
 import 'package:radarcat/presentation/providers/precipitation_providers.dart';
 import 'package:radarcat/presentation/providers/radar_providers.dart';
 import 'package:radarcat/presentation/screens/station_detail_screen.dart';
+import 'package:radarcat/presentation/widgets/cupertino_glass.dart';
 import 'package:radarcat/presentation/widgets/timeline_slider.dart';
 
 class MockTimelineNotifier extends StateNotifier<TimelineState>
@@ -407,18 +408,27 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Both the station header and timeline controls are part of the same block
+      // Both the station header and timeline controls are rendered
       expect(find.text('Castellbisbal'), findsOneWidget);
       expect(find.byType(TimelinePlayerControls), findsOneWidget);
 
-      // Verify that TimelinePlayerControls is part of the compact card body
-      expect(
-        find.descendant(
-          of: find.byType(SingleChildScrollView),
-          matching: find.byType(TimelinePlayerControls),
-        ),
-        findsOneWidget,
+      // Verify that TimelinePlayerControls is inside the fixed CupertinoGlassContainer dock
+      final glassContainers = tester.widgetList<CupertinoGlassContainer>(
+        find.byType(CupertinoGlassContainer),
       );
+      final dockContainer = glassContainers.firstWhere(
+        (g) => g.child is TimelinePlayerControls,
+      );
+      expect(dockContainer.customBorderRadius, isNotNull);
+      final borderRad = dockContainer.customBorderRadius as BorderRadius;
+      expect(borderRad.topLeft, equals(Radius.zero));
+      expect(borderRad.topRight, equals(Radius.zero));
+      expect(borderRad.bottomLeft, equals(const Radius.circular(24.0)));
+      expect(borderRad.bottomRight, equals(const Radius.circular(24.0)));
+      expect(dockContainer.hideTopBorder, isTrue);
+
+      // Verify centered prompt text
+      expect(find.text('Llisca cap amunt per veure més detalls'), findsOneWidget);
     },
   );
 

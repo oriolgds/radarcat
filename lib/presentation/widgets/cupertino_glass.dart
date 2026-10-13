@@ -122,12 +122,16 @@ class _SpecularBorderPainter extends CustomPainter {
   final BorderRadius? customBorderRadius;
   final double borderWidth;
   final Gradient gradient;
+  final bool hideTopBorder;
+  final bool hideBottomBorder;
 
   const _SpecularBorderPainter({
     required this.borderRadius,
     this.customBorderRadius,
     required this.borderWidth,
     required this.gradient,
+    this.hideTopBorder = false,
+    this.hideBottomBorder = false,
   });
 
   @override
@@ -140,11 +144,21 @@ class _SpecularBorderPainter extends CustomPainter {
             rect.deflate(borderWidth / 2),
             Radius.circular(borderRadius),
           );
+
+    canvas.save();
+    if (hideTopBorder) {
+      canvas.clipRect(Rect.fromLTRB(-1, borderWidth, size.width + 1, size.height + 1));
+    }
+    if (hideBottomBorder) {
+      canvas.clipRect(Rect.fromLTRB(-1, -1, size.width + 1, size.height - borderWidth));
+    }
+
     final paint = Paint()
       ..shader = gradient.createShader(rect)
       ..style = PaintingStyle.stroke
       ..strokeWidth = borderWidth;
     canvas.drawRRect(rrect, paint);
+    canvas.restore();
   }
 
   @override
@@ -152,7 +166,9 @@ class _SpecularBorderPainter extends CustomPainter {
     return oldDelegate.borderRadius != borderRadius ||
         oldDelegate.customBorderRadius != customBorderRadius ||
         oldDelegate.borderWidth != borderWidth ||
-        oldDelegate.gradient != gradient;
+        oldDelegate.gradient != gradient ||
+        oldDelegate.hideTopBorder != hideTopBorder ||
+        oldDelegate.hideBottomBorder != hideBottomBorder;
   }
 }
 
@@ -174,6 +190,8 @@ class CupertinoGlassContainer extends StatelessWidget {
   final List<BoxShadow>? boxShadow;
   final Gradient? borderGradient;
   final GlassQuality quality;
+  final bool hideTopBorder;
+  final bool hideBottomBorder;
 
   final Clip clipBehavior;
 
@@ -194,6 +212,8 @@ class CupertinoGlassContainer extends StatelessWidget {
     this.boxShadow,
     this.borderGradient,
     this.quality = GlassQuality.standard,
+    this.hideTopBorder = false,
+    this.hideBottomBorder = false,
     this.clipBehavior = Clip.antiAlias,
   });
 
@@ -273,6 +293,8 @@ class CupertinoGlassContainer extends StatelessWidget {
                     customBorderRadius: customBorderRadius,
                     borderWidth: borderWidth,
                     gradient: effectiveGradient,
+                    hideTopBorder: hideTopBorder,
+                    hideBottomBorder: hideBottomBorder,
                   ),
                 ),
               ),

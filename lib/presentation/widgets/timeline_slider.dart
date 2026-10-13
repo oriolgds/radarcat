@@ -685,6 +685,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   bool _dragActionTriggered = false;
   double _dragStartValue = 0.0;
   bool _isCollapsing = false;
+  final GlobalKey _timelineDockKey = GlobalKey();
+  double _measuredTimelineDockHeight = 134.0;
 
   @override
   void initState() {
@@ -713,6 +715,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     // Preserve open state if mounted with active precipitation point
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _updateTimelineDockHeight();
       final initialPrecip = ref.read(pointPrecipitationProvider);
       final hasInitial = initialPrecip.isLoading ||
           initialPrecip.result != null ||
@@ -724,6 +727,21 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         }
       }
     });
+  }
+
+  void _updateTimelineDockHeight() {
+    final renderBox =
+        _timelineDockKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox != null && renderBox.hasSize) {
+      final h = renderBox.size.height;
+      if ((h - _measuredTimelineDockHeight).abs() > 0.5) {
+        if (mounted) {
+          setState(() {
+            _measuredTimelineDockHeight = h;
+          });
+        }
+      }
+    }
   }
 
   @override
@@ -989,34 +1007,37 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                       ],
                       if (state.nearestStation != null) ...[
                         const SizedBox(height: 3),
-                        GestureDetector(
-                          behavior: HitTestBehavior.translucent,
-                          onTap: _animateToExpanded,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  CupertinoIcons.chevron_compact_up,
-                                  size: 14,
-                                  color: Colors.white.withValues(alpha: 0.45),
-                                ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    'Llisca cap amunt per a més detalls',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      letterSpacing: -0.1,
-                                      color: Colors.white.withValues(alpha: 0.55),
+                        Center(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: _animateToExpanded,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.chevron_compact_up,
+                                    size: 14,
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'Llisca cap amunt per veure més detalls',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        letterSpacing: -0.1,
+                                        color: Colors.white.withValues(alpha: 0.55),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -1027,11 +1048,6 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
               ),
             ),
           ),
-
-          const SizedBox(height: 6),
-
-          // Timeline Player Controls (rock-solid, part of the same block)
-          const TimelinePlayerControls(),
         ],
       ),
     );
@@ -1096,317 +1112,367 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
 
     final isModalVisible = hasActivePrecip || _entranceController.value > 0.001;
 
-    // 1. If modal is completely closed and inactive, render compact floating player dock directly
-    if (!isModalVisible) {
-      return Align(
-        alignment: Alignment.bottomCenter,
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: collapsedMarginLeft,
-            right: collapsedMarginRight,
-            bottom: collapsedMarginBottom,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: widget.useLateralLayout ? 640 : double.infinity,
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateTimelineDockHeight();
+    });
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // 1. Scrim backdrop when pulling up or expanded
+        if (isModalVisible)
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: _expandController,
+              builder: (context, _) {
+                final t = _expandController.value;
+                if (t <= 0.01) return const SizedBox.shrink();
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _animateToCollapsed,
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.45 * t),
+                  ),
+                );
+              },
             ),
-            child: const CupertinoGlassContainer(
-              borderRadius: 24,
-              blurSigma: 12,
-              padding: EdgeInsets.fromLTRB(14, 12, 14, 10),
-              backgroundColor: Color(0x60141E2B),
-              child: TimelinePlayerControls(),
+          ),
+
+        // 2. Permanent Fixed Timeline Player Dock (Zero animation, rock-solid)
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: collapsedMarginLeft,
+              right: collapsedMarginRight,
+              bottom: collapsedMarginBottom,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: widget.useLateralLayout ? 640 : double.infinity,
+              ),
+              child: CupertinoGlassContainer(
+                key: _timelineDockKey,
+                borderRadius: 24,
+                customBorderRadius: BorderRadius.vertical(
+                  top: Radius.circular(isModalVisible ? 0.0 : 24.0),
+                  bottom: const Radius.circular(24.0),
+                ),
+                hideTopBorder: isModalVisible,
+                blurSigma: 12,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                backgroundColor: const Color(0x60141E2B),
+                child: const TimelinePlayerControls(),
+              ),
             ),
           ),
         ),
-      );
-    }
 
-    // 2. Active Precipitation Point -> Unified Morphing Glass Card (Dock + Modal as one block)
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final totalHeight = constraints.maxHeight.isFinite
-            ? constraints.maxHeight
-            : mq.size.height;
+        // 3. Active Precipitation Point -> Seamless Upper Modal Card (Morphs to StationDetailView)
+        if (isModalVisible)
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final totalHeight = constraints.maxHeight.isFinite
+                    ? constraints.maxHeight
+                    : mq.size.height;
 
-        return AnimatedBuilder(
-          animation: Listenable.merge([
-            _expandController,
-            _entranceController,
-            _heightController,
-          ]),
-          builder: (context, _) {
-            final t = _expandController.value;
-            final entranceT = const Cubic(0.16, 1.0, 0.3, 1.0)
-                .transform(_entranceController.value);
-            final entranceOpacity = entranceT.clamp(0.0, 1.0);
+                return AnimatedBuilder(
+                  animation: Listenable.merge([
+                    _expandController,
+                    _entranceController,
+                    _heightController,
+                  ]),
+                  builder: (context, _) {
+                    final t = _expandController.value;
+                    final entranceT = const Cubic(0.16, 1.0, 0.3, 1.0)
+                        .transform(_entranceController.value);
+                    final entranceOpacity = entranceT.clamp(0.0, 1.0);
 
-            final hasChart = effectiveState.result != null &&
-                effectiveState.result!.series.isNotEmpty;
-            final targetLoadedHeight = hasChart ? 328.0 : 240.0;
-            const loadingHeight = 224.0;
-            const dockHeight = 96.0;
+                    final hasChart = effectiveState.result != null &&
+                        effectiveState.result!.series.isNotEmpty;
+                    final targetLoadedHeight = hasChart ? 215.0 : 135.0;
+                    const loadingHeight = 120.0;
 
-            final heightT = const Cubic(0.16, 1.0, 0.3, 1.0)
-                .transform(_heightController.value);
-            final targetHeight =
-                lerpDouble(loadingHeight, targetLoadedHeight, heightT)!;
-            final collapsedHeight =
-                lerpDouble(dockHeight, targetHeight, entranceT)!;
-            final collapsedTop = (totalHeight -
-                    collapsedHeight -
-                    collapsedMarginBottom)
-                .clamp(0.0, totalHeight);
-            final travelDistance = (totalHeight - targetHeight - collapsedMarginBottom).clamp(0.0, totalHeight);
+                    final heightT = const Cubic(0.16, 1.0, 0.3, 1.0)
+                        .transform(_heightController.value);
+                    final targetHeight =
+                        lerpDouble(loadingHeight, targetLoadedHeight, heightT)!;
+                    final collapsedHeight =
+                        lerpDouble(0.0, targetHeight, entranceT)!;
 
-            final currentTop = lerpDouble(collapsedTop, 0.0, t)!;
-            final currentLeft = lerpDouble(collapsedMarginLeft, 0.0, t)!;
-            final currentRight = lerpDouble(collapsedMarginRight, 0.0, t)!;
-            final currentBottom = lerpDouble(collapsedMarginBottom, 0.0, t)!;
-            final currentRadius = lerpDouble(24.0, 0.0, t)!;
-            final topPadding = lerpDouble(8.0, mq.padding.top + 6.0, t)!;
+                    // Bottom edge of modal meets the top edge of the timeline dock (0.5 subpixel overlap)
+                    final dockTopFromBottom =
+                        collapsedMarginBottom + _measuredTimelineDockHeight - 0.5;
+                    final collapsedTop = (totalHeight -
+                            dockTopFromBottom -
+                            collapsedHeight)
+                        .clamp(0.0, totalHeight);
+                    final travelDistance = (totalHeight -
+                            targetHeight -
+                            dockTopFromBottom)
+                        .clamp(0.0, totalHeight);
 
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                // Scrim backdrop when pulling up or expanded
-                if (t > 0.01)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _animateToCollapsed,
-                      child: Container(
-                        color: Colors.black.withValues(alpha: 0.45 * t),
-                      ),
-                    ),
-                  ),
+                    final currentTop = lerpDouble(collapsedTop, 0.0, t)!;
+                    final currentLeft = lerpDouble(collapsedMarginLeft, 0.0, t)!;
+                    final currentRight = lerpDouble(collapsedMarginRight, 0.0, t)!;
+                    final currentBottom = lerpDouble(dockTopFromBottom, 0.0, t)!;
+                    final currentTopRadius = lerpDouble(24.0, 0.0, t)!;
+                    final topPadding = lerpDouble(8.0, mq.padding.top + 6.0, t)!;
 
-                // Liquid Crystal Expanding Modal Card (anchored at bottom, no jump)
-                Positioned(
-                  top: currentTop,
-                  left: currentLeft,
-                  right: currentRight,
-                  bottom: currentBottom,
-                  child: RepaintBoundary(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: t < 0.5
-                            ? Color.lerp(
-                                const Color(0x60141E2B),
-                                const Color(0xFF142032),
-                                t * 2,
-                              )
-                            : null,
-                        gradient: t >= 0.5
-                            ? LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Color.lerp(
-                                    const Color(0xFF18283E),
-                                    const Color(0xFF142032),
-                                    (t - 0.5) * 2,
-                                  )!,
-                                  Color.lerp(
-                                    const Color(0xFF101C2B),
-                                    const Color(0xFF0C131D),
-                                    (t - 0.5) * 2,
-                                  )!,
-                                  Color.lerp(
-                                    const Color(0xFF0A121C),
-                                    const Color(0xFF080D14),
-                                    (t - 0.5) * 2,
-                                  )!,
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Liquid Crystal Expanding Modal Card (anchored at top of dock, no jump)
+                        Positioned(
+                          top: currentTop,
+                          left: currentLeft,
+                          right: currentRight,
+                          bottom: currentBottom,
+                          child: RepaintBoundary(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: t < 0.5
+                                    ? Color.lerp(
+                                        const Color(0x60141E2B),
+                                        const Color(0xFF142032),
+                                        t * 2,
+                                      )
+                                    : null,
+                                gradient: t >= 0.5
+                                    ? LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Color.lerp(
+                                            const Color(0xFF18283E),
+                                            const Color(0xFF142032),
+                                            (t - 0.5) * 2,
+                                          )!,
+                                          Color.lerp(
+                                            const Color(0xFF101C2B),
+                                            const Color(0xFF0C131D),
+                                            (t - 0.5) * 2,
+                                          )!,
+                                          Color.lerp(
+                                            const Color(0xFF0A121C),
+                                            const Color(0xFF080D14),
+                                            (t - 0.5) * 2,
+                                          )!,
+                                        ],
+                                      )
+                                    : null,
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(currentTopRadius),
+                                  bottom: Radius.zero,
+                                ),
+                                border: Border(
+                                  top: BorderSide(
+                                    color: Colors.white.withValues(
+                                      alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                  left: BorderSide(
+                                    color: Colors.white.withValues(
+                                      alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                  right: BorderSide(
+                                    color: Colors.white.withValues(
+                                      alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                  bottom: BorderSide.none,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: 0.45 * (1.0 - t * 0.4),
+                                    ),
+                                    blurRadius: lerpDouble(20.0, 0.0, t)!,
+                                    offset: Offset(0, lerpDouble(-3.0, 0.0, t)!),
+                                  ),
                                 ],
-                              )
-                            : null,
-                        borderRadius: BorderRadius.circular(currentRadius),
-                        border: Border.all(
-                          color: Colors.white.withValues(
-                            alpha: (0.16 * (1.0 - t)).clamp(0.0, 0.16),
-                          ),
-                          width: 0.8,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black
-                                .withValues(alpha: 0.5 * (1.0 - t * 0.4)),
-                            blurRadius: lerpDouble(24.0, 0.0, t)!,
-                            offset: Offset(0, lerpDouble(8.0, 0.0, t)!),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius:
-                            BorderRadius.circular(currentRadius),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(
-                            sigmaX: lerpDouble(16.0, 0.0, t)!,
-                            sigmaY: lerpDouble(16.0, 0.0, t)!,
-                          ),
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.stretch,
-                            children: [
-                              // Pinned Top Drag Handle & Header Row (unfolds smoothly with entranceT)
-                              GestureDetector(
-                                behavior: HitTestBehavior.translucent,
-                                onVerticalDragStart: _onDragStart,
-                                onVerticalDragUpdate: (d) =>
-                                    _onDragUpdate(d, travelDistance),
-                                onVerticalDragEnd: _onDragEnd,
-                                onVerticalDragCancel: _onDragCancel,
-                                child: ClipRect(
-                                  child: Align(
-                                    alignment: Alignment.bottomCenter,
-                                    heightFactor: entranceT,
-                                    child: Padding(
-                                      padding: EdgeInsets.fromLTRB(
-                                          14, topPadding * entranceT, 14, 6),
-                                      child: Opacity(
-                                        opacity: entranceOpacity,
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            // Grab handle pill
-                                            Center(
-                                              child: Container(
-                                                width: 38,
-                                                height: 4.0,
-                                                margin: const EdgeInsets.only(
-                                                    bottom: 6),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.28),
-                                                  borderRadius:
-                                                      BorderRadius.circular(2.0),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(currentTopRadius),
+                                  bottom: Radius.zero,
+                                ),
+                                child: BackdropFilter(
+                                  filter: ImageFilter.blur(
+                                    sigmaX: lerpDouble(12.0, 0.0, t)!,
+                                    sigmaY: lerpDouble(12.0, 0.0, t)!,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      // Pinned Top Drag Handle & Header Row (unfolds smoothly with entranceT)
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.translucent,
+                                        onVerticalDragStart: _onDragStart,
+                                        onVerticalDragUpdate: (d) =>
+                                            _onDragUpdate(d, travelDistance),
+                                        onVerticalDragEnd: _onDragEnd,
+                                        onVerticalDragCancel: _onDragCancel,
+                                        child: ClipRect(
+                                          child: Align(
+                                            alignment: Alignment.bottomCenter,
+                                            heightFactor: entranceT,
+                                            child: Padding(
+                                              padding: EdgeInsets.fromLTRB(
+                                                  14, topPadding * entranceT, 14, 6),
+                                              child: Opacity(
+                                                opacity: entranceOpacity,
+                                                child: Column(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    // Grab handle pill
+                                                    Center(
+                                                      child: Container(
+                                                        width: 38,
+                                                        height: 4.0,
+                                                        margin: const EdgeInsets.only(
+                                                            bottom: 6),
+                                                        decoration: BoxDecoration(
+                                                          color: Colors.white
+                                                              .withValues(alpha: 0.28),
+                                                          borderRadius:
+                                                              BorderRadius.circular(2.0),
+                                                        ),
+                                                      ),
+                                                    ),
+
+                                                    // Header Row: Gem + Titles + Action Pills
+                                                    _buildPinnedHeaderRow(
+                                                      context,
+                                                      effectiveState,
+                                                      t,
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ),
-
-                                            // Header Row: Gem + Titles + Action Pills
-                                            _buildPinnedHeaderRow(
-                                              context,
-                                              effectiveState,
-                                              t,
-                                            ),
-                                          ],
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ),
-                                ),
-                              ),
 
-                              // Morphing Body: Compact Preview vs Full StationDetailView
-                              Expanded(
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  onVerticalDragStart:
-                                      t < 0.99 ? _onDragStart : null,
-                                  onVerticalDragUpdate: t < 0.99
-                                      ? (d) => _onDragUpdate(
-                                          d, travelDistance)
-                                      : null,
-                                  onVerticalDragEnd:
-                                      t < 0.99 ? _onDragEnd : null,
-                                  onVerticalDragCancel:
-                                      t < 0.99 ? _onDragCancel : null,
-                                  child: Stack(
-                                    children: [
-                                      // 1. Compact View (Preview + Fixed Timeline Controls)
-                                      if (t < 0.45)
-                                        Positioned.fill(
-                                          child: Opacity(
-                                            opacity: ((0.45 - t) / 0.45)
-                                                .clamp(0.0, 1.0),
-                                            child: IgnorePointer(
-                                              ignoring: t > 0.05,
-                                              child: _buildCompactCardBody(
-                                                context,
-                                                effectiveState,
-                                                travelDistance,
-                                                entranceOpacity,
-                                                entranceT,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-
-                                      // 2. Full Station Detail View
-                                      if (t >= 0.15 &&
-                                          effectiveState.nearestStation !=
-                                              null)
-                                        Positioned.fill(
-                                          child: Opacity(
-                                            opacity: ((t - 0.15) / 0.85)
-                                                .clamp(0.0, 1.0),
-                                            child: IgnorePointer(
-                                              ignoring: t < 0.99,
-                                              child: NotificationListener<
-                                                  ScrollNotification>(
-                                                onNotification:
-                                                    (notification) {
-                                                  // Prevent multi-firing / vibration storm
-                                                  if (_isCollapsing ||
-                                                      _expandController.status ==
-                                                          AnimationStatus.reverse ||
-                                                      _expandController.value <
-                                                          0.95) {
-                                                    return false;
-                                                  }
-                                                  if (notification
-                                                          is OverscrollNotification &&
-                                                      notification
-                                                              .overscroll <
-                                                          -45) {
-                                                    _animateToCollapsed();
-                                                  } else if (notification
-                                                          is ScrollUpdateNotification &&
-                                                      notification
-                                                              .metrics.pixels <
-                                                          -70) {
-                                                    _animateToCollapsed();
-                                                  }
-                                                  return false;
-                                                },
-                                                child: StationDetailView(
-                                                  station: effectiveState
-                                                      .nearestStation!,
-                                                  distanceKm: effectiveState
-                                                      .stationDistanceKm,
-                                                  initialDetails:
-                                                      effectiveState
-                                                          .stationDetails,
-                                                  showHeader: false,
-                                                  scrollController:
-                                                      _detailScrollController,
-                                                  physics: t >= 0.99
-                                                      ? const BouncingScrollPhysics()
-                                                      : const NeverScrollableScrollPhysics(),
-                                                  onClose:
-                                                      _animateToCollapsed,
+                                      // Morphing Body: Compact Preview vs Full StationDetailView
+                                      Expanded(
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.translucent,
+                                          onVerticalDragStart:
+                                              t < 0.99 ? _onDragStart : null,
+                                          onVerticalDragUpdate: t < 0.99
+                                              ? (d) => _onDragUpdate(
+                                                  d, travelDistance)
+                                              : null,
+                                          onVerticalDragEnd:
+                                              t < 0.99 ? _onDragEnd : null,
+                                          onVerticalDragCancel:
+                                              t < 0.99 ? _onDragCancel : null,
+                                          child: Stack(
+                                            children: [
+                                              // 1. Compact View (Preview only)
+                                              if (t < 0.45)
+                                                Positioned.fill(
+                                                  child: Opacity(
+                                                    opacity: ((0.45 - t) / 0.45)
+                                                        .clamp(0.0, 1.0),
+                                                    child: IgnorePointer(
+                                                      ignoring: t > 0.05,
+                                                      child: _buildCompactCardBody(
+                                                        context,
+                                                        effectiveState,
+                                                        travelDistance,
+                                                        entranceOpacity,
+                                                        entranceT,
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
-                                              ),
-                                            ),
+
+                                              // 2. Full Station Detail View
+                                              if (t >= 0.15 &&
+                                                  effectiveState.nearestStation !=
+                                                      null)
+                                                Positioned.fill(
+                                                  child: Opacity(
+                                                    opacity: ((t - 0.15) / 0.85)
+                                                        .clamp(0.0, 1.0),
+                                                    child: IgnorePointer(
+                                                      ignoring: t < 0.99,
+                                                      child: NotificationListener<
+                                                          ScrollNotification>(
+                                                        onNotification:
+                                                            (notification) {
+                                                          // Prevent multi-firing / vibration storm
+                                                          if (_isCollapsing ||
+                                                              _expandController.status ==
+                                                                  AnimationStatus.reverse ||
+                                                              _expandController.value <
+                                                                  0.95) {
+                                                            return false;
+                                                          }
+                                                          if (notification
+                                                                  is OverscrollNotification &&
+                                                              notification
+                                                                      .overscroll <
+                                                                  -45) {
+                                                            _animateToCollapsed();
+                                                          } else if (notification
+                                                                  is ScrollUpdateNotification &&
+                                                              notification
+                                                                      .metrics.pixels <
+                                                                  -70) {
+                                                            _animateToCollapsed();
+                                                          }
+                                                          return false;
+                                                        },
+                                                        child: StationDetailView(
+                                                          station: effectiveState
+                                                              .nearestStation!,
+                                                          distanceKm: effectiveState
+                                                              .stationDistanceKm,
+                                                          initialDetails:
+                                                              effectiveState
+                                                                  .stationDetails,
+                                                          showHeader: false,
+                                                          scrollController:
+                                                              _detailScrollController,
+                                                          physics: t >= 0.99
+                                                              ? const BouncingScrollPhysics()
+                                                              : const NeverScrollableScrollPhysics(),
+                                                          onClose:
+                                                              _animateToCollapsed,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
                                           ),
                                         ),
+                                      ),
                                     ],
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 
