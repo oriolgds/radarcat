@@ -10,7 +10,6 @@ import 'package:radarcat/domain/entities/xema_entities.dart';
 import 'package:radarcat/presentation/providers/precipitation_providers.dart';
 import 'package:radarcat/presentation/providers/radar_providers.dart';
 import 'package:radarcat/presentation/screens/station_detail_screen.dart';
-import 'package:radarcat/presentation/widgets/cupertino_glass.dart';
 import 'package:radarcat/presentation/widgets/timeline_slider.dart';
 
 class MockTimelineNotifier extends StateNotifier<TimelineState>
@@ -408,23 +407,18 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Both the upper station card and the fixed bottom timeline controls are rendered
+      // Both the station header and timeline controls are part of the same block
       expect(find.text('Castellbisbal'), findsOneWidget);
       expect(find.byType(TimelinePlayerControls), findsOneWidget);
 
-      // Verify the timeline dock has flat top corners (Radius.zero) to form a seamless block
-      final glassContainers = tester.widgetList<CupertinoGlassContainer>(
-        find.byType(CupertinoGlassContainer),
+      // Verify that TimelinePlayerControls is part of the compact card body
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: find.byType(TimelinePlayerControls),
+        ),
+        findsOneWidget,
       );
-      final dockContainer = glassContainers.firstWhere(
-        (g) => g.child is TimelinePlayerControls,
-      );
-      expect(dockContainer.customBorderRadius, isNotNull);
-      final borderRad = dockContainer.customBorderRadius as BorderRadius;
-      expect(borderRad.topLeft, equals(Radius.zero));
-      expect(borderRad.topRight, equals(Radius.zero));
-      expect(borderRad.bottomLeft, equals(const Radius.circular(24.0)));
-      expect(borderRad.bottomRight, equals(const Radius.circular(24.0)));
     },
   );
 
