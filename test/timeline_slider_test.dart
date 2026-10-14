@@ -536,6 +536,69 @@ void main() {
       expect(mockPrecipNotifier.state.locationName, equals('Castellbisbal'));
     },
   );
+
+  testWidgets(
+    'TimelineSlider dynamically adapts dock height and preserves top padding upon frames loading without modal interaction',
+    (WidgetTester tester) async {
+      final mockTimelineNotifier = MockTimelineNotifier(
+        const TimelineState(
+          frames: [],
+          currentIndex: 0,
+          isLoading: true,
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            timelineProvider.overrideWith((ref) => mockTimelineNotifier),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(width: 400, height: 800, child: TimelineSlider()),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final initialGlassBox = tester.renderObject<RenderBox>(
+        find.byType(CupertinoGlassContainer),
+      );
+      final initialHeight = initialGlassBox.size.height;
+      expect(initialHeight, greaterThanOrEqualTo(118.0));
+      final initialGlassTop =
+          tester.getTopLeft(find.byType(CupertinoGlassContainer)).dy;
+      final initialControlsTop =
+          tester.getTopLeft(find.byType(TimelinePlayerControls)).dy;
+      expect(initialControlsTop - initialGlassTop, equals(12.0));
+
+      // Simulate radar frames loading with prediction frames
+      mockTimelineNotifier.state = TimelineState(
+        frames: frames,
+        currentIndex: 2,
+        isLoading: false,
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final updatedGlassBox = tester.renderObject<RenderBox>(
+        find.byType(CupertinoGlassContainer),
+      );
+      expect(updatedGlassBox.size.height, greaterThan(initialHeight));
+
+      // Verify top padding above TimelinePlayerControls is preserved (~12.0)
+      final glassTop = tester.getTopLeft(find.byType(CupertinoGlassContainer)).dy;
+      final controlsTop =
+          tester.getTopLeft(find.byType(TimelinePlayerControls)).dy;
+      expect(controlsTop - glassTop, equals(12.0));
+    },
+  );
 }
 
 

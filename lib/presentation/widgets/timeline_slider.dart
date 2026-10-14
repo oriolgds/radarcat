@@ -686,7 +686,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   double _dragStartValue = 0.0;
   bool _isCollapsing = false;
   final GlobalKey _timelineDockKey = GlobalKey();
-  double _measuredTimelineDockHeight = 134.0;
+  double _measuredTimelineDockHeight = 138.0;
+  bool? _measuredHasPredictionFrames;
 
   @override
   void initState() {
@@ -715,6 +716,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     final initialTimeline = ref.read(timelineProvider);
     final hasPrediction = initialTimeline.frames.any((f) => f.isPrediction);
     _measuredTimelineDockHeight = hasPrediction ? 138.0 : 122.0;
+    _measuredHasPredictionFrames = null;
 
     // Preserve open state if mounted with active precipitation point
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -738,10 +740,14 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         _timelineDockKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox != null && renderBox.hasSize) {
       final h = renderBox.size.height;
-      if ((h - _measuredTimelineDockHeight).abs() > 0.5) {
+      final hasPred =
+          ref.read(timelineProvider).frames.any((f) => f.isPrediction);
+      if ((h - _measuredTimelineDockHeight).abs() > 0.5 ||
+          _measuredHasPredictionFrames != hasPred) {
         if (mounted) {
           setState(() {
             _measuredTimelineDockHeight = h;
+            _measuredHasPredictionFrames = hasPred;
           });
         }
       }
@@ -1064,6 +1070,13 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         precipState.result != null ||
         precipState.errorMessage != null;
 
+    final timelineConfig = ref.watch(
+      timelineProvider.select((s) => (
+        hasFrames: s.frames.isNotEmpty,
+        hasPredictionFrames: s.frames.any((f) => f.isPrediction),
+      )),
+    );
+
     if (hasActivePrecip) {
       _lastKnownPrecipState = precipState;
     }
@@ -1071,6 +1084,19 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     final effectiveState = hasActivePrecip
         ? precipState
         : (_lastKnownPrecipState ?? precipState);
+
+    ref.listen<TimelineState>(timelineProvider, (prev, next) {
+      final prevHasPrediction =
+          prev?.frames.any((f) => f.isPrediction) ?? false;
+      final nextHasPrediction = next.frames.any((f) => f.isPrediction);
+      final prevCount = prev?.frames.length ?? 0;
+      final nextCount = next.frames.length;
+      if (prevHasPrediction != nextHasPrediction || prevCount != nextCount) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _updateTimelineDockHeight();
+        });
+      }
+    });
 
     ref.listen<PointPrecipitationState>(pointPrecipitationProvider, (prev, next) {
       final hadPrecip = prev != null &&
@@ -1150,7 +1176,12 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
             final modalHeight =
                 isModalVisible ? lerpDouble(0.0, targetHeight, entranceT)! : 0.0;
 
-            final dockHeight = _measuredTimelineDockHeight;
+            final bool measurementMatchesPrediction =
+                _measuredHasPredictionFrames == timelineConfig.hasPredictionFrames;
+            final dockHeight = (measurementMatchesPrediction &&
+                    _measuredTimelineDockHeight > 100.0)
+                ? _measuredTimelineDockHeight
+                : (timelineConfig.hasPredictionFrames ? 138.0 : 122.0);
             final combinedHeight = dockHeight + modalHeight;
 
             final collapsedTop = (totalHeight -
