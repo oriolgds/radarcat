@@ -412,20 +412,32 @@ void main() {
       expect(find.text('Castellbisbal'), findsOneWidget);
       expect(find.byType(TimelinePlayerControls), findsOneWidget);
 
-      // Verify that TimelinePlayerControls is inside the fixed CupertinoGlassContainer dock
-      final glassContainers = tester.widgetList<CupertinoGlassContainer>(
+      // Verify that TimelinePlayerControls and station preview are united within a single CupertinoGlassContainer
+      expect(find.byType(CupertinoGlassContainer), findsOneWidget);
+      final glassContainer = tester.widget<CupertinoGlassContainer>(
         find.byType(CupertinoGlassContainer),
       );
-      final dockContainer = glassContainers.firstWhere(
-        (g) => g.child is TimelinePlayerControls,
+      expect(
+        find.descendant(
+          of: find.byType(CupertinoGlassContainer),
+          matching: find.byType(TimelinePlayerControls),
+        ),
+        findsOneWidget,
       );
-      expect(dockContainer.customBorderRadius, isNotNull);
-      final borderRad = dockContainer.customBorderRadius as BorderRadius;
-      expect(borderRad.topLeft, equals(Radius.zero));
-      expect(borderRad.topRight, equals(Radius.zero));
+      expect(
+        find.descendant(
+          of: find.byType(CupertinoGlassContainer),
+          matching: find.text('Castellbisbal'),
+        ),
+        findsOneWidget,
+      );
+      expect(glassContainer.customBorderRadius, isNotNull);
+      final borderRad = glassContainer.customBorderRadius as BorderRadius;
+      expect(borderRad.topLeft, equals(const Radius.circular(24.0)));
+      expect(borderRad.topRight, equals(const Radius.circular(24.0)));
       expect(borderRad.bottomLeft, equals(const Radius.circular(24.0)));
       expect(borderRad.bottomRight, equals(const Radius.circular(24.0)));
-      expect(dockContainer.hideTopBorder, isTrue);
+      expect(glassContainer.hideTopBorder, isFalse);
 
       // Verify centered prompt text
       expect(find.text('Llisca cap amunt per veure més detalls'), findsOneWidget);

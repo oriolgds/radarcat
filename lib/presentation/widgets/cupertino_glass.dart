@@ -184,6 +184,7 @@ class CupertinoGlassContainer extends StatelessWidget {
   final double? height;
   final BoxConstraints? constraints;
   final Color? backgroundColor;
+  final Gradient? backgroundGradient;
   final Color? borderColor;
   final double borderWidth;
   final double blurSigma;
@@ -206,6 +207,7 @@ class CupertinoGlassContainer extends StatelessWidget {
     this.height,
     this.constraints,
     this.backgroundColor,
+    this.backgroundGradient,
     this.borderColor,
     this.borderWidth = 1.0,
     this.blurSigma = 22.0,
@@ -269,7 +271,8 @@ class CupertinoGlassContainer extends StatelessWidget {
                           ),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: effectiveBg,
+                              color: backgroundGradient == null ? effectiveBg : null,
+                              gradient: backgroundGradient,
                               borderRadius: effectiveBorderRadius,
                             ),
                           ),
@@ -277,7 +280,8 @@ class CupertinoGlassContainer extends StatelessWidget {
                       )
                     : DecoratedBox(
                         decoration: BoxDecoration(
-                          color: effectiveBg,
+                          color: backgroundGradient == null ? effectiveBg : null,
+                          gradient: backgroundGradient,
                           borderRadius: effectiveBorderRadius,
                         ),
                       ),
