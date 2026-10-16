@@ -701,29 +701,33 @@ class _CupertinoSlidingPillControlState<T>
                                         ),
                                         const SizedBox(width: 7),
                                       ],
-                                      Text(
-                                        option.label,
-                                        style: TextStyle(
-                                          color: isSelected
-                                              ? Colors.white
-                                              : Colors.white70,
-                                          fontSize: 14,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                          letterSpacing: -0.2,
-                                          shadows: isSelected
-                                              ? [
-                                                  Shadow(
-                                                    color:
-                                                        const Color(0xFF007AFF)
-                                                            .withValues(
-                                                              alpha: 0.60,
-                                                            ),
-                                                    blurRadius: 6,
-                                                  ),
-                                                ]
-                                              : null,
+                                      Flexible(
+                                        child: Text(
+                                          option.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: isSelected
+                                                ? Colors.white
+                                                : Colors.white70,
+                                            fontSize: widget.options.length > 2 ? 12.5 : 14,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            letterSpacing: -0.2,
+                                            shadows: isSelected
+                                                ? [
+                                                    Shadow(
+                                                      color:
+                                                          const Color(0xFF007AFF)
+                                                              .withValues(
+                                                                alpha: 0.60,
+                                                              ),
+                                                      blurRadius: 6,
+                                                    ),
+                                                  ]
+                                                : null,
+                                          ),
                                         ),
                                       ),
                                     ],

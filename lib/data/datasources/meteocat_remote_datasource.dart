@@ -40,9 +40,11 @@ class MeteocatRemoteDataSource {
 
   /// Finds the latest available timestamp for the specified mode (rain/snow).
   Future<DateTime?> findLatestAvailableTimestamp(RadarMode mode) async {
-    final template = mode == RadarMode.snow
-        ? AppConstants.snowUrlTemplate
-        : AppConstants.rainUrlTemplate;
+    final template = switch (mode) {
+      RadarMode.snow => AppConstants.snowUrlTemplate,
+      RadarMode.radarLightning => AppConstants.radarLlampsUrlTemplate,
+      _ => AppConstants.rainUrlTemplate,
+    };
 
     final start = GeoMath.roundDownToInterval(
       DateTime.now(),

@@ -171,13 +171,13 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   /// Concurrently pre-warms all 333 tiles for all timeline frames using a 12-worker pool.
   void _preloadAllFrames(List<RadarFrame> frames, RadarMode mode) {
     final epoch = ++_preloadEpoch;
-    final isSnow = mode == RadarMode.snow;
-
     final urls = <String>[];
     for (final frame in frames) {
-      final template = isSnow
-          ? frame.snowTileUrlTemplate
-          : frame.rainTileUrlTemplate;
+      final template = switch (mode) {
+        RadarMode.snow => frame.snowTileUrlTemplate,
+        RadarMode.radarLightning => frame.radarLightningTileUrlTemplate,
+        _ => frame.rainTileUrlTemplate,
+      };
       for (var x = 63; x <= 65; x++) {
         for (var yTms = 79; yTms <= 81; yTms++) {
           final zStr = '07';

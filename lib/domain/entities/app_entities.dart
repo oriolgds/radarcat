@@ -14,6 +14,7 @@ enum BasemapType {
 enum RadarMode {
   rain('Radar'),
   snow('Pluja / Neu'),
+  radarLightning('Radar + Llamps'),
   accumRain('Pluja Acumulada');
 
   final String label;

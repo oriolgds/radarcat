@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../providers/favorites_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/search_providers.dart';
+import '../screens/municipal_forecast_screen.dart';
 import '../screens/station_detail_screen.dart';
 import 'cupertino_glass.dart';
 
@@ -474,6 +475,19 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
   );
 }
 
+  void _openMunicipalForecast(BuildContext context, PointPrecipitationState state) {
+    HapticFeedback.lightImpact();
+    Navigator.of(context).push(
+      LiquidPageRoute(
+        builder: (_) => MunicipalForecastScreen(
+          lat: state.tappedPoint?.latitude,
+          lon: state.tappedPoint?.longitude,
+          municipalityName: state.locationName,
+        ),
+      ),
+    );
+  }
+
   void _openStationDetails(BuildContext context, PointPrecipitationState state) {
     if (state.nearestStation == null) return;
     HapticFeedback.lightImpact();
@@ -624,6 +638,81 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
             ),
           ),
 
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: CupertinoCrystalPill(
+                  padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+                  borderRadius: 11,
+                  backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.16),
+                  borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                  onTap: () => _openMunicipalForecast(context, state),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        CupertinoIcons.building_2_fill,
+                        size: 13,
+                        color: Color(0xFF60A5FA),
+                      ),
+                      SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          'Predicció Municipal',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                            color: Color(0xFF90CAF9),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (state.nearestStation != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: CupertinoCrystalPill(
+                    padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+                    borderRadius: 11,
+                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    borderColor: Colors.white.withValues(alpha: 0.18),
+                    onTap: () => _openStationDetails(context, state),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          CupertinoIcons.graph_square,
+                          size: 13,
+                          color: Colors.white70,
+                        ),
+                        SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            'Detalls Estació',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+
           if (state.nearestStation != null) ...[
             const SizedBox(height: 6),
             GestureDetector(
@@ -631,23 +720,22 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
               onTap: () => _openStationDetails(context, state),
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         CupertinoIcons.chevron_compact_up,
-                        size: 14,
-                        color: Colors.white.withValues(alpha: 0.45),
+                        size: 13,
+                        color: Colors.white.withValues(alpha: 0.40),
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        'Llisca cap amunt per a més detalls',
+                        'Llisca cap amunt per obrir l\'estació',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w500,
-                          letterSpacing: -0.1,
-                          color: Colors.white.withValues(alpha: 0.55),
+                          color: Colors.white.withValues(alpha: 0.50),
                         ),
                       ),
                     ],

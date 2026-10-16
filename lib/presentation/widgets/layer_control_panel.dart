@@ -291,11 +291,13 @@ class _RadarAndLayersSection extends ConsumerWidget {
           const _CupertinoSectionTitle(title: 'CAPES I RADAR'),
           const SizedBox(height: 10),
 
-          // Sliding Segmented Pill for Radar vs Snow
+          // Sliding Segmented Pill for Radar vs Snow vs Llamps
           CupertinoSlidingPillControl<RadarMode>(
             selectedValue: radarMode == RadarMode.snow
                 ? RadarMode.snow
-                : RadarMode.rain,
+                : (radarMode == RadarMode.radarLightning
+                    ? RadarMode.radarLightning
+                    : RadarMode.rain),
             onValueChanged: (mode) {
               settingsNotifier.setRadarMode(mode);
               timelineNotifier.refreshTimeline(mode);
@@ -303,13 +305,18 @@ class _RadarAndLayersSection extends ConsumerWidget {
             options: const [
               CupertinoPillOption(
                 value: RadarMode.rain,
-                label: 'Radar (Pluja)',
+                label: 'Pluja',
                 icon: CupertinoIcons.drop_fill,
               ),
               CupertinoPillOption(
                 value: RadarMode.snow,
                 label: 'Pluja / Neu',
                 icon: CupertinoIcons.snow,
+              ),
+              CupertinoPillOption(
+                value: RadarMode.radarLightning,
+                label: '+ Llamps',
+                icon: CupertinoIcons.bolt_fill,
               ),
             ],
           ),

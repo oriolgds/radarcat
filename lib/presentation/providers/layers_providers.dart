@@ -31,6 +31,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final basemapIndex = prefs.getInt('$_prefsKey.basemap');
+      final radarModeIndex = prefs.getInt('$_prefsKey.radarMode');
       final radarOpacity = prefs.getDouble('$_prefsKey.radarOpacity');
       final satelliteOpacity = prefs.getDouble('$_prefsKey.satelliteOpacity');
       final comarquesOpacity = prefs.getDouble('$_prefsKey.comarquesOpacity');
@@ -50,6 +51,10 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
             basemapIndex != null && basemapIndex < BasemapType.values.length
             ? BasemapType.values[basemapIndex]
             : state.basemap,
+        radarMode:
+            radarModeIndex != null && radarModeIndex < RadarMode.values.length
+            ? RadarMode.values[radarModeIndex]
+            : state.radarMode,
         radarOpacity: radarOpacity ?? state.radarOpacity,
         satelliteOpacity: satelliteOpacity ?? state.satelliteOpacity,
         comarquesOpacity: comarquesOpacity ?? state.comarquesOpacity,
@@ -71,6 +76,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('$_prefsKey.basemap', state.basemap.index);
+      await prefs.setInt('$_prefsKey.radarMode', state.radarMode.index);
       await prefs.setDouble('$_prefsKey.radarOpacity', state.radarOpacity);
       await prefs.setDouble(
         '$_prefsKey.satelliteOpacity',
@@ -109,6 +115,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
 
   void setRadarMode(RadarMode mode) {
     state = state.copyWith(radarMode: mode);
+    _saveToPrefs();
   }
 
   void setRadarOpacity(double val) {
