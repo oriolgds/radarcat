@@ -266,7 +266,7 @@ def draw_header_texts(img, slide_cfg, locale_key):
     loc = slide_cfg["locales"][locale_key]
 
     # 1. Glass Tag Pill
-    tag_center_y = 118
+    tag_center_y = 145
     img = draw_liquid_pill_tag(img, loc["tag"], WIDTH // 2, tag_center_y, slide_cfg["accent_primary"])
 
     # 2. Main Title (Starts at 76px, adjusts to 72px if too wide)
@@ -280,7 +280,7 @@ def draw_header_texts(img, slide_cfg, locale_key):
         bbox = title_font.getbbox(title_text)
 
     title_w = bbox[2] - bbox[0]
-    title_y = 175
+    title_y = 210
     title_x = (WIDTH - title_w) // 2
 
     # Title luminescence glow
@@ -305,7 +305,7 @@ def draw_header_texts(img, slide_cfg, locale_key):
         sub_font = get_font(FONT_MEDIUM_PATH, sub_size)
         s_bbox = sub_font.getbbox(sub_text)
 
-    sub_y = title_y + (bbox[3] - bbox[1]) + 22
+    sub_y = title_y + (bbox[3] - bbox[1]) + 28
     sw = s_bbox[2] - s_bbox[0]
     sx = (WIDTH - sw) // 2
     draw.text((sx, sub_y), sub_text, font=sub_font, fill=(182, 198, 218, 255))
@@ -313,7 +313,7 @@ def draw_header_texts(img, slide_cfg, locale_key):
     img = Image.alpha_composite(img, text_layer)
 
     # 4. Liquid Crystal Decorative Divider Beam
-    divider_y = sub_y + (s_bbox[3] - s_bbox[1]) + 20
+    divider_y = sub_y + (s_bbox[3] - s_bbox[1]) + 28
     img = draw_decorative_divider(img, WIDTH // 2, divider_y, slide_cfg["accent_primary"], width=460)
 
     return img, divider_y
@@ -329,16 +329,16 @@ def render_device_mockup(screenshot_path):
 
     src_img = Image.open(screenshot_path).convert("RGBA")
     
-    # Device dimensions (filling canvas harmoniously)
-    SCREEN_W = 836
+    # Device dimensions (reduced size for better breathing room)
+    SCREEN_W = 760
     src_w, src_h = src_img.size
     SCREEN_H = int(round(SCREEN_W * (src_h / src_w)))
     
     BEZEL = 16
     DEV_W = SCREEN_W + BEZEL * 2
     DEV_H = SCREEN_H + BEZEL * 2
-    DEV_RADIUS = 54
-    SCREEN_RADIUS = 40
+    DEV_RADIUS = 50
+    SCREEN_RADIUS = 36
 
     # 1. Resize screenshot with Lanczos antialiasing
     screen_resized = src_img.resize((SCREEN_W, SCREEN_H), Image.Resampling.LANCZOS)
@@ -403,8 +403,8 @@ def render_device_mockup(screenshot_path):
 
     # 5. Prominent, Realistic Punch-hole Camera Module (diameter 36px)
     cam_cx = DEV_W // 2
-    cam_cy = BEZEL + 30
-    cam_r = 18
+    cam_cy = BEZEL + 28
+    cam_r = 16
 
     cam_layer = Image.new("RGBA", (DEV_W, DEV_H), (0, 0, 0, 0))
     cam_draw = ImageDraw.Draw(cam_layer)
@@ -416,9 +416,9 @@ def render_device_mockup(screenshot_path):
     # Internal lens element ring
     cam_draw.ellipse([cam_cx-cam_r+4, cam_cy-cam_r+4, cam_cx+cam_r-4, cam_cy+cam_r-4], outline=(28, 48, 70, 220), width=1)
     # Anti-reflective cyan/sapphire coating reflection
-    cam_draw.ellipse([cam_cx-8, cam_cy-9, cam_cx-3, cam_cy-4], fill=(0, 212, 255, 140))
+    cam_draw.ellipse([cam_cx-7, cam_cy-8, cam_cx-3, cam_cy-4], fill=(0, 212, 255, 140))
     # Specular lens highlight pin
-    cam_draw.ellipse([cam_cx-6, cam_cy-7, cam_cx-3, cam_cy-4], fill=(255, 255, 255, 240))
+    cam_draw.ellipse([cam_cx-5, cam_cy-6, cam_cx-3, cam_cy-4], fill=(255, 255, 255, 240))
 
     device_img = Image.alpha_composite(device_img, cam_layer)
 
@@ -463,8 +463,8 @@ def generate_screenshot(slide_cfg, locale_key, output_path):
     # Position device centered horizontally, placed harmoniously right below divider beam
     dev_w, dev_h = device_img.size
     dev_x = (WIDTH - dev_w) // 2
-    # Harmonious tight spacing: 38px below divider line
-    dev_y = divider_y + 38
+    # Generous, relaxed spacing below divider line
+    dev_y = divider_y + 48
 
     # Paste shadow first
     canvas.paste(shadow_img, (dev_x - shadow_pad, dev_y - shadow_pad), shadow_img)
