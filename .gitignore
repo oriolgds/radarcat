@@ -51,3 +51,5 @@ app.*.map.json
 .widget_preview/
 *.salive
 /.tmp
+/play_store_screenshots
+/screenshots
