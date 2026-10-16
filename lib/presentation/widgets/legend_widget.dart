@@ -49,6 +49,16 @@ class LegendWidget extends ConsumerWidget {
           const MapEntry('calamarsa', 0.92),
         ];
         break;
+      case RadarMode.radarLightning:
+        title = 'Radar + Llamps (Descarregues)';
+        colors = AppConstants.parseHexColors(AppConstants.rainHexColors);
+        labels = [
+          const MapEntry('feble', 0.08),
+          const MapEntry('moderada', 0.35),
+          const MapEntry('forta', 0.68),
+          const MapEntry('calamarsa', 0.92),
+        ];
+        break;
     }
 
     return CupertinoGlassContainer(
@@ -136,6 +146,38 @@ class LegendWidget extends ConsumerWidget {
               },
             ),
           ),
+          if (mode == RadarMode.radarLightning) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF9333EA).withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: const Color(0xFFC084FC).withValues(alpha: 0.6),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.bolt,
+                    size: 13,
+                    color: Color(0xFFFDE047),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Text(
+                  'Creus/Símbols = Descàrregues elèctriques (Llamps)',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

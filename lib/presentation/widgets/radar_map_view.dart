@@ -919,9 +919,11 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
   }
 
   String _getFrameTemplate(RadarFrame frame, RadarMode mode) {
-    return mode == RadarMode.snow
-        ? frame.snowTileUrlTemplate
-        : frame.rainTileUrlTemplate;
+    return switch (mode) {
+      RadarMode.snow => frame.snowTileUrlTemplate,
+      RadarMode.radarLightning => frame.radarLightningTileUrlTemplate,
+      _ => frame.rainTileUrlTemplate,
+    };
   }
 
   @override

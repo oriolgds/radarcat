@@ -54,6 +54,14 @@ class RadarFrame {
     return GeoMath.formatTemplateDate(AppConstants.snowUrlTemplate, dateUtc);
   }
 
+  /// Builds the parameterized TileLayer URL template for Meteocat radar + llamps.
+  String get radarLightningTileUrlTemplate {
+    return GeoMath.formatTemplateDate(
+      AppConstants.radarLlampsUrlTemplate,
+      dateUtc,
+    );
+  }
+
   /// Formats the ISO string rounded for EUMETSAT satellite WMS TIME parameter.
   String get eumetsatIsoTime {
     final rounded = GeoMath.roundDownToInterval(

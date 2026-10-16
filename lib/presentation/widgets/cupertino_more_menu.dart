@@ -12,11 +12,15 @@ import 'cupertino_glass.dart';
 class CupertinoLiquidSpeedDial extends StatefulWidget {
   final VoidCallback onOpenFavorites;
   final VoidCallback onOpenSocialMedia;
+  final VoidCallback? onOpenGeneralForecast;
+  final VoidCallback? onOpenMunicipalForecast;
 
   const CupertinoLiquidSpeedDial({
     super.key,
     required this.onOpenFavorites,
     required this.onOpenSocialMedia,
+    this.onOpenGeneralForecast,
+    this.onOpenMunicipalForecast,
   });
 
   @override
@@ -116,6 +120,16 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
     widget.onOpenSocialMedia();
   }
 
+  void _handleGeneralForecast() {
+    _closeMenu();
+    widget.onOpenGeneralForecast?.call();
+  }
+
+  void _handleMunicipalForecast() {
+    _closeMenu();
+    widget.onOpenMunicipalForecast?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     return CompositedTransformTarget(
@@ -198,6 +212,58 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              // Item 0: General Forecast
+                              _LiquidMenuActionTile(
+                                icon: CupertinoIcons.map_fill,
+                                iconColor: const Color(0xFF38BDF8),
+                                iconGradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFF38BDF8),
+                                    Color(0xFF0284C7),
+                                  ],
+                                ),
+                                title: 'Predicció General',
+                                subtitle: 'Catalunya a 3 dies',
+                                onTap: _handleGeneralForecast,
+                              ),
+
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Divider(
+                                  height: 9,
+                                  thickness: 0.6,
+                                  color: Colors.white12,
+                                ),
+                              ),
+
+                              // Item 0.5: Municipal Forecast
+                              _LiquidMenuActionTile(
+                                icon: CupertinoIcons.building_2_fill,
+                                iconColor: const Color(0xFF34D399),
+                                iconGradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFF34D399),
+                                    Color(0xFF059669),
+                                  ],
+                                ),
+                                title: 'Predicció Municipal',
+                                subtitle: '24h i 7 dies per poble',
+                                onTap: _handleMunicipalForecast,
+                              ),
+
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Divider(
+                                  height: 9,
+                                  thickness: 0.6,
+                                  color: Colors.white12,
+                                ),
+                              ),
+
                               // Item 1: Favorites
                               AnimatedBuilder(
                                 animation: _item1SlideAnimation,

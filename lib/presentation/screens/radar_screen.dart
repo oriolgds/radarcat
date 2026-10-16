@@ -19,6 +19,8 @@ import '../widgets/search_bar_widget.dart';
 import '../widgets/cupertino_more_menu.dart';
 import '../widgets/timeline_slider.dart';
 import 'favorites_screen.dart';
+import 'general_forecast_screen.dart';
+import 'municipal_forecast_screen.dart';
 import 'social_media_screen.dart';
 
 class RadarScreen extends ConsumerStatefulWidget {
@@ -174,6 +176,25 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
     );
   }
 
+  void _openGeneralForecast() {
+    Navigator.of(context).push(
+      LiquidPageRoute(builder: (_) => const GeneralForecastScreen()),
+    );
+  }
+
+  void _openMunicipalForecast() {
+    final precip = ref.read(pointPrecipitationProvider);
+    Navigator.of(context).push(
+      LiquidPageRoute(
+        builder: (_) => MunicipalForecastScreen(
+          lat: precip.tappedPoint?.latitude,
+          lon: precip.tappedPoint?.longitude,
+          municipalityName: precip.locationName,
+        ),
+      ),
+    );
+  }
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
@@ -275,6 +296,22 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                           ),
                           const SizedBox(height: 12),
 
+                          // General Forecast button
+                          CupertinoGlassIconButton(
+                            icon: CupertinoIcons.map_fill,
+                            tooltip: 'Predicció General',
+                            onPressed: _openGeneralForecast,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Municipal Forecast button
+                          CupertinoGlassIconButton(
+                            icon: CupertinoIcons.building_2_fill,
+                            tooltip: 'Predicció Municipal',
+                            onPressed: _openMunicipalForecast,
+                          ),
+                          const SizedBox(height: 12),
+
                           // Layers button
                           CupertinoGlassIconButton(
                             icon: CupertinoIcons.layers_alt_fill,
@@ -367,10 +404,12 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                       ),
                       const SizedBox(width: 8),
 
-                      // More Options Menu / Speed Dial (Favorites & Social Media)
+                      // More Options Menu / Speed Dial (Favorites, Social Media & Forecasts)
                       CupertinoLiquidSpeedDial(
                         onOpenFavorites: _openFavorites,
                         onOpenSocialMedia: _openSocialMedia,
+                        onOpenGeneralForecast: _openGeneralForecast,
+                        onOpenMunicipalForecast: _openMunicipalForecast,
                       ),
                     ],
                   ),
