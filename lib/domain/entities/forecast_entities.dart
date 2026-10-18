@@ -273,8 +273,10 @@ class MunicipalHourlyForecast {
   final double? precipitationMm;
   final int? skyCode;
   final String? skyIconUrl;
+  final String? skyCondition;
   final double? windSpeedKmH;
   final int? windDirectionDegrees;
+  final bool isTomorrow;
 
   const MunicipalHourlyForecast({
     required this.hour,
@@ -282,8 +284,10 @@ class MunicipalHourlyForecast {
     this.precipitationMm,
     this.skyCode,
     this.skyIconUrl,
+    this.skyCondition,
     this.windSpeedKmH,
     this.windDirectionDegrees,
+    this.isTomorrow = false,
   });
 }
 

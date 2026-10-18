@@ -317,13 +317,24 @@ class MeteocatForecastRemoteDataSource {
       }
     }
 
-    // 2. Parse 24-hour hourly forecast table
+    // 2. Parse hourly forecast tables (Avui + Demà)
     final hourly = <MunicipalHourlyForecast>[];
     final properesHoresPos = html.indexOf('Meteocat.properesHoresMunicipal.init()');
     if (properesHoresPos != -1) {
-      final tableStart = html.lastIndexOf('<table', properesHoresPos);
-      if (tableStart != -1) {
-        final tableHtml = html.substring(tableStart, properesHoresPos);
+      final sectionStart = html.indexOf('Properes hores');
+      final searchFrom = (sectionStart != -1 && sectionStart < properesHoresPos)
+          ? sectionStart
+          : 0;
+      final sectionHtml = html.substring(searchFrom, properesHoresPos);
+
+      // Find all tables in this section
+      final tableMatches = RegExp(r'<table[^>]*>(.*?)</table>', dotAll: true)
+          .allMatches(sectionHtml)
+          .toList();
+
+      for (var tIdx = 0; tIdx < tableMatches.length; tIdx++) {
+        final tableHtml = tableMatches[tIdx].group(1)!;
+        final isTomorrow = tIdx > 0;
         final rows = RegExp(r'<tr[^>]*>(.*?)</tr>', dotAll: true)
             .allMatches(tableHtml)
             .map((m) => m.group(1)!)
@@ -337,11 +348,22 @@ class MeteocatForecastRemoteDataSource {
               .whereType<int>()
               .toList();
 
-          // Row 1: sky icon urls
-          final skyIcons = RegExp(r'<img[^>]+src="([^"]+)"')
+          // Row 1: sky icon urls & descriptions
+          final skyIcons = <String?>[];
+          final skyDescs = <String?>[];
+          final skyCells = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
               .allMatches(rows[1])
               .map((m) => m.group(1)!)
               .toList();
+
+          for (final cell in skyCells) {
+            final srcMatch = RegExp(r'<img[^>]+src="([^"]+)"').firstMatch(cell);
+            skyIcons.add(srcMatch?.group(1));
+
+            final descMatch = RegExp(r'title="([^"]+)"|alt="([^"]+)"').firstMatch(cell);
+            final rawDesc = descMatch?.group(1) ?? descMatch?.group(2);
+            skyDescs.add(rawDesc != null ? _decodeHtmlEntities(rawDesc) : null);
+          }
 
           // Row 2: temperatures
           final temps = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
@@ -364,6 +386,7 @@ class MeteocatForecastRemoteDataSource {
           for (var i = 0; i < hours.length; i++) {
             final h = hours[i];
             final sky = i < skyIcons.length ? skyIcons[i] : null;
+            final desc = i < skyDescs.length ? skyDescs[i] : null;
             final temp = i < temps.length ? temps[i] : null;
             final precip = i < precips.length ? precips[i] : null;
 
@@ -388,8 +411,10 @@ class MeteocatForecastRemoteDataSource {
                 temperature: temp,
                 precipitationMm: precip,
                 skyIconUrl: sky,
+                skyCondition: desc,
                 windSpeedKmH: windSpd,
                 windDirectionDegrees: windDeg,
+                isTomorrow: isTomorrow,
               ),
             );
           }
@@ -498,4 +523,23 @@ extension _JsStringFinder on String {
     }
     return null;
   }
+}
+
+String _decodeHtmlEntities(String text) {
+  return text
+      .replaceAll('&uacute;', 'ú')
+      .replaceAll('&oacute;', 'ó')
+      .replaceAll('&ograve;', 'ò')
+      .replaceAll('&eacute;', 'é')
+      .replaceAll('&egrave;', 'è')
+      .replaceAll('&agrave;', 'à')
+      .replaceAll('&aacute;', 'á')
+      .replaceAll('&iacute;', 'í')
+      .replaceAll('&iuml;', 'ï')
+      .replaceAll('&uuml;', 'ü')
+      .replaceAll('&ccedil;', 'ç')
+      .replaceAll('&middot;', '·')
+      .replaceAll('&deg;', '°')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&amp;', '&');
 }

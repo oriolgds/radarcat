@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../providers/favorites_providers.dart';
+import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
 import '../providers/search_providers.dart';
+import '../screens/municipal_forecast_screen.dart';
 import '../screens/station_detail_screen.dart';
 import 'cupertino_glass.dart';
 import 'precip_bottom_sheet.dart';
@@ -592,10 +594,117 @@ class TimelinePlayerControls extends ConsumerWidget {
                 ],
               ),
             ),
-          ],
-        );
-      }
+
+          // Row 4: Mode Switcher (Radar | Predicció)
+          const SizedBox(height: 8),
+          _buildRadarPredictionSwitcher(context, ref),
+        ],
+      );
     }
+
+  Widget _buildRadarPredictionSwitcher(BuildContext context, WidgetRef ref) {
+    return Container(
+      height: 32,
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.32),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 0.8,
+        ),
+      ),
+      padding: const EdgeInsets.all(2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 1. Radar (active in this view)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF007AFF),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                  blurRadius: 6,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  CupertinoIcons.radiowaves_right,
+                  size: 13,
+                  color: Colors.white,
+                ),
+                SizedBox(width: 5),
+                Text(
+                  'Radar',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 2),
+          // 2. Predicció (tap to jump to municipal forecast)
+          BouncyPressable(
+            scaleDown: 0.94,
+            onTap: () {
+              HapticFeedback.lightImpact();
+              final precip = ref.read(pointPrecipitationProvider);
+              final userPos = ref.read(userPositionStreamProvider).value;
+              final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
+              final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
+              final targetName = precip.tappedPoint != null ? precip.locationName : null;
+
+              Navigator.of(context).push(
+                LiquidPageRoute(
+                  builder: (_) => MunicipalForecastScreen(
+                    lat: targetLat,
+                    lon: targetLon,
+                    municipalityName: targetName,
+                  ),
+                ),
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    CupertinoIcons.cloud_sun_fill,
+                    size: 13,
+                    color: Colors.white.withValues(alpha: 0.70),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Predicció',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _PulsingLiveDot extends StatefulWidget {
   const _PulsingLiveDot();
@@ -715,7 +824,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
 
     final initialTimeline = ref.read(timelineProvider);
     final hasPrediction = initialTimeline.frames.any((f) => f.isPrediction);
-    _measuredTimelineDockHeight = hasPrediction ? 138.0 : 122.0;
+    _measuredTimelineDockHeight = hasPrediction ? 176.0 : 160.0;
     _measuredHasPredictionFrames = null;
 
     // Preserve open state if mounted with active precipitation point
@@ -1181,7 +1290,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
             final dockHeight = (measurementMatchesPrediction &&
                     _measuredTimelineDockHeight > 100.0)
                 ? _measuredTimelineDockHeight
-                : (timelineConfig.hasPredictionFrames ? 138.0 : 122.0);
+                : (timelineConfig.hasPredictionFrames ? 176.0 : 160.0);
             final combinedHeight = dockHeight + modalHeight;
 
             final collapsedTop = (totalHeight -
@@ -1790,23 +1899,6 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-
-        // Real XEMA Badge
-        CupertinoCrystalPill(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          borderRadius: 7,
-          backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.18),
-          borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
-          child: Text(
-            state.isRealStationData ? 'Dades reals XEMA' : 'Estimació radar',
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF90CAF9),
             ),
           ),
         ),

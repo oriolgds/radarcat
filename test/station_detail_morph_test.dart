@@ -149,10 +149,10 @@ void main() {
       expect(find.byIcon(CupertinoIcons.arrow_clockwise), findsOneWidget);
       expect(find.byIcon(CupertinoIcons.xmark), findsOneWidget);
 
-      // Reading row: 1.2 mm and XEMA real data badge
+      // Reading row: 1.2 mm and municipal forecast badge
       expect(find.text('1.2'), findsOneWidget);
       expect(find.text('mm'), findsOneWidget);
-      expect(find.text('Dades reals XEMA'), findsOneWidget);
+      expect(find.text('Predicció municipal'), findsOneWidget);
       expect(find.text('Pluja feble'), findsOneWidget);
 
       // Metadata badges

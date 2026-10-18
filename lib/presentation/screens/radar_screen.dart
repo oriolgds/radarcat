@@ -184,12 +184,17 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
   void _openMunicipalForecast() {
     final precip = ref.read(pointPrecipitationProvider);
+    final userPos = ref.read(userPositionStreamProvider).value;
+    final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
+    final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
+    final targetName = precip.tappedPoint != null ? precip.locationName : null;
+
     Navigator.of(context).push(
       LiquidPageRoute(
         builder: (_) => MunicipalForecastScreen(
-          lat: precip.tappedPoint?.latitude,
-          lon: precip.tappedPoint?.longitude,
-          municipalityName: precip.locationName,
+          lat: targetLat,
+          lon: targetLon,
+          municipalityName: targetName,
         ),
       ),
     );
