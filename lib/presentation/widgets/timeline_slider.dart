@@ -934,111 +934,181 @@ class TimelinePlayerControls extends ConsumerWidget {
     }
 
   Widget _buildRadarPredictionSwitcher(BuildContext context, WidgetRef ref, {bool isLandscape = false}) {
-    return Container(
-      height: isLandscape ? 28 : 32,
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.32),
-        borderRadius: BorderRadius.circular(isLandscape ? 14 : 16),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 0.8,
+    final trackRadius = isLandscape ? 18.0 : 24.0;
+    final innerRadius = isLandscape ? 15.0 : 20.0;
+    final trackHeight = isLandscape ? 36.0 : 48.0;
+    final paddingVal = isLandscape ? 3.0 : 4.0;
+    final iconSize = isLandscape ? 12.0 : 13.0;
+    final fontSize = isLandscape ? 11.5 : 12.5;
+
+    return RepaintBoundary(
+      child: Container(
+        height: trackHeight,
+        padding: EdgeInsets.all(paddingVal),
+        decoration: BoxDecoration(
+          color: const Color(0x35141E2B),
+          borderRadius: BorderRadius.circular(trackRadius),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
-      ),
-      padding: const EdgeInsets.all(2),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 1. Radar (active in this view)
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: isLandscape ? 10 : 14,
-              vertical: isLandscape ? 2 : 4,
-            ),
-            decoration: BoxDecoration(
-              color: const Color(0xFF007AFF),
-              borderRadius: BorderRadius.circular(isLandscape ? 12 : 14),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF007AFF).withValues(alpha: 0.45),
-                  blurRadius: 6,
-                  offset: const Offset(0, 1),
+        child: Stack(
+          children: [
+            // Directional specular border for the track well
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: SpecularBorderPainter(
+                    borderRadius: trackRadius,
+                    borderWidth: 0.8,
+                    gradient: kAppleCardBorderGradient,
+                  ),
                 ),
-              ],
+              ),
             ),
-            child: Row(
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  CupertinoIcons.radiowaves_right,
-                  size: isLandscape ? 11 : 13,
-                  color: Colors.white,
+                // 1. Radar (active)
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(innerRadius),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF2997FF),
+                        Color(0xFF0071E3),
+                        Color(0xFF0051B3),
+                      ],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF007AFF).withValues(alpha: 0.55),
+                        blurRadius: 14,
+                        spreadRadius: 1,
+                        offset: const Offset(0, 2),
+                      ),
+                      BoxShadow(
+                        color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
+                        blurRadius: 8,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(innerRadius),
+                    child: Stack(
+                      children: [
+                        // Top Bevel Specular Sheen
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: isLandscape ? 10 : 14,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.50),
+                                  Colors.white.withValues(alpha: 0.05),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isLandscape ? 12 : 16,
+                            vertical: isLandscape ? 6 : 8,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.dot_radiowaves_left_right,
+                                size: iconSize,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: isLandscape ? 4 : 6),
+                              Text(
+                                'Radar',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: fontSize,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                SizedBox(width: isLandscape ? 3 : 5),
-                Text(
-                  'Radar',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: isLandscape ? 11 : 12,
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: 2),
+                // 2. Predicció (inactive)
+                BouncyPressable(
+                  scaleDown: 0.94,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    FocusScope.of(context).unfocus();
+                    final precip = ref.read(pointPrecipitationProvider);
+                    final userPos = ref.read(userPositionStreamProvider).value;
+                    final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
+                    final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
+                    final targetName = precip.tappedPoint != null ? precip.locationName : null;
+
+                    Navigator.of(context).push(
+                      LiquidPageRoute(
+                        builder: (_) => MunicipalForecastScreen(
+                          lat: targetLat,
+                          lon: targetLon,
+                          municipalityName: targetName,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isLandscape ? 12 : 16,
+                      vertical: isLandscape ? 6 : 8,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(innerRadius),
+                      color: Colors.transparent,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.cloud_sun_fill,
+                          size: iconSize,
+                          color: Colors.white.withValues(alpha: 0.70),
+                        ),
+                        SizedBox(width: isLandscape ? 4 : 6),
+                        Text(
+                          'Predicció',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.75),
+                            fontSize: fontSize,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 2),
-          // 2. Predicció (tap to jump to municipal forecast)
-          BouncyPressable(
-            scaleDown: 0.94,
-            onTap: () {
-              HapticFeedback.lightImpact();
-              FocusScope.of(context).unfocus();
-              final precip = ref.read(pointPrecipitationProvider);
-              final userPos = ref.read(userPositionStreamProvider).value;
-              final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
-              final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
-              final targetName = precip.tappedPoint != null ? precip.locationName : null;
-
-              Navigator.of(context).push(
-                LiquidPageRoute(
-                  builder: (_) => MunicipalForecastScreen(
-                    lat: targetLat,
-                    lon: targetLon,
-                    municipalityName: targetName,
-                  ),
-                ),
-              );
-            },
-            child: Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: isLandscape ? 10 : 14,
-                vertical: isLandscape ? 2 : 4,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.circular(isLandscape ? 12 : 14),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    CupertinoIcons.cloud_sun_fill,
-                    size: isLandscape ? 11 : 13,
-                    color: Colors.white.withValues(alpha: 0.70),
-                  ),
-                  SizedBox(width: isLandscape ? 3 : 5),
-                  Text(
-                    'Predicció',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.75),
-                      fontSize: isLandscape ? 11 : 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

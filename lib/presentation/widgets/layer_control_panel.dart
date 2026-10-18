@@ -37,11 +37,13 @@ class LayerControlPanel extends StatelessWidget {
     return CupertinoGlassContainer(
       width: panelWidth,
       borderRadius: isDocked ? 0 : 28.0,
-      blurSigma: 0,
-      backgroundColor: const Color(0xF214202E),
-      borderColor: isDocked
-          ? Colors.white.withValues(alpha: 0.12)
-          : Colors.white.withValues(alpha: 0.28),
+      customBorderRadius: isDocked
+          ? BorderRadius.zero
+          : const BorderRadius.vertical(top: Radius.circular(28)),
+      blurSigma: 24,
+      backgroundGradient: kAppleCardBackgroundGradient,
+      borderGradient: kAppleCardBorderGradient,
+      hideBottomBorder: !isDocked,
       constraints: BoxConstraints(maxHeight: maxHeight),
       padding: EdgeInsets.zero,
       child: Column(

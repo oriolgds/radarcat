@@ -6,6 +6,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+/// Apple Liquid Glass standard continuous translucent card gradient
+const kAppleCardBackgroundGradient = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    Color(0x351E2E42),
+    Color(0x1F121C29),
+  ],
+);
+
+/// Directional specular rim gradient (bright topLeft 0.32 to subtle bottomRight 0.05)
+const kAppleCardBorderGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [
+    Color(0x52FFFFFF), // Colors.white.withValues(alpha: 0.32)
+    Color(0x0DFFFFFF), // Colors.white.withValues(alpha: 0.05)
+  ],
+);
+
 /// Interactive tactile pressable wrapper with Apple spring physics scale.
 class BouncyPressable extends StatefulWidget {
   final Widget child;

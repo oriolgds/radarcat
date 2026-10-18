@@ -73,10 +73,11 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CupertinoGlassContainer(
-          height: 50,
-          borderRadius: 16,
-          blurSigma: 12,
-          backgroundColor: const Color(0x60141E2B),
+          height: 48,
+          borderRadius: 24,
+          blurSigma: 20,
+          backgroundGradient: kAppleCardBackgroundGradient,
+          borderGradient: kAppleCardBorderGradient,
           child: Row(
             children: [
               const SizedBox(width: 14),
@@ -133,16 +134,20 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
         if (searchState.suggestions.isNotEmpty) ...[
           const SizedBox(height: 8),
           CupertinoGlassContainer(
-            borderRadius: 18,
-            blurSigma: 12,
-            backgroundColor: const Color(0xEE141E2B),
+            borderRadius: 20,
+            blurSigma: 20,
+            backgroundGradient: kAppleCardBackgroundGradient,
+            borderGradient: kAppleCardBorderGradient,
             constraints: const BoxConstraints(maxHeight: 260),
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(vertical: 6),
               shrinkWrap: true,
               itemCount: searchState.suggestions.length,
-              separatorBuilder: (context, index) =>
-                  const Divider(height: 1, color: Colors.white12),
+              separatorBuilder: (context, index) => Divider(
+                height: 0.5,
+                thickness: 0.5,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
               itemBuilder: (context, index) {
                 final item = searchState.suggestions[index];
                 return ListTile(
@@ -158,7 +163,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
                     child: Icon(
                       CupertinoIcons.location_fill,
                       color: Color(0xFF60A5FA),
-                      size: 16,
+                      size: 15,
                     ),
                   ),
                   title: Text(

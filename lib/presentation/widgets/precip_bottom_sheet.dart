@@ -648,7 +648,7 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
-                        CupertinoIcons.building_2_fill,
+                        CupertinoIcons.cloud_sun_fill,
                         size: 13,
                         color: Color(0xFF60A5FA),
                       ),

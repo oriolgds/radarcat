@@ -242,7 +242,7 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
 
                               // Item 0.5: Municipal Forecast
                               _LiquidMenuActionTile(
-                                icon: CupertinoIcons.building_2_fill,
+                                icon: CupertinoIcons.cloud_sun_fill,
                                 iconColor: const Color(0xFF34D399),
                                 iconGradient: const LinearGradient(
                                   begin: Alignment.topLeft,

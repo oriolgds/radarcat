@@ -91,13 +91,36 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: const Color(0xF218202A),
-        content: Text(
-          msg,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        content: Center(
+          child: CupertinoGlassContainer(
+            borderRadius: 20,
+            blurSigma: 20,
+            backgroundGradient: kAppleCardBackgroundGradient,
+            borderGradient: kAppleCardBorderGradient,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  CupertinoIcons.info_circle_fill,
+                  size: 18,
+                  color: Color(0xFF60A5FA),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    msg,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         margin: EdgeInsets.only(
@@ -106,10 +129,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
           right: 20.0,
         ),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Colors.white24, width: 0.8),
-        ),
         duration: const Duration(seconds: 3),
       ),
     );
@@ -270,7 +289,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                     child: CupertinoGlassContainer(
                       width: 58,
                       borderRadius: 20,
-                      blurSigma: 12,
+                      blurSigma: 18,
+                      backgroundGradient: kAppleCardBackgroundGradient,
+                      borderGradient: kAppleCardBorderGradient,
                       padding: const EdgeInsets.symmetric(
                         vertical: 8,
                         horizontal: 6,
@@ -339,7 +360,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
                             // Municipal Forecast button
                             CupertinoGlassIconButton(
-                              icon: CupertinoIcons.building_2_fill,
+                              icon: CupertinoIcons.cloud_sun_fill,
                               tooltip: 'Predicció Municipal',
                               size: 40,
                               iconSize: 20,

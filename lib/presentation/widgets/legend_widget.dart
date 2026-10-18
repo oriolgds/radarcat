@@ -64,10 +64,11 @@ class LegendWidget extends ConsumerWidget {
 
     return CupertinoGlassContainer(
       width: 320,
-      borderRadius: 18,
-      blurSigma: 12,
+      borderRadius: 20,
+      blurSigma: 18,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      backgroundColor: const Color(0x60162232),
+      backgroundGradient: kAppleCardBackgroundGradient,
+      borderGradient: kAppleCardBorderGradient,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,13 +78,13 @@ class LegendWidget extends ConsumerWidget {
               Container(
                 width: 6,
                 height: 6,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0xFF60A5FA),
+                  color: const Color(0xFF007AFF),
                   boxShadow: [
                     BoxShadow(
-                      color: Color(0xFF60A5FA),
-                      blurRadius: 4,
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.65),
+                      blurRadius: 6,
                       spreadRadius: 1,
                     ),
                   ],
@@ -139,6 +140,7 @@ class LegendWidget extends ConsumerWidget {
                           fontSize: 10,
                           color: Colors.white70,
                           fontWeight: FontWeight.w600,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
                     );
