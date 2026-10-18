@@ -117,7 +117,7 @@ class _BouncyPressableState extends State<BouncyPressable>
 }
 
 /// Directional specular highlight rim painter simulating Apple's physical top-left light incidence.
-class _SpecularBorderPainter extends CustomPainter {
+class SpecularBorderPainter extends CustomPainter {
   final double borderRadius;
   final BorderRadius? customBorderRadius;
   final double borderWidth;
@@ -125,7 +125,7 @@ class _SpecularBorderPainter extends CustomPainter {
   final bool hideTopBorder;
   final bool hideBottomBorder;
 
-  const _SpecularBorderPainter({
+  const SpecularBorderPainter({
     required this.borderRadius,
     this.customBorderRadius,
     required this.borderWidth,
@@ -162,7 +162,7 @@ class _SpecularBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SpecularBorderPainter oldDelegate) {
+  bool shouldRepaint(covariant SpecularBorderPainter oldDelegate) {
     return oldDelegate.borderRadius != borderRadius ||
         oldDelegate.customBorderRadius != customBorderRadius ||
         oldDelegate.borderWidth != borderWidth ||
@@ -171,6 +171,8 @@ class _SpecularBorderPainter extends CustomPainter {
         oldDelegate.hideBottomBorder != hideBottomBorder;
   }
 }
+
+typedef _SpecularBorderPainter = SpecularBorderPainter;
 
 /// Standard Cupertino Glass Container featuring authentic Apple Liquid Glass rendering,
 /// directional specular highlight gradient border, realistic refraction, and smooth continuous squircle corners.
@@ -231,8 +233,8 @@ class CupertinoGlassContainer extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            borderColor ?? Colors.white.withValues(alpha: 0.42),
-            Colors.white.withValues(alpha: 0.08),
+            borderColor ?? Colors.white.withValues(alpha: 0.32),
+            Colors.white.withValues(alpha: 0.05),
           ],
         );
     final effectiveShadow =
@@ -697,7 +699,7 @@ class _CupertinoSlidingPillControlState<T>
                                       if (option.icon != null) ...[
                                         Icon(
                                           option.icon,
-                                          size: 17,
+                                          size: option.iconSize,
                                           color: isSelected
                                               ? Colors.white
                                               : Colors.white60,
@@ -757,11 +759,13 @@ class CupertinoPillOption<T> {
   final T value;
   final String label;
   final IconData? icon;
+  final double iconSize;
 
   const CupertinoPillOption({
     required this.value,
     required this.label,
     this.icon,
+    this.iconSize = 15.0,
   });
 }
 

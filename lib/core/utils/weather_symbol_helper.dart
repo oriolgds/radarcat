@@ -1,6 +1,20 @@
 import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
+/// Semantic condition categories for multi-layer Apple Weather rendering.
+enum AppleWeatherType {
+  sunny,
+  partlyCloudy,
+  cloudy,
+  rainy,
+  heavyRain,
+  thunderstorm,
+  snowy,
+  foggy,
+  nightClear,
+  nightPartlyCloudy,
+}
+
 /// Visual specification for an Apple-styled weather symbol.
 class AppleWeatherVisuals {
   final IconData icon;
@@ -40,6 +54,8 @@ class WeatherSymbolHelper {
   }
 
   /// Clean internal code string (extracting numbers and checking night suffix).
+  static (int code, bool isNight) parseCode(dynamic rawCode) => _parseCode(rawCode);
+
   static (int code, bool isNight) _parseCode(dynamic rawCode) {
     if (rawCode == null) return (1, false);
     final str = rawCode.toString().trim();
@@ -47,6 +63,40 @@ class WeatherSymbolHelper {
     final numStr = str.replaceAll(RegExp(r'\D'), '');
     final code = int.tryParse(numStr) ?? 1;
     return (code, isNight);
+  }
+
+  /// Resolves an estat del cel code to a multi-layer Apple Weather condition.
+  static AppleWeatherType resolveWeatherType(dynamic code, {bool? forceNight}) {
+    final (c, rawNight) = _parseCode(code);
+    final isNight = forceNight ?? rawNight;
+
+    switch (c) {
+      case 1:
+        return isNight ? AppleWeatherType.nightClear : AppleWeatherType.sunny;
+      case 2:
+      case 20:
+      case 3:
+        return isNight ? AppleWeatherType.nightPartlyCloudy : AppleWeatherType.partlyCloudy;
+      case 4:
+      case 5:
+        return AppleWeatherType.cloudy;
+      case 6:
+      case 7:
+        return AppleWeatherType.rainy;
+      case 8:
+        return AppleWeatherType.heavyRain;
+      case 9:
+      case 10:
+        return AppleWeatherType.thunderstorm;
+      case 11:
+      case 12:
+        return AppleWeatherType.snowy;
+      case 13:
+      case 14:
+        return AppleWeatherType.foggy;
+      default:
+        return isNight ? AppleWeatherType.nightPartlyCloudy : AppleWeatherType.partlyCloudy;
+    }
   }
 
   /// Fallback Cupertino icon for an estat del cel code.

@@ -15,14 +15,38 @@ import '../providers/favorites_providers.dart';
 import '../providers/location_providers.dart';
 import '../providers/xema_providers.dart';
 import '../screens/station_detail_screen.dart';
+import 'apple_weather_icon.dart';
 import 'cupertino_glass.dart';
 
+export 'apple_weather_icon.dart';
+
 // ─── Semantic Apple Weather Color Tokens ──────────────────────────────────────
-const _kAppleBlue   = Color(0xFF007AFF);
-const _kAppleSky    = Color(0xFF38BDF8);
-const _kAppleCyan   = Color(0xFF32D2FE);
-const _kAppleAmber  = Color(0xFFFF9F0A);
-const _kAppleYellow = Color(0xFFFFCC00);
+const _kAppleBlue    = Color(0xFF007AFF);
+const _kAppleSky     = Color(0xFF38BDF8);
+const _kAppleSkyBlue = Color(0xFF5AC8FA);
+const _kAppleCyan    = Color(0xFF32D2FE);
+const _kAppleAmber   = Color(0xFFFF9F0A);
+const _kAppleYellow  = Color(0xFFFFCC00);
+
+/// Apple Liquid Glass standard continuous translucent card gradient
+const kAppleCardBackgroundGradient = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    Color(0x351E2E42),
+    Color(0x1F121C29),
+  ],
+);
+
+/// Directional specular rim gradient (bright topLeft 0.32 to subtle bottomRight 0.05)
+const kAppleCardBorderGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [
+    Color(0x52FFFFFF), // Colors.white.withValues(alpha: 0.32)
+    Color(0x0DFFFFFF), // Colors.white.withValues(alpha: 0.05)
+  ],
+);
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  1. APPLE WEATHER HERO DISPLAY
@@ -172,23 +196,28 @@ class AppleHourlyForecastCard extends StatelessWidget {
     return CupertinoGlassContainer(
       borderRadius: 22,
       blurSigma: 20,
-      backgroundColor: const Color(0x2E18253A),
+      backgroundGradient: kAppleCardBackgroundGradient,
+      borderGradient: kAppleCardBorderGradient,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Apple Section Header
           _AppleCardSectionHeader(
-            icon: CupertinoIcons.clock,
+            icon: CupertinoIcons.clock_fill,
             title: 'PROPERES 24 HORES',
           ),
-          const SizedBox(height: 12),
-          const CupertinoHairlineDivider(indent: 0),
+          const SizedBox(height: 10),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: Colors.white.withValues(alpha: 0.10),
+          ),
           const SizedBox(height: 12),
 
           // Horizontal Hourly Scroller
           SizedBox(
-            height: 124,
+            height: 130,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
@@ -199,10 +228,11 @@ class AppleHourlyForecastCard extends StatelessWidget {
                 final label = isNow
                     ? 'Ara'
                     : (h.isTomorrow ? '${h.hour}h\nDemà' : '${h.hour}h');
+                final isNight = h.hour < 7 || h.hour >= 21;
 
                 final visuals = WeatherSymbolHelper.getAppleWeatherVisuals(
                   h.skyIconUrl,
-                  forceNight: h.hour < 7 || h.hour >= 21,
+                  forceNight: isNight,
                 );
 
                 return Padding(
@@ -211,6 +241,8 @@ class AppleHourlyForecastCard extends StatelessWidget {
                     label: label,
                     isNow: isNow,
                     visuals: visuals,
+                    skyIconUrl: h.skyIconUrl ?? '${h.skyCode}',
+                    isNight: isNight,
                     temperature: h.temperature,
                     precipMm: h.precipitationMm,
                     windKmh: h.windSpeedKmH,
@@ -228,7 +260,9 @@ class AppleHourlyForecastCard extends StatelessWidget {
 class _AppleHourlyCell extends StatelessWidget {
   final String label;
   final bool isNow;
-  final AppleWeatherVisuals visuals;
+  final AppleWeatherVisuals? visuals;
+  final String? skyIconUrl;
+  final bool isNight;
   final double? temperature;
   final double? precipMm;
   final double? windKmh;
@@ -236,7 +270,9 @@ class _AppleHourlyCell extends StatelessWidget {
   const _AppleHourlyCell({
     required this.label,
     required this.isNow,
-    required this.visuals,
+    this.visuals,
+    this.skyIconUrl,
+    this.isNight = false,
     this.temperature,
     this.precipMm,
     this.windKmh,
@@ -244,32 +280,13 @@ class _AppleHourlyCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 66,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      decoration: BoxDecoration(
-        color: isNow
-            ? _kAppleBlue.withValues(alpha: 0.28)
-            : Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isNow
-              ? _kAppleSky.withValues(alpha: 0.50)
-              : Colors.white.withValues(alpha: 0.08),
-          width: 0.8,
-        ),
-        boxShadow: isNow
-            ? [
-                BoxShadow(
-                  color: _kAppleBlue.withValues(alpha: 0.28),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : null,
-      ),
+    final hasRain = (precipMm ?? 0) > 0;
+
+    final cellContent = SizedBox(
+      width: double.infinity,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // Hour Label
           Text(
@@ -277,23 +294,39 @@ class _AppleHourlyCell extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: isNow ? Colors.white : Colors.white.withValues(alpha: 0.70),
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: isNow ? FontWeight.w700 : FontWeight.w500,
               height: 1.15,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
 
-          // Weather SF Symbol
-          Icon(
-            visuals.icon,
-            color: visuals.primaryColor,
+          // Weather Vector Icon (Apple Multi-Layer)
+          AppleWeatherIcon(
+            code: skyIconUrl ?? visuals?.icon,
+            isNight: isNight,
             size: 24,
           ),
+
+          // Rain Indicator under icon: if > 0, 11px #5AC8FA; otherwise transparent space
+          if (hasRain)
+            Text(
+              precipMm!.toStringAsFixed(1),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _kAppleSkyBlue,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            )
+          else
+            const SizedBox(height: 14),
 
           // Temperature
           Text(
             temperature != null ? '${temperature!.round()}°' : '--°',
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white,
               fontSize: 15,
@@ -301,49 +334,76 @@ class _AppleHourlyCell extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-
-          // Sub-indicator: Precipitation or Wind
-          if ((precipMm ?? 0) > 0)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(CupertinoIcons.drop_fill, color: _kAppleSky, size: 8),
-                const SizedBox(width: 2),
-                Text(
-                  precipMm!.toStringAsFixed(1),
-                  style: const TextStyle(
-                    color: _kAppleSky,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            )
-          else if (windKmh != null && windKmh! > 10)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  CupertinoIcons.wind,
-                  color: Colors.white.withValues(alpha: 0.35),
-                  size: 8,
-                ),
-                const SizedBox(width: 2),
-                Text(
-                  '${windKmh!.round()}',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.40),
-                    fontSize: 9.5,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            )
-          else
-            const SizedBox(height: 10),
         ],
       ),
+    );
+
+    if (isNow) {
+      return Container(
+        width: 62,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF2997FF),
+              Color(0xFF0071E3),
+              Color(0xFF0051B3),
+            ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+              blurRadius: 12,
+              spreadRadius: 1,
+              offset: const Offset(0, 2),
+            ),
+            BoxShadow(
+              color: const Color(0xFF00D4FF).withValues(alpha: 0.25),
+              blurRadius: 6,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Top Bevel Specular Sheen (matching "Per municipi" tab)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 16,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.45),
+                        Colors.white.withValues(alpha: 0.05),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              cellContent,
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Clean transparent column floating directly on parent glass
+    return Container(
+      width: 60,
+      color: Colors.transparent,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      child: cellContent,
     );
   }
 }
@@ -380,7 +440,8 @@ class Apple7DayOutlookCard extends StatelessWidget {
     return CupertinoGlassContainer(
       borderRadius: 22,
       blurSigma: 20,
-      backgroundColor: const Color(0x2E18253A),
+      backgroundGradient: kAppleCardBackgroundGradient,
+      borderGradient: kAppleCardBorderGradient,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,11 +451,24 @@ class Apple7DayOutlookCard extends StatelessWidget {
             icon: CupertinoIcons.calendar,
             title: 'PREVISIÓ DE 7 DIES',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: Colors.white.withValues(alpha: 0.10),
+          ),
+          const SizedBox(height: 4),
 
           // Daily rows with hairline dividers
           for (int i = 0; i < daily.length; i++) ...[
-            if (i > 0) const CupertinoHairlineDivider(indent: 0),
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 0.5,
+                color: Colors.white.withValues(alpha: 0.08),
+                indent: 16,
+                endIndent: 16,
+              ),
             _AppleDailyRow(
               daily: daily[i],
               isToday: i == 0,
@@ -430,8 +504,6 @@ class _AppleDailyRow extends StatelessWidget {
     final leftFrac = ((daily.minTemp - globalMin) / span).clamp(0.0, 1.0);
     final rightFrac = ((daily.maxTemp - globalMin) / span).clamp(0.0, 1.0);
 
-    final visuals = WeatherSymbolHelper.getAppleWeatherVisuals(daily.skyIconUrl);
-
     // Marker dot position for current temp if today
     final currentDotFrac = isToday
         ? ((currentTemp - globalMin) / span).clamp(0.0, 1.0)
@@ -441,9 +513,9 @@ class _AppleDailyRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: [
-          // Day Label
+          // Day Label: width 58
           SizedBox(
-            width: 54,
+            width: 58,
             child: Text(
               isToday ? 'Avui' : daily.dayLabel,
               style: TextStyle(
@@ -454,44 +526,52 @@ class _AppleDailyRow extends StatelessWidget {
             ),
           ),
 
-          // Weather SF Symbol
+          // Weather SF Symbol: width 36
           SizedBox(
-            width: 26,
-            child: Icon(
-              visuals.icon,
-              color: visuals.primaryColor,
-              size: 20,
+            width: 36,
+            child: Center(
+              child: AppleWeatherIcon(
+                code: daily.skyIconUrl,
+                size: 22,
+              ),
             ),
           ),
-          const SizedBox(width: 8),
 
-          // Rain Probability %
+          // Rain Probability %: width 42
           SizedBox(
-            width: 48,
+            width: 42,
             child: daily.precipProbability > 0
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(CupertinoIcons.drop_fill,
-                          color: _kAppleSky, size: 8.5),
-                      const SizedBox(width: 2),
-                      Text(
-                        '${daily.precipProbability}%',
-                        style: const TextStyle(
-                          color: _kAppleSky,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          CupertinoIcons.drop_fill,
+                          size: 10,
+                          color: _kAppleSkyBlue,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 2),
+                        Text(
+                          '${daily.precipProbability}%',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: _kAppleSkyBlue,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
                   )
                 : const SizedBox.shrink(),
           ),
 
-          // Min Temp
+          // Min Temp: width 32
           SizedBox(
-            width: 28,
+            width: 32,
             child: Text(
               '${daily.minTemp}°',
               textAlign: TextAlign.right,
@@ -503,20 +583,21 @@ class _AppleDailyRow extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
 
-          // Apple Signature Continuous Temperature Gradient Bar
+          // Apple Signature Continuous Temperature Gradient Bar: Expanded
           Expanded(
             child: SizedBox(
               height: 5,
               child: Stack(
                 alignment: Alignment.centerLeft,
                 children: [
-                  // Background Capsule Track
+                  // Inactive Slot Track: ranura oscura translúcida
                   Container(
+                    height: 5,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(2.5),
+                      color: Colors.black.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
 
@@ -526,19 +607,22 @@ class _AppleDailyRow extends StatelessWidget {
                     widthFactor: rightFrac,
                     child: FractionallySizedBox(
                       alignment: Alignment.centerRight,
-                      widthFactor: rightFrac > 0 ? (1 - (leftFrac / rightFrac)).clamp(0.05, 1.0) : 1,
+                      widthFactor: rightFrac > 0
+                          ? (1 - (leftFrac / rightFrac)).clamp(0.05, 1.0)
+                          : 1,
                       child: Container(
+                        height: 5,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             colors: [_kAppleSky, _kAppleAmber],
                           ),
-                          borderRadius: BorderRadius.circular(2.5),
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
                   ),
 
-                  // Today's Current Temperature White Indicator Dot
+                  // Today's Current Temperature White Indicator Dot (7px with 1.5px dark border)
                   if (currentDotFrac != null)
                     FractionallySizedBox(
                       alignment: Alignment.centerLeft,
@@ -551,9 +635,16 @@ class _AppleDailyRow extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.black45, width: 0.8),
+                            border: Border.all(
+                              color: Colors.black.withValues(alpha: 0.85),
+                              width: 1.5,
+                            ),
                             boxShadow: const [
-                              BoxShadow(color: Colors.black54, blurRadius: 4),
+                              BoxShadow(
+                                color: Colors.black54,
+                                blurRadius: 3,
+                                offset: Offset(0, 1),
+                              ),
                             ],
                           ),
                         ),
@@ -563,13 +654,14 @@ class _AppleDailyRow extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
 
-          // Max Temp
+          // Max Temp: width 32 right-aligned
           SizedBox(
-            width: 28,
+            width: 32,
             child: Text(
               '${daily.maxTemp}°',
+              textAlign: TextAlign.right,
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 14,
@@ -716,7 +808,8 @@ class _AppleGridTile extends StatelessWidget {
     return CupertinoGlassContainer(
       borderRadius: 22,
       blurSigma: 18,
-      backgroundColor: const Color(0x2E18253A),
+      backgroundGradient: kAppleCardBackgroundGradient,
+      borderGradient: kAppleCardBorderGradient,
       padding: const EdgeInsets.all(14),
       height: 146,
       child: Column(
@@ -810,7 +903,8 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
     return CupertinoGlassContainer(
       borderRadius: 22,
       blurSigma: 18,
-      backgroundColor: const Color(0x2E18253A),
+      backgroundGradient: kAppleCardBackgroundGradient,
+      borderGradient: kAppleCardBorderGradient,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1722,98 +1816,158 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       child: Container(
-        height: 44,
+        height: 48,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: const Color(0xB80E1724),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.22),
-            width: 0.8,
-          ),
+          color: const Color(0x35141E2B),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.40),
-              blurRadius: 20,
-              offset: const Offset(0, 6),
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Stack(
           children: [
-            // Radar Button (inactive, taps to pop back to radar)
-            BouncyPressable(
-              scaleDown: 0.94,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                onTapRadar();
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  color: Colors.transparent,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      CupertinoIcons.radiowaves_right,
-                      size: 13,
-                      color: Colors.white.withValues(alpha: 0.70),
+            // Directional specular border for the track well
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: SpecularBorderPainter(
+                    borderRadius: 24,
+                    borderWidth: 0.8,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.32),
+                        Colors.white.withValues(alpha: 0.05),
+                      ],
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Radar',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.75),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
-
-            // Predicció Button (active, highlighted with liquid blue fill)
-            BouncyPressable(
-              scaleDown: 0.96,
-              onTap: onTapPrediction,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _kAppleBlue,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _kAppleBlue.withValues(alpha: 0.45),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Radar Button (inactive, taps to pop back to radar)
+                BouncyPressable(
+                  scaleDown: 0.94,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    onTapRadar();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.transparent,
                     ),
-                  ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.dot_radiowaves_left_right,
+                          size: 13,
+                          color: Colors.white.withValues(alpha: 0.70),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Radar',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.75),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      CupertinoIcons.cloud_sun_fill,
-                      size: 13,
-                      color: Colors.white,
+
+                // Predicció Button (active, concentric R = 24 - 4 = 20)
+                BouncyPressable(
+                  scaleDown: 0.96,
+                  onTap: onTapPrediction,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF2997FF),
+                          Color(0xFF0071E3),
+                          Color(0xFF0051B3),
+                        ],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF007AFF).withValues(alpha: 0.55),
+                          blurRadius: 14,
+                          spreadRadius: 1,
+                          offset: const Offset(0, 2),
+                        ),
+                        BoxShadow(
+                          color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
                     ),
-                    SizedBox(width: 6),
-                    Text(
-                      'Predicció',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Stack(
+                        children: [
+                          // Top Bevel Specular Sheen (matching "Per municipi" tab)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: 14,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.white.withValues(alpha: 0.50),
+                                    Colors.white.withValues(alpha: 0.05),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          // Content
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(
+                                CupertinoIcons.cloud_sun_fill,
+                                size: 13,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 6),
+                              Text(
+                                'Predicció',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),

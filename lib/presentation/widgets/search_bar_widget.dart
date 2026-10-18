@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -79,7 +80,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
           child: Row(
             children: [
               const SizedBox(width: 14),
-              const Icon(Icons.search_rounded, color: Colors.white70, size: 22),
+              const Icon(CupertinoIcons.search, color: Colors.white70, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
@@ -112,9 +113,9 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
               else if (_textController.text.isNotEmpty)
                 IconButton(
                   icon: const Icon(
-                    Icons.clear_rounded,
+                    CupertinoIcons.clear_circled_solid,
                     color: Colors.white60,
-                    size: 20,
+                    size: 18,
                   ),
                   splashRadius: 20,
                   onPressed: () {
@@ -155,9 +156,9 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
                     backgroundColor: Color(0x33007AFF),
                     borderColor: Color(0x66007AFF),
                     child: Icon(
-                      Icons.location_on_rounded,
+                      CupertinoIcons.location_fill,
                       color: Color(0xFF60A5FA),
-                      size: 18,
+                      size: 16,
                     ),
                   ),
                   title: Text(

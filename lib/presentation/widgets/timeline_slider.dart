@@ -341,10 +341,10 @@ class TimelinePlayerControls extends ConsumerWidget {
                         )
                       : Icon(
                           state.isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
+                              ? CupertinoIcons.pause_fill
+                              : CupertinoIcons.play_fill,
                           color: hasFrames ? Colors.white : Colors.white30,
-                          size: 20,
+                          size: 18,
                         ),
                 ),
               ),
@@ -499,8 +499,8 @@ class TimelinePlayerControls extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.replay_rounded,
-                          size: 12,
+                          CupertinoIcons.arrow_counterclockwise,
+                          size: 11,
                           color: Color(0xFF60A5FA),
                         ),
                         SizedBox(width: 4),
@@ -665,10 +665,10 @@ class TimelinePlayerControls extends ConsumerWidget {
                         )
                       : Icon(
                           state.isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
+                              ? CupertinoIcons.pause_fill
+                              : CupertinoIcons.play_fill,
                           color: hasFrames ? Colors.white : Colors.white30,
-                          size: 28,
+                          size: 26,
                         ),
                 ),
               ),
@@ -770,8 +770,8 @@ class TimelinePlayerControls extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.replay_rounded,
-                          size: 14,
+                          CupertinoIcons.arrow_counterclockwise,
+                          size: 13,
                           color: Color(0xFF60A5FA),
                         ),
                         SizedBox(width: 5),

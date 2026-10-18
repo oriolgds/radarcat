@@ -10,6 +10,7 @@ import 'package:radarcat/presentation/providers/forecast_providers.dart';
 import 'package:radarcat/presentation/providers/location_providers.dart';
 import 'package:radarcat/presentation/screens/municipal_forecast_screen.dart';
 import 'package:radarcat/presentation/widgets/apple_weather_components.dart';
+import 'package:radarcat/presentation/widgets/cupertino_glass.dart';
 
 void main() {
   group('WeatherSymbolHelper Apple mapping and calculations', () {
@@ -347,8 +348,287 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Mapa de Símbols de Catalunya'), findsOneWidget);
+      expect(find.text('Matí'), findsOneWidget);
+      expect(find.text('Tarda'), findsOneWidget);
+      expect(find.byType(CupertinoSlidingPillControl<int>), findsWidgets);
+
+      // Tap Tarda tab
+      await tester.tap(find.text('Tarda'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
       expect(find.text('Estat del cel'), findsOneWidget);
     });
   });
+
+  group('Apple Liquid Glass 5 Refinement Directives Verification', () {
+    testWidgets('Cards use kAppleCardBackgroundGradient and kAppleCardBorderGradient with 0.5px dividers', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const AppleHourlyForecastCard(
+                    hourly: [
+                      MunicipalHourlyForecast(hour: 14, temperature: 20.0, precipitationMm: 0.0),
+                      MunicipalHourlyForecast(hour: 15, temperature: 21.0, precipitationMm: 0.8),
+                    ],
+                  ),
+                  const Apple7DayOutlookCard(
+                    daily: [
+                      MunicipalDailyForecast(dayLabel: 'Dg.', minTemp: 10, maxTemp: 20, precipProbability: 30),
+                      MunicipalDailyForecast(dayLabel: 'Dl.', minTemp: 12, maxTemp: 22, precipProbability: 0),
+                    ],
+                    currentTemp: 15.0,
+                  ),
+                  const AppleWeatherGrid2x2(
+                    currentTemp: 18.0,
+                    windSpeedKmh: 15.0,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final glassContainers = tester.widgetList<CupertinoGlassContainer>(find.byType(CupertinoGlassContainer)).toList();
+      expect(glassContainers.length, greaterThanOrEqualTo(6)); // hourly, 7day, 4 grid tiles
+
+      for (final container in glassContainers) {
+        expect(container.backgroundGradient, equals(kAppleCardBackgroundGradient));
+        expect(container.borderGradient, equals(kAppleCardBorderGradient));
+      }
+
+      // Verify 0.5px dividers below section headers
+      final dividers = tester.widgetList<Divider>(find.byType(Divider)).toList();
+      expect(dividers.isNotEmpty, isTrue);
+      for (final d in dividers) {
+        expect(d.thickness, equals(0.5));
+      }
+    });
+
+    testWidgets('Hourly forecast has transparent standard columns, luminous Ara capsule, and conditional rain', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AppleHourlyForecastCard(
+                hourly: const [
+                  MunicipalHourlyForecast(hour: 12, temperature: 18.0, precipitationMm: 0.0),
+                  MunicipalHourlyForecast(hour: 13, temperature: 19.0, precipitationMm: 1.5),
+                  MunicipalHourlyForecast(hour: 14, temperature: 20.0, precipitationMm: 0.0),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Rain text should be rendered for 1.5, but not for 0.0
+      expect(find.text('1.5'), findsOneWidget);
+      expect(find.text('0.0'), findsNothing);
+
+      // Hour labels
+      expect(find.text('Ara'), findsOneWidget);
+      expect(find.text('13h'), findsOneWidget);
+      expect(find.text('14h'), findsOneWidget);
+    });
+
+    testWidgets('7-Day outlook enforces rigid column widths and thermal bar slot specs', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Apple7DayOutlookCard(
+                daily: const [
+                  MunicipalDailyForecast(dayLabel: 'Dg.', minTemp: 12, maxTemp: 24, precipProbability: 45),
+                ],
+                currentTemp: 18.0,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Find sized boxes in the row: Day (58), Icon (36), Rain (42), MinTemp (32), MaxTemp (32)
+      final sizedBoxes = tester.widgetList<SizedBox>(find.byType(SizedBox)).toList();
+      expect(sizedBoxes.any((s) => s.width == 58), isTrue);
+      expect(sizedBoxes.any((s) => s.width == 36), isTrue);
+      expect(sizedBoxes.any((s) => s.width == 42), isTrue);
+      expect(sizedBoxes.any((s) => s.width == 32), isTrue);
+    });
+
+    testWidgets('Bottom mode switcher has padding 4 and concentric inner pill', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ApplePredictionBottomModeSwitcher(
+              onTapRadar: () {},
+            ),
+          ),
+        ),
+      );
+
+      final switcherContainer = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(ApplePredictionBottomModeSwitcher),
+          matching: find.byType(Container),
+        ).first,
+      );
+
+      expect(switcherContainer.padding, equals(const EdgeInsets.all(4)));
+      final deco = switcherContainer.decoration as BoxDecoration;
+      expect(deco.borderRadius, equals(BorderRadius.circular(24)));
+    });
+  });
+
+  group('Apple Weather Iconography & Layered SF Symbols Directives', () {
+    testWidgets('AppleWeatherIcon renders vector CustomPaint for sunny, partlyCloudy, rainy, storm, etc.', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                AppleWeatherIcon(code: '1', size: 24), // sunny
+                AppleWeatherIcon(code: '2', size: 24), // partlyCloudy
+                AppleWeatherIcon(code: '3', size: 24), // cloudy
+                AppleWeatherIcon(code: '6', size: 24), // rainy
+                AppleWeatherIcon(code: '9', size: 24), // thunderstorm
+                AppleWeatherIcon(code: '11', size: 24), // snowy
+                AppleWeatherIcon(code: '12', size: 24), // foggy
+                AppleWeatherIcon(code: '1', isNight: true, size: 24), // nightClear
+                AppleWeatherIcon(code: '2', isNight: true, size: 24), // nightPartlyCloudy
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final iconWidgets = tester.widgetList<AppleWeatherIcon>(find.byType(AppleWeatherIcon)).toList();
+      expect(iconWidgets.length, equals(9));
+
+      // Each AppleWeatherIcon renders a CustomPaint
+      final customPaints = tester.widgetList<CustomPaint>(
+        find.descendant(
+          of: find.byType(AppleWeatherIcon),
+          matching: find.byType(CustomPaint),
+        ),
+      ).toList();
+      expect(customPaints.length, equals(9));
+
+      for (final cp in customPaints) {
+        expect(cp.painter, isA<AppleWeatherIconPainter>());
+      }
+    });
+
+    testWidgets('Hourly and Daily cards use AppleWeatherIcon and CupertinoIcons', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const AppleHourlyForecastCard(
+                    hourly: [
+                      MunicipalHourlyForecast(
+                        hour: 14,
+                        temperature: 20.0,
+                        precipitationMm: 0.0,
+                        skyIconUrl: '1',
+                      ),
+                      MunicipalHourlyForecast(
+                        hour: 15,
+                        temperature: 21.0,
+                        precipitationMm: 1.5,
+                        skyIconUrl: '2',
+                      ),
+                    ],
+                  ),
+                  const Apple7DayOutlookCard(
+                    daily: [
+                      MunicipalDailyForecast(
+                        dayLabel: 'Dg.',
+                        minTemp: 12,
+                        maxTemp: 22,
+                        precipProbability: 50,
+                        skyIconUrl: '2',
+                      ),
+                    ],
+                    currentTemp: 18.0,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Section header icon: CupertinoIcons.clock_fill
+      expect(find.byIcon(CupertinoIcons.clock_fill), findsOneWidget);
+
+      // Daily section header icon: CupertinoIcons.calendar
+      expect(find.byIcon(CupertinoIcons.calendar), findsOneWidget);
+
+      // Rain drop SF symbol: CupertinoIcons.drop_fill (size: 10, color: #5AC8FA)
+      final dropFinder = find.byIcon(CupertinoIcons.drop_fill);
+      expect(dropFinder, findsOneWidget);
+      final dropIcon = tester.widget<Icon>(dropFinder);
+      expect(dropIcon.size, equals(10));
+      expect(dropIcon.color, equals(const Color(0xFF5AC8FA)));
+
+      // AppleWeatherIcon present in both hourly and daily
+      expect(find.byType(AppleWeatherIcon), findsNWidgets(3)); // 2 in hourly, 1 in daily
+    });
+
+    testWidgets('Bottom mode switcher uses CupertinoIcons.dot_radiowaves_left_right and cloud_sun_fill', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ApplePredictionBottomModeSwitcher(
+              onTapRadar: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(CupertinoIcons.dot_radiowaves_left_right), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.cloud_sun_fill), findsOneWidget);
+    });
+
+    testWidgets('Hourly cells have centered content across bounded width', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AppleHourlyForecastCard(
+                hourly: [
+                  MunicipalHourlyForecast(
+                    hour: 14,
+                    temperature: 20.0,
+                    precipitationMm: 0.0,
+                    skyIconUrl: '1',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Find the hourly cell column
+      final hourlyCols = tester.widgetList<Column>(
+        find.descendant(
+          of: find.byType(AppleHourlyForecastCard),
+          matching: find.byType(Column),
+        ),
+      ).toList();
+
+      final centeredCols = hourlyCols.where((c) => c.crossAxisAlignment == CrossAxisAlignment.center);
+      expect(centeredCols.isNotEmpty, isTrue);
+    });
+  });
 }
+
 

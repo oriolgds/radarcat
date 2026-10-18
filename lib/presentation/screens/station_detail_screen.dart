@@ -834,8 +834,8 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                   ),
                 ),
                 const Icon(
-                  Icons.landscape_rounded,
-                  size: 13,
+                  CupertinoIcons.triangle_fill,
+                  size: 11,
                   color: Colors.white70,
                 ),
                 const SizedBox(width: 4),

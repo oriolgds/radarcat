@@ -95,7 +95,7 @@ void main() {
       // Should show the En directe status badge
       expect(find.text('En directe'), findsOneWidget);
       // Should NOT show the jump-to-now button because we are already at Ara
-      expect(find.byIcon(Icons.replay_rounded), findsNothing);
+      expect(find.byIcon(CupertinoIcons.arrow_counterclockwise), findsNothing);
       // Should show range indicators with color dots
       expect(find.text('Observació'), findsOneWidget);
       expect(find.text('Predicció (+1h)'), findsOneWidget);
@@ -127,13 +127,13 @@ void main() {
       );
 
       // Jump button is visible with replay icon and "Ara" label
-      expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.arrow_counterclockwise), findsOneWidget);
       expect(find.text('Ara'), findsOneWidget);
       // Shows past relative offset badge -12m
       expect(find.text('-12m'), findsOneWidget);
 
       // Tap on the Ara button
-      await tester.tap(find.byIcon(Icons.replay_rounded));
+      await tester.tap(find.byIcon(CupertinoIcons.arrow_counterclockwise));
       await tester.pump();
 
       // Notifier state should now be at index 2 (last observation)
@@ -168,7 +168,7 @@ void main() {
       // Shows PRED. +12m badge
       expect(find.text('PRED. +12m'), findsOneWidget);
       // Jump button is visible
-      expect(find.byIcon(Icons.replay_rounded), findsOneWidget);
+      expect(find.byIcon(CupertinoIcons.arrow_counterclockwise), findsOneWidget);
       expect(find.text('Ara'), findsOneWidget);
     },
   );

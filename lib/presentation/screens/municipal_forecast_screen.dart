@@ -308,12 +308,14 @@ class _MunicipalForecastScreenState
                 CupertinoPillOption<int>(
                   value: 0,
                   label: 'Per municipi',
-                  icon: CupertinoIcons.building_2_fill,
+                  icon: CupertinoIcons.location_fill,
+                  iconSize: 15,
                 ),
                 CupertinoPillOption<int>(
                   value: 1,
                   label: 'Catalunya',
                   icon: CupertinoIcons.map_fill,
+                  iconSize: 15,
                 ),
               ],
             ),
@@ -718,36 +720,27 @@ class _MunicipalForecastScreenState
                           point: LatLng(pt.lat, pt.lon),
                           width: 32,
                           height: 32,
-                          child: Builder(
-                            builder: (context) {
-                              final visuals = WeatherSymbolHelper.getAppleWeatherVisuals(
-                                pt.code,
-                                forceNight: false,
-                              );
-                              return Container(
-                                decoration: BoxDecoration(
-                                  color: const Color(0xCC0E1724),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.25),
-                                    width: 0.8,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Colors.black45,
-                                      blurRadius: 6,
-                                    ),
-                                  ],
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xCC0E1724),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.25),
+                                width: 0.8,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Colors.black45,
+                                  blurRadius: 6,
                                 ),
-                                child: Center(
-                                  child: Icon(
-                                    visuals.icon,
-                                    color: visuals.primaryColor,
-                                    size: 18,
-                                  ),
-                                ),
-                              );
-                            },
+                              ],
+                            ),
+                            child: Center(
+                              child: AppleWeatherIcon(
+                                code: pt.code,
+                                size: 20,
+                              ),
+                            ),
                           ),
                         ),
                     ],
@@ -761,26 +754,7 @@ class _MunicipalForecastScreenState
     );
   }
 
-  Widget _buildPeriodPill(String title, bool active, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: active ? _kAppleBlue : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          title,
-          style: TextStyle(
-            color: active ? Colors.white : Colors.white60,
-            fontSize: 11.5,
-            fontWeight: active ? FontWeight.bold : FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
+
 
   Widget _buildVariablesCards(GeneralForecastVariables vars) {
     final sections = [
@@ -895,7 +869,7 @@ class _MunicipalForecastScreenState
         children: [
           Row(
             children: const [
-              Icon(CupertinoIcons.building_2_fill, color: _kAppleSky, size: 14),
+              Icon(CupertinoIcons.location_fill, color: _kAppleSky, size: 14),
               SizedBox(width: 6),
               Text(
                 'Municipis principals',

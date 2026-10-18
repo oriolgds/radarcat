@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -161,7 +162,7 @@ class LegendWidget extends ConsumerWidget {
                     ),
                   ),
                   child: const Icon(
-                    Icons.bolt,
+                    CupertinoIcons.bolt_fill,
                     size: 13,
                     color: Color(0xFFFDE047),
                   ),
