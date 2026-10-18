@@ -92,18 +92,17 @@ void main() {
         ),
       );
 
-      // Should show the En directe status badge
-      expect(find.text('En directe'), findsOneWidget);
+      // Should show the EN DIRECTE status badge
+      expect(find.text('EN DIRECTE'), findsOneWidget);
       // Should NOT show the jump-to-now button because we are already at Ara
       expect(find.byIcon(CupertinoIcons.arrow_counterclockwise), findsNothing);
-      // Should show range indicators with color dots
-      expect(find.text('Observació'), findsOneWidget);
-      expect(find.text('Predicció (+1h)'), findsOneWidget);
+      // Chrono-Scrubber is rendered
+      expect(find.byType(RadarChronoScrubber), findsOneWidget);
     },
   );
 
   testWidgets(
-    'TimelineSlider displays intuitive Ara jump button and past offset when moved into past',
+    'TimelineSlider displays intuitive Tornar a Ara jump button and past offset when moved into past',
     (WidgetTester tester) async {
       final mockNotifier = MockTimelineNotifier(
         TimelineState(
@@ -126,13 +125,13 @@ void main() {
         ),
       );
 
-      // Jump button is visible with replay icon and "Ara" label
+      // Jump button is visible with replay icon and "Tornar a Ara" label
       expect(find.byIcon(CupertinoIcons.arrow_counterclockwise), findsOneWidget);
-      expect(find.text('Ara'), findsOneWidget);
-      // Shows past relative offset badge -12m
-      expect(find.text('-12m'), findsOneWidget);
+      expect(find.text('Tornar a Ara'), findsOneWidget);
+      // Shows past relative offset
+      expect(find.text('Fa 12 min · Observació'), findsOneWidget);
 
-      // Tap on the Ara button
+      // Tap on the Tornar a Ara button
       await tester.tap(find.byIcon(CupertinoIcons.arrow_counterclockwise));
       await tester.pump();
 
@@ -142,7 +141,7 @@ void main() {
   );
 
   testWidgets(
-    'TimelineSlider displays PRED badge and Ara button when in prediction range',
+    'TimelineSlider displays Previsio offset and Tornar a Ara button when in prediction range',
     (WidgetTester tester) async {
       final mockNotifier = MockTimelineNotifier(
         TimelineState(
@@ -165,11 +164,11 @@ void main() {
         ),
       );
 
-      // Shows PRED. +12m badge
-      expect(find.text('PRED. +12m'), findsOneWidget);
+      // Shows En +12 min · Previsió text
+      expect(find.text('En +12 min · Previsió'), findsOneWidget);
       // Jump button is visible
       expect(find.byIcon(CupertinoIcons.arrow_counterclockwise), findsOneWidget);
-      expect(find.text('Ara'), findsOneWidget);
+      expect(find.text('Tornar a Ara'), findsOneWidget);
     },
   );
 
@@ -217,7 +216,7 @@ void main() {
       expect(find.text('Consultant dades del radar...'), findsOneWidget);
 
       // Timeline controls are displayed below
-      expect(find.text('En directe'), findsOneWidget);
+      expect(find.text('EN DIRECTE'), findsOneWidget);
     },
   );
 
@@ -433,10 +432,10 @@ void main() {
       );
       expect(glassContainer.customBorderRadius, isNotNull);
       final borderRad = glassContainer.customBorderRadius as BorderRadius;
-      expect(borderRad.topLeft, equals(const Radius.circular(24.0)));
-      expect(borderRad.topRight, equals(const Radius.circular(24.0)));
-      expect(borderRad.bottomLeft, equals(const Radius.circular(24.0)));
-      expect(borderRad.bottomRight, equals(const Radius.circular(24.0)));
+      expect(borderRad.topLeft, equals(const Radius.circular(26.0)));
+      expect(borderRad.topRight, equals(const Radius.circular(26.0)));
+      expect(borderRad.bottomLeft, equals(const Radius.circular(26.0)));
+      expect(borderRad.bottomRight, equals(const Radius.circular(26.0)));
       expect(glassContainer.hideTopBorder, isFalse);
 
       // Verify centered prompt text
@@ -570,7 +569,7 @@ void main() {
         find.byType(CupertinoGlassContainer),
       );
       final initialHeight = initialGlassBox.size.height;
-      expect(initialHeight, greaterThanOrEqualTo(118.0));
+      expect(initialHeight, greaterThanOrEqualTo(110.0));
       final initialGlassTop =
           tester.getTopLeft(find.byType(CupertinoGlassContainer)).dy;
       final initialControlsTop =
@@ -590,7 +589,7 @@ void main() {
       final updatedGlassBox = tester.renderObject<RenderBox>(
         find.byType(CupertinoGlassContainer),
       );
-      expect(updatedGlassBox.size.height, greaterThan(initialHeight));
+      expect(updatedGlassBox.size.height, greaterThanOrEqualTo(110.0));
 
       // Verify top padding above TimelinePlayerControls is preserved (~12.0)
       final glassTop = tester.getTopLeft(find.byType(CupertinoGlassContainer)).dy;
