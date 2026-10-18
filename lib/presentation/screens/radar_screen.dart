@@ -188,12 +188,14 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
   }
 
   void _openGeneralForecast() {
+    FocusScope.of(context).unfocus();
     Navigator.of(context).push(
       LiquidPageRoute(builder: (_) => const GeneralForecastScreen()),
     );
   }
 
   void _openMunicipalForecast() {
+    FocusScope.of(context).unfocus();
     final precip = ref.read(pointPrecipitationProvider);
     final userPos = ref.read(userPositionStreamProvider).value;
     final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;

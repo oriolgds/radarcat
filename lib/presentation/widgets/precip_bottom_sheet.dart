@@ -477,6 +477,7 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
 
   void _openMunicipalForecast(BuildContext context, PointPrecipitationState state) {
     HapticFeedback.lightImpact();
+    FocusScope.of(context).unfocus();
     Navigator.of(context).push(
       LiquidPageRoute(
         builder: (_) => MunicipalForecastScreen(

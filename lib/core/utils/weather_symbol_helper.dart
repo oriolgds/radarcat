@@ -1,6 +1,24 @@
+import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 
-/// Helper for resolving Meteocat weather symbols and icons.
+/// Visual specification for an Apple-styled weather symbol.
+class AppleWeatherVisuals {
+  final IconData icon;
+  final Color primaryColor;
+  final Color secondaryColor;
+  final Color ambientGlow;
+  final String label;
+
+  const AppleWeatherVisuals({
+    required this.icon,
+    required this.primaryColor,
+    required this.secondaryColor,
+    required this.ambientGlow,
+    required this.label,
+  });
+}
+
+/// Helper for resolving Meteocat weather symbols and icons into authentic Apple Weather aesthetics.
 class WeatherSymbolHelper {
   WeatherSymbolHelper._();
 
@@ -13,33 +31,43 @@ class WeatherSymbolHelper {
     if (c.startsWith('//')) {
       c = 'https:$c';
     }
-    // If it's already an SVG url or full url, replace .svg with .png if needed
     if (c.contains('http') || c.contains('.svg') || c.contains('.png')) {
       return c.replaceAll('.svg', '.png');
     }
-    // Clean any non-alphanumeric except suffix 'n'
     c = c.replaceAll(RegExp(r'[^\w]'), '');
     if (c.isEmpty) c = '1';
     return '$baseEstatCelUrl$c.png';
   }
 
+  /// Clean internal code string (extracting numbers and checking night suffix).
+  static (int code, bool isNight) _parseCode(dynamic rawCode) {
+    if (rawCode == null) return (1, false);
+    final str = rawCode.toString().trim();
+    final isNight = str.endsWith('n') || str.contains('_n') || str.contains('nit');
+    final numStr = str.replaceAll(RegExp(r'\D'), '');
+    final code = int.tryParse(numStr) ?? 1;
+    return (code, isNight);
+  }
+
   /// Fallback Cupertino icon for an estat del cel code.
   static IconData getFallbackIcon(dynamic code) {
-    final c = int.tryParse(code?.toString().replaceAll(RegExp(r'\D'), '') ?? '') ?? 1;
+    final (c, isNight) = _parseCode(code);
     switch (c) {
       case 1:
-        return CupertinoIcons.sun_max_fill;
+        return isNight ? CupertinoIcons.moon_stars_fill : CupertinoIcons.sun_max_fill;
       case 2:
       case 20:
-        return CupertinoIcons.cloud_sun_fill;
+        return isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill;
       case 3:
       case 4:
         return CupertinoIcons.cloud_fill;
       case 5:
+        return CupertinoIcons.smoke_fill;
       case 6:
       case 7:
-      case 8:
         return CupertinoIcons.cloud_rain_fill;
+      case 8:
+        return CupertinoIcons.cloud_heavyrain_fill;
       case 9:
       case 10:
         return CupertinoIcons.cloud_bolt_rain_fill;
@@ -50,42 +78,154 @@ class WeatherSymbolHelper {
       case 14:
         return CupertinoIcons.cloud_fog_fill;
       default:
-        return CupertinoIcons.cloud_sun_fill;
+        return isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill;
+    }
+  }
+
+  /// Visuals for authentic Apple-styled weather representation.
+  static AppleWeatherVisuals getAppleWeatherVisuals(dynamic code, {bool? forceNight}) {
+    final (c, rawNight) = _parseCode(code);
+    final isNight = forceNight ?? rawNight;
+
+    switch (c) {
+      case 1: // Serè
+        return AppleWeatherVisuals(
+          icon: isNight ? CupertinoIcons.moon_stars_fill : CupertinoIcons.sun_max_fill,
+          primaryColor: isNight ? const Color(0xFFC7D2FE) : const Color(0xFFFFB020),
+          secondaryColor: isNight ? const Color(0xFF818CF8) : const Color(0xFFFF8800),
+          ambientGlow: isNight ? const Color(0x306366F1) : const Color(0x40FF9800),
+          label: 'Serè',
+        );
+      case 2: // Poc ennuvolat
+      case 20: // Núvols alts
+        return AppleWeatherVisuals(
+          icon: isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill,
+          primaryColor: isNight ? const Color(0xFFC7D2FE) : const Color(0xFFFFCC00),
+          secondaryColor: const Color(0xFFCBD5E1),
+          ambientGlow: isNight ? const Color(0x256366F1) : const Color(0x30FFB300),
+          label: c == 20 ? 'Núvols alts' : 'Poc ennuvolat',
+        );
+      case 3: // Mig ennuvolat
+        return AppleWeatherVisuals(
+          icon: isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill,
+          primaryColor: isNight ? const Color(0xFFA5B4FC) : const Color(0xFFFFD54F),
+          secondaryColor: const Color(0xFF94A3B8),
+          ambientGlow: const Color(0x253B82F6),
+          label: 'Mig ennuvolat',
+        );
+      case 4: // Molt ennuvolat
+      case 5: // Cobert
+        return AppleWeatherVisuals(
+          icon: CupertinoIcons.cloud_fill,
+          primaryColor: const Color(0xFFE2E8F0),
+          secondaryColor: const Color(0xFF94A3B8),
+          ambientGlow: const Color(0x2064748B),
+          label: c == 5 ? 'Cobert' : 'Molt ennuvolat',
+        );
+      case 6: // Pluja feble
+      case 7: // Ruixat
+        return AppleWeatherVisuals(
+          icon: CupertinoIcons.cloud_rain_fill,
+          primaryColor: const Color(0xFF38BDF8),
+          secondaryColor: const Color(0xFF60A5FA),
+          ambientGlow: const Color(0x350284C7),
+          label: c == 6 ? 'Pluja feble' : 'Ruixats',
+        );
+      case 8: // Pluja moderada / forta
+        return AppleWeatherVisuals(
+          icon: CupertinoIcons.cloud_heavyrain_fill,
+          primaryColor: const Color(0xFF007AFF),
+          secondaryColor: const Color(0xFF38BDF8),
+          ambientGlow: const Color(0x40007AFF),
+          label: 'Pluja intensa',
+        );
+      case 9: // Tempesta
+      case 10: // Tempesta amb calamarsa
+        return AppleWeatherVisuals(
+          icon: CupertinoIcons.cloud_bolt_rain_fill,
+          primaryColor: const Color(0xFFFFCC00),
+          secondaryColor: const Color(0xFF38BDF8),
+          ambientGlow: const Color(0x40EAB308),
+          label: c == 10 ? 'Tempesta i calamarsa' : 'Tempesta',
+        );
+      case 11: // Neu feble
+      case 12: // Nevada moderada
+        return AppleWeatherVisuals(
+          icon: CupertinoIcons.snow,
+          primaryColor: const Color(0xFFE0F2FE),
+          secondaryColor: const Color(0xFFBAE6FD),
+          ambientGlow: const Color(0x3038BDF8),
+          label: 'Nevada',
+        );
+      case 13: // Boira
+      case 14: // Boirina
+        return AppleWeatherVisuals(
+          icon: CupertinoIcons.cloud_fog_fill,
+          primaryColor: const Color(0xFFCBD5E1),
+          secondaryColor: const Color(0xFF94A3B8),
+          ambientGlow: const Color(0x2094A3B8),
+          label: c == 14 ? 'Boirina' : 'Boira',
+        );
+      default:
+        return AppleWeatherVisuals(
+          icon: isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill,
+          primaryColor: isNight ? const Color(0xFFC7D2FE) : const Color(0xFFFFB020),
+          secondaryColor: const Color(0xFFCBD5E1),
+          ambientGlow: const Color(0x25007AFF),
+          label: 'Variable',
+        );
     }
   }
 
   /// Catalan description for common sky state codes.
   static String getConditionDescription(dynamic code) {
-    final c = int.tryParse(code?.toString().replaceAll(RegExp(r'\D'), '') ?? '') ?? 1;
-    switch (c) {
-      case 1:
-        return 'Serè';
-      case 2:
-        return 'Poc ennuvolat';
-      case 3:
-        return 'Mig ennuvolat';
-      case 4:
-        return 'Molt ennuvolat';
-      case 5:
-        return 'Cobert';
-      case 6:
-      case 7:
-        return 'Pluja feble';
-      case 8:
-        return 'Pluja moderada';
-      case 9:
-      case 10:
-        return 'Tempesta';
-      case 11:
-      case 12:
-        return 'Neu';
-      case 13:
-      case 14:
-        return 'Boira';
-      case 20:
-        return 'Núvols alts';
-      default:
-        return 'Variable';
+    return getAppleWeatherVisuals(code).label;
+  }
+
+  /// Wind direction from degrees (0..360) to Catalan cardinal and arrow.
+  static ({String cardinal, String arrow}) formatWindDirection(int? degrees) {
+    if (degrees == null) return (cardinal: '--', arrow: '•');
+    const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+    const arrows    = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
+    final idx = ((degrees + 22.5) % 360 ~/ 45);
+    return (cardinal: cardinals[idx], arrow: arrows[idx]);
+  }
+
+  /// Apparent temperature / feels like in Celsius.
+  static double calculateFeelsLike(double tempC, double windKmh, double? humidity) {
+    // Wind chill (JAG/TI) for cold weather
+    if (tempC <= 10.0 && windKmh >= 4.8) {
+      final v016 = math.pow(windKmh, 0.16);
+      return 13.12 + 0.6215 * tempC - 11.37 * v016 + 0.3965 * tempC * v016;
     }
+    // Humidex / Australian Apparent Temp for warm weather
+    if (tempC >= 20.0 && humidity != null) {
+      final h = humidity / 100.0;
+      final e = 6.105 * math.exp((17.27 * tempC) / (237.7 + tempC)) * h;
+      return tempC + 0.33 * e - 0.70 * (windKmh / 3.6) - 4.0;
+    }
+    // Moderate conditions
+    return tempC - (windKmh > 12.0 ? (windKmh - 12.0) * 0.08 : 0.0);
+  }
+
+  /// Dew point in Celsius (Magnus-Tetens formula).
+  static double? calculateDewPoint(double tempC, double? humidity) {
+    if (humidity == null || humidity <= 0) return null;
+    const a = 17.27;
+    const b = 237.7;
+    final alpha = ((a * tempC) / (b + tempC)) + math.log(humidity / 100.0);
+    return (b * alpha) / (a - alpha);
+  }
+
+  /// Beaufort scale short qualitative description in Catalan.
+  static String getWindDescription(double speedKmh) {
+    if (speedKmh < 5) return 'Calma';
+    if (speedKmh < 12) return 'Ventolina suau';
+    if (speedKmh < 20) return 'Vent fluix';
+    if (speedKmh < 29) return 'Vent moderat';
+    if (speedKmh < 39) return 'Vent sostingut';
+    if (speedKmh < 50) return 'Vent fresquet fort';
+    if (speedKmh < 62) return 'Vent molt fort';
+    return 'Temporal de vent';
   }
 }

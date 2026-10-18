@@ -121,11 +121,13 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
   }
 
   void _handleGeneralForecast() {
+    FocusScope.of(context).unfocus();
     _closeMenu();
     widget.onOpenGeneralForecast?.call();
   }
 
   void _handleMunicipalForecast() {
+    FocusScope.of(context).unfocus();
     _closeMenu();
     widget.onOpenMunicipalForecast?.call();
   }

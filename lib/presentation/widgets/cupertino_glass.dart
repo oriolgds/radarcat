@@ -188,6 +188,7 @@ class CupertinoGlassContainer extends StatelessWidget {
   final Color? borderColor;
   final double borderWidth;
   final double blurSigma;
+  final bool enableBlur;
   final List<BoxShadow>? boxShadow;
   final Gradient? borderGradient;
   final GlassQuality quality;
@@ -211,6 +212,7 @@ class CupertinoGlassContainer extends StatelessWidget {
     this.borderColor,
     this.borderWidth = 1.0,
     this.blurSigma = 22.0,
+    this.enableBlur = true,
     this.boxShadow,
     this.borderGradient,
     this.quality = GlassQuality.standard,
@@ -260,7 +262,7 @@ class CupertinoGlassContainer extends StatelessWidget {
             // Layer 0: High-performance GPU-isolated glass backdrop
             Positioned.fill(
               child: RepaintBoundary(
-                child: blurSigma > 0
+                child: (enableBlur && blurSigma > 0)
                     ? ClipRRect(
                         borderRadius: effectiveBorderRadius,
                         clipBehavior: clipBehavior,
@@ -461,12 +463,13 @@ class _CupertinoSlidingPillControlState<T>
   @override
   void didUpdateWidget(covariant CupertinoSlidingPillControl<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.selectedValue != widget.selectedValue) {
+    if (oldWidget.selectedValue != widget.selectedValue ||
+        oldWidget.options.length != widget.options.length) {
       final newIndex = widget.options.indexWhere(
         (o) => o.value == widget.selectedValue,
       );
-      if (newIndex >= 0 && newIndex != _targetIndex) {
-        _previousIndex = _targetIndex;
+      if (newIndex >= 0) {
+        _previousIndex = _targetIndex.clamp(0, widget.options.length - 1);
         _targetIndex = newIndex;
         _slideController.forward(from: 0.0);
       }
@@ -1688,8 +1691,11 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
     super.settings,
     super.fullscreenDialog = false,
   }) : super(
-         pageBuilder: (context, animation, secondaryAnimation) =>
-             builder(context),
+         pageBuilder: (context, animation, secondaryAnimation) {
+           FocusManager.instance.primaryFocus?.unfocus();
+           SystemChannels.textInput.invokeMethod('TextInput.hide');
+           return builder(context);
+         },
          transitionDuration: const Duration(milliseconds: 260),
          reverseTransitionDuration: const Duration(milliseconds: 220),
          opaque: true,

@@ -332,8 +332,11 @@ class MunicipalForecast {
     if (hourly.isEmpty) return null;
     final currentHour = DateTime.now().hour;
     return hourly.firstWhere(
-      (h) => h.hour == currentHour,
-      orElse: () => hourly.first,
+      (h) => h.hour == currentHour && !h.isTomorrow,
+      orElse: () => hourly.firstWhere(
+        (h) => h.hour == currentHour,
+        orElse: () => hourly.first,
+      ),
     );
   }
 }

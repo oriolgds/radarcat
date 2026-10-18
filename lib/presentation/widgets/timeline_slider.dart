@@ -991,6 +991,7 @@ class TimelinePlayerControls extends ConsumerWidget {
             scaleDown: 0.94,
             onTap: () {
               HapticFeedback.lightImpact();
+              FocusScope.of(context).unfocus();
               final precip = ref.read(pointPrecipitationProvider);
               final userPos = ref.read(userPositionStreamProvider).value;
               final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
