@@ -66,6 +66,11 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
         onTap: (tapPosition, point) {
           if (!GeoMath.isInsideCatalunya(point)) {
             HapticFeedback.selectionClick();
+            final isLandscape =
+                MediaQuery.of(context).orientation == Orientation.landscape;
+            final isWide = MediaQuery.of(context).size.width >= 720;
+            final useLateralLayout = isLandscape || isWide;
+
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -77,6 +82,11 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
                     fontSize: 13.5,
                     fontWeight: FontWeight.w500,
                   ),
+                ),
+                margin: EdgeInsets.only(
+                  bottom: useLateralLayout ? 94.0 : 185.0,
+                  left: useLateralLayout ? 80.0 : 20.0,
+                  right: 20.0,
                 ),
                 duration: const Duration(seconds: 2),
                 behavior: SnackBarBehavior.floating,

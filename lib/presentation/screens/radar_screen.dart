@@ -83,6 +83,12 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
   void _showNotice(String msg) {
     if (!mounted) return;
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
+    final isWide = MediaQuery.of(context).size.width >= 720;
+    final useLateralLayout = isLandscape || isWide;
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: const Color(0xF218202A),
@@ -93,6 +99,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
             fontSize: 14,
             fontWeight: FontWeight.w500,
           ),
+        ),
+        margin: EdgeInsets.only(
+          bottom: useLateralLayout ? 94.0 : 185.0,
+          left: useLateralLayout ? 80.0 : 20.0,
+          right: 20.0,
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -251,91 +262,113 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
               // Left Lateral Bar (Navigation & Controls Rail)
               SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.only(left: 14, top: 12, bottom: 12),
+                  padding: const EdgeInsets.only(left: 12, top: 10, bottom: 10),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: CupertinoGlassContainer(
-                      width: 66,
-                      borderRadius: 22,
+                      width: 58,
+                      borderRadius: 20,
                       blurSigma: 12,
                       padding: const EdgeInsets.symmetric(
-                        vertical: 14,
-                        horizontal: 8,
+                        vertical: 8,
+                        horizontal: 6,
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Search expander button
-                          CupertinoGlassIconButton(
-                            icon: CupertinoIcons.search,
-                            tooltip: 'Cerca municipis',
-                            isActive: _isLandscapeSearchOpen,
-                            onPressed: () => setState(
-                              () => _isLandscapeSearchOpen =
-                                  !_isLandscapeSearchOpen,
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(context).size.height - 24,
+                      ),
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Search expander button
+                            CupertinoGlassIconButton(
+                              icon: CupertinoIcons.search,
+                              tooltip: 'Cerca municipis',
+                              size: 40,
+                              iconSize: 20,
+                              isActive: _isLandscapeSearchOpen,
+                              onPressed: () => setState(
+                                () => _isLandscapeSearchOpen =
+                                    !_isLandscapeSearchOpen,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 12),
+                            const SizedBox(height: 6),
 
-                          // Location button
-                          CupertinoGlassIconButton(
-                            icon: CupertinoIcons.location_fill,
-                            tooltip: 'La meva ubicació',
-                            onPressed: _centerOnUserLocation,
-                          ),
-                          const SizedBox(height: 12),
+                            // Location button
+                            CupertinoGlassIconButton(
+                              icon: CupertinoIcons.location_fill,
+                              tooltip: 'La meva ubicació',
+                              size: 40,
+                              iconSize: 20,
+                              onPressed: _centerOnUserLocation,
+                            ),
+                            const SizedBox(height: 6),
 
-                          // Favorites button
-                          CupertinoGlassIconButton(
-                            icon: CupertinoIcons.star_fill,
-                            tooltip: 'Punts Preferits',
-                            onPressed: _openFavorites,
-                          ),
-                          const SizedBox(height: 12),
+                            // Favorites button
+                            CupertinoGlassIconButton(
+                              icon: CupertinoIcons.star_fill,
+                              tooltip: 'Punts Preferits',
+                              size: 40,
+                              iconSize: 20,
+                              onPressed: _openFavorites,
+                            ),
+                            const SizedBox(height: 6),
 
-                          // Community & Social Media button
-                          CupertinoGlassIconButton(
-                            icon: CupertinoIcons.paperplane_fill,
-                            tooltip: 'Comunitat & Xarxes',
-                            onPressed: _openSocialMedia,
-                          ),
-                          const SizedBox(height: 12),
+                            // Community & Social Media button
+                            CupertinoGlassIconButton(
+                              icon: CupertinoIcons.paperplane_fill,
+                              tooltip: 'Comunitat & Xarxes',
+                              size: 40,
+                              iconSize: 20,
+                              onPressed: _openSocialMedia,
+                            ),
+                            const SizedBox(height: 6),
 
-                          // General Forecast button
-                          CupertinoGlassIconButton(
-                            icon: CupertinoIcons.map_fill,
-                            tooltip: 'Predicció General',
-                            onPressed: _openGeneralForecast,
-                          ),
-                          const SizedBox(height: 12),
+                            // General Forecast button
+                            CupertinoGlassIconButton(
+                              icon: CupertinoIcons.map_fill,
+                              tooltip: 'Predicció General',
+                              size: 40,
+                              iconSize: 20,
+                              onPressed: _openGeneralForecast,
+                            ),
+                            const SizedBox(height: 6),
 
-                          // Municipal Forecast button
-                          CupertinoGlassIconButton(
-                            icon: CupertinoIcons.building_2_fill,
-                            tooltip: 'Predicció Municipal',
-                            onPressed: _openMunicipalForecast,
-                          ),
-                          const SizedBox(height: 12),
+                            // Municipal Forecast button
+                            CupertinoGlassIconButton(
+                              icon: CupertinoIcons.building_2_fill,
+                              tooltip: 'Predicció Municipal',
+                              size: 40,
+                              iconSize: 20,
+                              onPressed: _openMunicipalForecast,
+                            ),
+                            const SizedBox(height: 6),
 
-                          // Layers button
-                          CupertinoGlassIconButton(
-                            icon: CupertinoIcons.layers_alt_fill,
-                            tooltip: 'Opcions del Mapa',
-                            isActive: _isLayerPanelOpen,
-                            onPressed: _showLayerOptions,
-                          ),
-                          const SizedBox(height: 12),
+                            // Layers button
+                            CupertinoGlassIconButton(
+                              icon: CupertinoIcons.layers_alt_fill,
+                              tooltip: 'Opcions del Mapa',
+                              size: 40,
+                              iconSize: 20,
+                              isActive: _isLayerPanelOpen,
+                              onPressed: _showLayerOptions,
+                            ),
+                            const SizedBox(height: 6),
 
-                          // Legend toggle button
-                          CupertinoGlassIconButton(
-                            icon: CupertinoIcons.chart_bar_alt_fill,
-                            tooltip: 'Llegenda de colors',
-                            isActive: showLegend,
-                            onPressed: () => ref
-                                .read(layerSettingsProvider.notifier)
-                                .toggleLegend(),
-                          ),
-                        ],
+                            // Legend toggle button
+                            CupertinoGlassIconButton(
+                              icon: CupertinoIcons.chart_bar_alt_fill,
+                              tooltip: 'Llegenda de colors',
+                              size: 40,
+                              iconSize: 20,
+                              isActive: showLegend,
+                              onPressed: () => ref
+                                  .read(layerSettingsProvider.notifier)
+                                  .toggleLegend(),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -346,10 +379,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
               if (_isLandscapeSearchOpen)
                 SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.only(
-                      left: 92,
+                    padding: EdgeInsets.only(
+                      left: 80,
                       top: 12,
-                      right: 380,
+                      right: _isLayerPanelOpen ? 380 : 16,
                     ),
                     child: Align(
                       alignment: Alignment.topLeft,
@@ -423,18 +456,19 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
             ],
 
             // 3. Floating Legend on the left below top bar
-            SafeArea(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: useLateralLayout ? 92 : 14,
-                  top: useLateralLayout ? 14 : 70,
-                ),
-                child: const Align(
-                  alignment: Alignment.topLeft,
-                  child: LegendWidget(),
+            if (!useLateralLayout || !_isLandscapeSearchOpen)
+              SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: useLateralLayout ? 80 : 14,
+                    top: useLateralLayout ? 14 : 70,
+                  ),
+                  child: const Align(
+                    alignment: Alignment.topLeft,
+                    child: LegendWidget(),
+                  ),
                 ),
               ),
-            ),
 
             // 4. Bottom Control Dock (Timeline Player & Station Details Morph Sheet)
             Positioned.fill(
