@@ -200,7 +200,9 @@ class PredictionSliderTrackShape extends RoundedRectSliderTrackShape {
 
 
 class TimelinePlayerControls extends ConsumerWidget {
-  const TimelinePlayerControls({super.key});
+  final bool isLandscape;
+
+  const TimelinePlayerControls({super.key, this.isLandscape = false});
 
   String _formatOffsetBadge({
     required bool isPrediction,
@@ -271,6 +273,335 @@ class TimelinePlayerControls extends ConsumerWidget {
         : (state.isLoading
               ? 'Cercant dades...'
               : (state.errorMessage ?? 'Sense dades'));
+
+    final effectiveLandscape = isLandscape;
+
+    if (effectiveLandscape) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 500;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Row 1: Header (Play/Pause, Time, Range Indicators, Mode Switcher, Live badge)
+              Row(
+                children: [
+              // Play/Pause button (compact 36x36)
+              BouncyPressable(
+                scaleDown: 0.90,
+                onTap: hasFrames ? () => notifier.togglePlay() : null,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: hasFrames
+                        ? (state.isPlaying
+                            ? const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFF2997FF), Color(0xFF0071E3)],
+                              )
+                            : LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.22),
+                                  Colors.white.withValues(alpha: 0.08),
+                                ],
+                              ))
+                        : null,
+                    color: hasFrames ? null : Colors.white10,
+                    border: Border.all(
+                      color: state.isPlaying
+                          ? const Color(0xFF60A5FA)
+                          : Colors.white.withValues(alpha: 0.28),
+                      width: 1.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: state.isPlaying
+                            ? const Color(0xFF007AFF).withValues(alpha: 0.55)
+                            : Colors.black.withValues(alpha: 0.22),
+                        blurRadius: state.isPlaying ? 10 : 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: state.isWaitingToPlay
+                      ? const Center(
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.0,
+                              color: Color(0xFF60A5FA),
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          state.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: hasFrames ? Colors.white : Colors.white30,
+                          size: 20,
+                        ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // Timestamp & Dynamic Context Badge
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        displayTime,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                    if (state.isWaitingToPlay) ...[
+                      const SizedBox(width: 6),
+                      CupertinoCrystalPill(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        backgroundColor: const Color(0xFF0084FF)
+                            .withValues(alpha: 0.18),
+                        borderColor: const Color(0xFF0084FF)
+                            .withValues(alpha: 0.5),
+                        borderRadius: 5,
+                        child: Text(
+                          '${(state.preloadProgress * 100).round()}%',
+                          style: const TextStyle(
+                            color: Color(0xFF90CAF9),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ] else if (offsetBadgeText.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      CupertinoCrystalPill(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
+                        backgroundColor: isPrediction
+                            ? const Color(0x33A855F7)
+                            : Colors.white.withValues(alpha: 0.1),
+                        borderColor: isPrediction
+                            ? const Color(0x80A855F7)
+                            : Colors.white24,
+                        glowColor: isPrediction
+                            ? const Color(0xFFA855F7)
+                            : null,
+                        borderRadius: 5,
+                        child: Text(
+                          offsetBadgeText,
+                          style: TextStyle(
+                            color: isPrediction
+                                ? const Color(0xFFD8B4FE)
+                                : Colors.white70,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              // Range indicators in landscape
+              if (hasPredictionFrames) ...[
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF0084FF),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    if (!isNarrow) ...[
+                      const SizedBox(width: 3),
+                      const Text(
+                        'Obs.',
+                        style: TextStyle(
+                          color: Color(0xFF90CAF9),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 5),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFA855F7),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    if (!isNarrow) ...[
+                      const SizedBox(width: 3),
+                      const Text(
+                        'Pred.',
+                        style: TextStyle(
+                          color: Color(0xFFC084FC),
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+
+              const Spacer(),
+
+              // Mode Switcher (Radar | Predicció) compact 28px
+              _buildRadarPredictionSwitcher(context, ref, isLandscape: true),
+              const SizedBox(width: 8),
+
+              // Right side: Dedicated "Ara" jump button when moved, or "En directe" live badge
+              if (hasFrames && !isAtNow && lastObsIdx != -1)
+                Tooltip(
+                  message: 'Tornar al moment actual',
+                  child: CupertinoCrystalPill(
+                    onTap: () {
+                      if (state.isPlaying) notifier.togglePlay(false);
+                      notifier.setIndex(lastObsIdx);
+                    },
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    backgroundColor: const Color(0xFF007AFF)
+                        .withValues(alpha: 0.22),
+                    borderColor: const Color(0xFF007AFF).withValues(alpha: 0.7),
+                    glowColor: const Color(0xFF007AFF),
+                    borderRadius: 16,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.replay_rounded,
+                          size: 12,
+                          color: Color(0xFF60A5FA),
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Ara',
+                          style: TextStyle(
+                            color: Color(0xFF90CAF9),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else if (isAtNow)
+                CupertinoCrystalPill(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  backgroundColor: const Color(0xFF007AFF)
+                      .withValues(alpha: 0.16),
+                  borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                  borderRadius: 16,
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _PulsingLiveDot(),
+                      SizedBox(width: 5),
+                      Text(
+                        'En directe',
+                        style: TextStyle(
+                          color: Color(0xFF90CAF9),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+
+          // Row 2: Full-width Slider Track with custom shape
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 4.5,
+              trackShape: PredictionSliderTrackShape(
+                splitFraction: splitFraction,
+                observationActiveColor: const Color(0xFF007AFF),
+                predictionActiveColor: const Color(0xFFA855F7),
+                observationInactiveColor: Colors.white.withValues(alpha: 0.16),
+                predictionInactiveColor: const Color(0x38A855F7),
+                dividerColor: Colors.white,
+              ),
+              thumbShape: LiquidCrystalThumbShape(
+                enabledThumbRadius: 9.5,
+                thumbColor: isPrediction ? const Color(0xFFE879F9) : Colors.white,
+              ),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+              activeTrackColor: const Color(0xFF007AFF),
+              inactiveTrackColor: Colors.white24,
+              thumbColor: isPrediction ? const Color(0xFFE879F9) : Colors.white,
+              overlayColor:
+                  (isPrediction
+                          ? const Color(0xFFA855F7)
+                          : const Color(0xFF007AFF))
+                      .withValues(alpha: 0.2),
+            ),
+            child: Slider(
+              value: hasFrames
+                  ? state.currentIndex.toDouble().clamp(
+                      0.0,
+                      (state.frames.length - 1).toDouble(),
+                    )
+                  : 0.0,
+              allowedInteraction: SliderInteraction.slideThumb,
+              min: 0.0,
+              max: hasFrames
+                  ? (state.frames.length - 1).toDouble()
+                  : (AppConstants.timelineLength - 1).toDouble(),
+              divisions: hasFrames && state.frames.length > 1
+                  ? state.frames.length - 1
+                  : null,
+              onChanged: hasFrames
+                  ? (val) {
+                      if (state.isPlaying) {
+                        notifier.togglePlay(false);
+                      }
+                      notifier.setIndex(val.round());
+                    }
+                  : null,
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -602,12 +933,12 @@ class TimelinePlayerControls extends ConsumerWidget {
       );
     }
 
-  Widget _buildRadarPredictionSwitcher(BuildContext context, WidgetRef ref) {
+  Widget _buildRadarPredictionSwitcher(BuildContext context, WidgetRef ref, {bool isLandscape = false}) {
     return Container(
-      height: 32,
+      height: isLandscape ? 28 : 32,
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.32),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(isLandscape ? 14 : 16),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.12),
           width: 0.8,
@@ -619,10 +950,13 @@ class TimelinePlayerControls extends ConsumerWidget {
         children: [
           // 1. Radar (active in this view)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            padding: EdgeInsets.symmetric(
+              horizontal: isLandscape ? 10 : 14,
+              vertical: isLandscape ? 2 : 4,
+            ),
             decoration: BoxDecoration(
               color: const Color(0xFF007AFF),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(isLandscape ? 12 : 14),
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xFF007AFF).withValues(alpha: 0.45),
@@ -631,20 +965,20 @@ class TimelinePlayerControls extends ConsumerWidget {
                 ),
               ],
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
                   CupertinoIcons.radiowaves_right,
-                  size: 13,
+                  size: isLandscape ? 11 : 13,
                   color: Colors.white,
                 ),
-                SizedBox(width: 5),
+                SizedBox(width: isLandscape ? 3 : 5),
                 Text(
                   'Radar',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 12,
+                    fontSize: isLandscape ? 11 : 12,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -674,25 +1008,28 @@ class TimelinePlayerControls extends ConsumerWidget {
               );
             },
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              padding: EdgeInsets.symmetric(
+                horizontal: isLandscape ? 10 : 14,
+                vertical: isLandscape ? 2 : 4,
+              ),
               decoration: BoxDecoration(
                 color: Colors.transparent,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(isLandscape ? 12 : 14),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     CupertinoIcons.cloud_sun_fill,
-                    size: 13,
+                    size: isLandscape ? 11 : 13,
                     color: Colors.white.withValues(alpha: 0.70),
                   ),
-                  const SizedBox(width: 5),
+                  SizedBox(width: isLandscape ? 3 : 5),
                   Text(
                     'Predicció',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.75),
-                      fontSize: 12,
+                      fontSize: isLandscape ? 11 : 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -824,7 +1161,9 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
 
     final initialTimeline = ref.read(timelineProvider);
     final hasPrediction = initialTimeline.frames.any((f) => f.isPrediction);
-    _measuredTimelineDockHeight = hasPrediction ? 176.0 : 160.0;
+    _measuredTimelineDockHeight = widget.useLateralLayout
+        ? 78.0
+        : (hasPrediction ? 176.0 : 160.0);
     _measuredHasPredictionFrames = null;
 
     // Preserve open state if mounted with active precipitation point
@@ -1084,7 +1423,9 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     final hasError = state.errorMessage != null;
 
     return SingleChildScrollView(
-      physics: const NeverScrollableScrollPhysics(),
+      physics: widget.useLateralLayout
+          ? const BouncingScrollPhysics()
+          : const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1110,7 +1451,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                       const SizedBox(height: 4),
                       if (state.result!.series.isNotEmpty) ...[
                         SizedBox(
-                          height: 54,
+                          height: widget.useLateralLayout ? 42 : 54,
                           child: PrecipLineChart(series: state.result!.series),
                         ),
                         const SizedBox(height: 3),
@@ -1244,10 +1585,11 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     });
 
     final mq = MediaQuery.of(context);
-    final collapsedMarginLeft = widget.useLateralLayout ? 92.0 : 14.0;
+    final collapsedMarginLeft = widget.useLateralLayout ? 80.0 : 14.0;
     final collapsedMarginRight =
         (widget.useLateralLayout && widget.isLayerPanelOpen) ? 370.0 : 14.0;
-    final collapsedMarginBottom = 12.0 + mq.padding.bottom;
+    final collapsedMarginBottom =
+        (widget.useLateralLayout ? 8.0 : 12.0) + mq.padding.bottom;
 
     final isModalVisible = hasActivePrecip || _entranceController.value > 0.001;
 
@@ -1275,8 +1617,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
 
             final hasChart = effectiveState.result != null &&
                 effectiveState.result!.series.isNotEmpty;
-            final targetLoadedHeight = hasChart ? 215.0 : 135.0;
-            const loadingHeight = 120.0;
+            final targetLoadedHeight = widget.useLateralLayout
+                ? (hasChart ? 165.0 : 110.0)
+                : (hasChart ? 215.0 : 135.0);
+            final loadingHeight = widget.useLateralLayout ? 85.0 : 120.0;
 
             final heightT = const Cubic(0.16, 1.0, 0.3, 1.0)
                 .transform(_heightController.value);
@@ -1287,10 +1631,14 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
 
             final bool measurementMatchesPrediction =
                 _measuredHasPredictionFrames == timelineConfig.hasPredictionFrames;
-            final dockHeight = (measurementMatchesPrediction &&
-                    _measuredTimelineDockHeight > 100.0)
-                ? _measuredTimelineDockHeight
+            final defaultDockHeight = widget.useLateralLayout
+                ? 78.0
                 : (timelineConfig.hasPredictionFrames ? 176.0 : 160.0);
+            final minValidHeight = widget.useLateralLayout ? 50.0 : 100.0;
+            final dockHeight = (measurementMatchesPrediction &&
+                    _measuredTimelineDockHeight > minValidHeight)
+                ? _measuredTimelineDockHeight
+                : defaultDockHeight;
             final combinedHeight = dockHeight + modalHeight;
 
             final collapsedTop = (totalHeight -
@@ -1337,7 +1685,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxWidth: widget.useLateralLayout && t < 0.5
-                            ? 640
+                            ? 680
                             : double.infinity,
                       ),
                       child: CupertinoGlassContainer(
@@ -1412,8 +1760,15 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                   ignoring: t > 0.05,
                                   child: Container(
                                     key: _timelineDockKey,
-                                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                                    child: const TimelinePlayerControls(),
+                                    padding: EdgeInsets.fromLTRB(
+                                      14,
+                                      widget.useLateralLayout ? 6 : 12,
+                                      14,
+                                      widget.useLateralLayout ? 6 : 10,
+                                    ),
+                                    child: TimelinePlayerControls(
+                                      isLandscape: widget.useLateralLayout,
+                                    ),
                                   ),
                                 ),
                               ),
