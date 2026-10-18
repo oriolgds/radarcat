@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -545,27 +546,68 @@ class _GeneralForecastScreenState extends ConsumerState<GeneralForecastScreen> {
                   ),
                 ],
               ),
-              // Period Toggle (Matí / Tarda)
-              Container(
-                height: 28,
-                decoration: BoxDecoration(
-                  color: Colors.black26,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: Colors.white12,
-                    width: 0.8,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Period Toggle (Matí / Tarda)
+                  Container(
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: Colors.black26,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: Colors.white12,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        _buildPeriodPill('Matí', isMati, () {
+                          ref.read(selectedGeneralPeriodProvider.notifier).state = 0;
+                        }),
+                        _buildPeriodPill('Tarda', !isMati, () {
+                          ref.read(selectedGeneralPeriodProvider.notifier).state = 1;
+                        }),
+                      ],
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    _buildPeriodPill('Matí', isMati, () {
-                      ref.read(selectedGeneralPeriodProvider.notifier).state = 0;
-                    }),
-                    _buildPeriodPill('Tarda', !isMati, () {
-                      ref.read(selectedGeneralPeriodProvider.notifier).state = 1;
-                    }),
-                  ],
-                ),
+                  const SizedBox(width: 6),
+                  // Recenter to Full Catalonia
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      _miniMapController.fitCamera(
+                        CameraFit.bounds(
+                          bounds: LatLngBounds(
+                            const LatLng(40.48, 0.12),
+                            const LatLng(42.90, 3.35),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: const Icon(
+                        CupertinoIcons.arrow_counterclockwise,
+                        size: 13,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -575,15 +617,23 @@ class _GeneralForecastScreenState extends ConsumerState<GeneralForecastScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
-              height: 220,
+              height: 290,
               child: FlutterMap(
                 mapController: _miniMapController,
-                options: const MapOptions(
-                  initialCenter: LatLng(41.72, 1.80),
-                  initialZoom: 7.3,
-                  minZoom: 6.5,
+                options: MapOptions(
+                  initialCameraFit: CameraFit.bounds(
+                    bounds: LatLngBounds(
+                      const LatLng(40.48, 0.12),
+                      const LatLng(42.90, 3.35),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                  ),
+                  minZoom: 5.8,
                   maxZoom: 9.5,
-                  interactionOptions: InteractionOptions(
+                  interactionOptions: const InteractionOptions(
                     flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
                   ),
                 ),

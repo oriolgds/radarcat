@@ -599,27 +599,22 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
 
               const Spacer(),
 
-              // Timeframe / Real data badge
-              CupertinoCrystalPill(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                borderRadius: 7,
-                backgroundColor: state.isRealStationData
-                    ? const Color(0xFF007AFF).withValues(alpha: 0.18)
-                    : Colors.white.withValues(alpha: 0.08),
-                borderColor: state.isRealStationData
-                    ? const Color(0xFF007AFF).withValues(alpha: 0.45)
-                    : Colors.white.withValues(alpha: 0.16),
-                child: Text(
-                  state.isRealStationData
-                      ? 'Dades reals XEMA'
-                      : 'Última hora${res.incomplete == true ? ' · parcial' : ''}',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: state.isRealStationData ? const Color(0xFF90CAF9) : Colors.white60,
+              // Timeframe badge (for radar estimations)
+              if (!state.isRealStationData)
+                CupertinoCrystalPill(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  borderRadius: 7,
+                  backgroundColor: Colors.white.withValues(alpha: 0.08),
+                  borderColor: Colors.white.withValues(alpha: 0.16),
+                  child: Text(
+                    'Última hora${res.incomplete == true ? ' · parcial' : ''}',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white60,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 8),
