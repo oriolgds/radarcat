@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -7,7 +8,6 @@ import 'package:latlong2/latlong.dart';
 
 import '../../core/utils/geo_math.dart';
 import '../../core/utils/weather_symbol_helper.dart';
-import '../../data/datasources/database/app_database.dart';
 import '../../data/datasources/meteocat_municipalities_static_data.dart';
 import '../../domain/entities/forecast_entities.dart';
 import 'package:geolocator/geolocator.dart';
@@ -239,7 +239,7 @@ class _MunicipalForecastScreenState
               bottom: false,
               child: Column(
                 children: [
-                  _buildNavBar(isFavorited, favList),
+                  _buildNavBar(isFavorited),
                   // Search panel (animated)
                   FadeTransition(
                     opacity: _searchFade,
@@ -248,9 +248,6 @@ class _MunicipalForecastScreenState
                       child: _buildSearchPanel(),
                     ),
                   ),
-                  // Favourites strip only when not searching
-                  if (!_isSearching && favList.isNotEmpty)
-                    _buildFavouritesStrip(favList),
                   // Forecast body
                   Expanded(
                     child: forecastAsync.when(
@@ -282,7 +279,7 @@ class _MunicipalForecastScreenState
   // ═══════════════════════════════════════════════════════════════════════════
   //  NAV BAR
   // ═══════════════════════════════════════════════════════════════════════════
-  Widget _buildNavBar(bool isFavorited, List<FavoriteLocation> favList) {
+  Widget _buildNavBar(bool isFavorited) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       child: Row(
@@ -323,21 +320,13 @@ class _MunicipalForecastScreenState
             ),
           ),
           const SizedBox(width: 8),
-          // Star button
+          // Star button: opens favorites selector modal
           _CircleIconBtn(
             icon: isFavorited ? CupertinoIcons.star_fill : CupertinoIcons.star,
             iconColor: isFavorited ? _kAmber : Colors.white70,
             tintColor: isFavorited ? const Color(0x35FFCC00) : null,
             rimColor: isFavorited ? const Color(0xAAFFCC00) : null,
-            onTap: () async {
-              HapticFeedback.lightImpact();
-              await ref.read(favoritesControllerProvider).toggleFavorite(
-                name: _displayName,
-                displayName: _displayName,
-                latitude: _activeLat,
-                longitude: _activeLon,
-              );
-            },
+            onTap: _showFavoritesModal,
           ),
           const SizedBox(width: 8),
           // Search button
@@ -352,76 +341,28 @@ class _MunicipalForecastScreenState
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  //  FAVOURITES STRIP  — pill-style with SF Symbols location icon
-  // ═══════════════════════════════════════════════════════════════════════════
-  Widget _buildFavouritesStrip(List<FavoriteLocation> favList) {
-    return SizedBox(
-      height: 36,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: favList.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 7),
-        itemBuilder: (context, idx) {
-          final fav = favList[idx];
-          final isActive = fav.name.toLowerCase() == _displayName.toLowerCase();
-          return BouncyPressable(
-            scaleDown: 0.93,
-            onTap: () {
-              final mun = MeteocatMunicipalitiesStaticData.findNearest(
-                fav.latitude, fav.longitude,
-              );
-              _switchMunicipality(mun);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 0),
-              decoration: BoxDecoration(
-                color: isActive
-                    ? _kBlue.withValues(alpha: 0.85)
-                    : Colors.white.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: isActive
-                      ? _kBlue.withValues(alpha: 0.0)
-                      : Colors.white.withValues(alpha: 0.12),
-                  width: 0.8,
-                ),
-                boxShadow: isActive
-                    ? [
-                        BoxShadow(
-                          color: _kBlue.withValues(alpha: 0.40),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    CupertinoIcons.location_fill,
-                    size: 10,
-                    color: isActive ? Colors.white : Colors.white38,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    fav.name,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      color: isActive ? Colors.white : Colors.white70,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
+  void _showFavoritesModal() {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (sheetContext) => _FavoritesModalSheet(
+        currentCode: _activeCode,
+        currentName: _displayName,
+        currentComarca: _displayComarca,
+        currentLat: _activeLat,
+        currentLon: _activeLon,
+        onSelectMunicipality: (mun) {
+          Navigator.of(sheetContext).pop();
+          _switchMunicipality(mun);
+        },
+        onOpenSearch: () {
+          Navigator.of(sheetContext).pop();
+          if (!_isSearching) {
+            _toggleSearch();
+          }
         },
       ),
     );
@@ -627,6 +568,17 @@ class _MunicipalForecastScreenState
     final todayDaily =
         forecast.daily.isNotEmpty ? forecast.daily.first : null;
 
+    final nearest = GeoMath.findNearestStation(LatLng(_activeLat, _activeLon));
+    final stationDetailsAsync = nearest != null
+        ? ref.watch(xemaStationDetailsProvider(nearest.station.code))
+        : null;
+    final stationDetails = stationDetailsAsync?.value;
+    final lastPeriod = stationDetails?.periods.isNotEmpty == true
+        ? stationDetails!.periods.last
+        : null;
+    final liveHumidity =
+        lastPeriod?.humidity ?? stationDetails?.summary.avgHumidity;
+
     final nowH = DateTime.now().hour;
     final futureHourly = forecast.hourly.where((h) {
       return h.isTomorrow ? true : h.hour >= nowH;
@@ -643,7 +595,12 @@ class _MunicipalForecastScreenState
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
         physics: const BouncingScrollPhysics(),
         children: [
-          _buildHeroCard(currentHour, currentTemp, todayDaily),
+          _buildHeroCard(
+            currentHour,
+            currentTemp,
+            todayDaily,
+            humidity: liveHumidity,
+          ),
           const SizedBox(height: 12),
           if (effectiveHourly.isNotEmpty) ...[
             _buildHourlyScroller(effectiveHourly),
@@ -660,19 +617,57 @@ class _MunicipalForecastScreenState
     );
   }
 
+  static String _degreesToCardinal(int degrees) {
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+    final index = ((degrees + 22.5) % 360 ~/ 45);
+    return directions[index];
+  }
+
+  static double _calculateFeelsLike(double tempC, double windKmh, double? humidity) {
+    if (tempC <= 10.0 && windKmh >= 4.8) {
+      final v016 = pow(windKmh, 0.16);
+      return 13.12 + 0.6215 * tempC - 11.37 * v016 + 0.3965 * tempC * v016;
+    } else if (tempC >= 20.0 && humidity != null) {
+      final h = humidity / 100.0;
+      final e = 6.105 * exp((17.27 * tempC) / (237.7 + tempC)) * h;
+      return tempC + 0.33 * e - 0.70 * (windKmh / 3.6) - 4.0;
+    }
+    return tempC - (windKmh > 10.0 ? (windKmh - 10.0) * 0.08 : 0.0);
+  }
+
   // ═══════════════════════════════════════════════════════════════════════════
   //  HERO CARD
   // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildHeroCard(
     MunicipalHourlyForecast? h,
     double temp,
-    MunicipalDailyForecast? today,
-  ) {
+    MunicipalDailyForecast? today, {
+    double? humidity,
+  }) {
     final iconUrl = h?.skyIconUrl ?? today?.skyIconUrl;
     final condition = h?.skyCondition ??
         (today != null
             ? 'Màx. ${today.maxTemp}° · Mín. ${today.minTemp}°'
             : 'Previsió oficial Meteocat');
+
+    final windSpeed = h?.windSpeedKmH ?? 0.0;
+    final feelsLike = _calculateFeelsLike(temp, windSpeed, humidity);
+    final windDirection = h?.windDirectionDegrees != null
+        ? ' ${_degreesToCardinal(h!.windDirectionDegrees!)}'
+        : '';
+    final windLabel = 'Vent$windDirection';
+    final windValue = '${windSpeed.round()} km/h';
+
+    final precipValue = '${(h?.precipitationMm ?? 0.0).toStringAsFixed(1)} mm';
+    final precipProb = today?.precipProbability != null
+        ? '${today!.precipProbability}%'
+        : ((h?.precipitationMm ?? 0.0) > 0 ? '> 80%' : '0%');
+
+    final hasHumidity = humidity != null;
+    final fourthValue = hasHumidity ? '${humidity.round()}%' : '${feelsLike.round()}°';
+    final fourthLabel = hasHumidity ? 'Humitat' : 'Sensació';
+    final fourthIcon = hasHumidity ? CupertinoIcons.gauge : CupertinoIcons.thermometer;
+    final fourthColor = hasHumidity ? const Color(0xFF34D399) : const Color(0xFFFF9F0A);
 
     return CupertinoGlassContainer(
       borderRadius: 28,
@@ -722,7 +717,7 @@ class _MunicipalForecastScreenState
                     if (today != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'Màx. ${today.maxTemp}°  Mín. ${today.minTemp}°  · ${today.precipProbability}% pluja',
+                        'Màx. ${today.maxTemp}°  Mín. ${today.minTemp}°  ·  Sensació ${feelsLike.round()}°',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.50),
                           fontSize: 13,
@@ -738,33 +733,39 @@ class _MunicipalForecastScreenState
                 _WeatherIcon(url: WeatherSymbolHelper.getEstatCelUrl(iconUrl), size: 72),
             ],
           ),
-          // ── Wind / precip row ─────────────────────────────────────────
-          if (h?.windSpeedKmH != null || (h?.precipitationMm ?? 0) > 0) ...[
-            const SizedBox(height: 16),
-            _HairlineDivider(),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (h?.windSpeedKmH != null) ...[
-                  _HeroMetric(
-                    icon: CupertinoIcons.wind,
-                    value: '${h!.windSpeedKmH!.round()} km/h',
-                    label: 'Vent',
-                    color: _kCyan,
-                  ),
-                  const SizedBox(width: 20),
-                ],
-                if ((h?.precipitationMm ?? 0) > 0)
-                  _HeroMetric(
-                    icon: CupertinoIcons.drop_fill,
-                    value: '${h!.precipitationMm!.toStringAsFixed(1)} mm',
-                    label: 'Precipitació',
-                    color: const Color(0xFF60A5FA),
-                  ),
-              ],
-            ),
-          ],
+          // ── 4 Hero Metrics Row ─────────────────────────────────────────
+          const SizedBox(height: 16),
+          _HairlineDivider(),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _HeroMetric(
+                icon: CupertinoIcons.wind,
+                value: windValue,
+                label: windLabel,
+                color: _kCyan,
+              ),
+              _HeroMetric(
+                icon: CupertinoIcons.drop_fill,
+                value: precipValue,
+                label: 'Precipitació',
+                color: const Color(0xFF60A5FA),
+              ),
+              _HeroMetric(
+                icon: CupertinoIcons.umbrella_fill,
+                value: precipProb,
+                label: 'Prob. pluja',
+                color: const Color(0xFFA78BFA),
+              ),
+              _HeroMetric(
+                icon: fourthIcon,
+                value: fourthValue,
+                label: fourthLabel,
+                color: fourthColor,
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -1106,6 +1107,8 @@ class _CircleIconBtn extends StatelessWidget {
   final Color? tintColor;
   final Color? rimColor;
   final VoidCallback? onTap;
+  final double size;
+  final double iconSize;
 
   const _CircleIconBtn({
     required this.icon,
@@ -1113,6 +1116,8 @@ class _CircleIconBtn extends StatelessWidget {
     this.tintColor,
     this.rimColor,
     this.onTap,
+    this.size = 40,
+    this.iconSize = 18,
   });
 
   @override
@@ -1120,7 +1125,7 @@ class _CircleIconBtn extends StatelessWidget {
     return BouncyPressable(
       onTap: onTap,
       child: Container(
-        width: 40, height: 40,
+        width: size, height: size,
         decoration: BoxDecoration(
           color: tintColor ?? Colors.white.withValues(alpha: 0.08),
           shape: BoxShape.circle,
@@ -1129,7 +1134,7 @@ class _CircleIconBtn extends StatelessWidget {
             width: 0.8,
           ),
         ),
-        child: Icon(icon, color: iconColor ?? Colors.white, size: 18),
+        child: Icon(icon, color: iconColor ?? Colors.white, size: iconSize),
       ),
     );
   }
@@ -1153,21 +1158,31 @@ class _HeroMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Icon(icon, color: color, size: 14),
-        const SizedBox(width: 5),
+        const SizedBox(width: 4.5),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(value,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                )),
-            Text(label,
-                style: const TextStyle(color: Colors.white30, fontSize: 10.5)),
+            Text(
+              value,
+              style: TextStyle(
+                color: color,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.40),
+                fontSize: 10.0,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
       ],
@@ -1525,3 +1540,641 @@ class _WeatherIcon extends StatelessWidget {
     );
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  FAVORITES SELECTOR MODAL SHEET
+// ═══════════════════════════════════════════════════════════════════════════
+
+class _FavoritesModalSheet extends ConsumerWidget {
+  final String currentCode;
+  final String currentName;
+  final String? currentComarca;
+  final double currentLat;
+  final double currentLon;
+  final ValueChanged<MeteocatMunicipality> onSelectMunicipality;
+  final VoidCallback onOpenSearch;
+
+  const _FavoritesModalSheet({
+    required this.currentCode,
+    required this.currentName,
+    required this.currentComarca,
+    required this.currentLat,
+    required this.currentLon,
+    required this.onSelectMunicipality,
+    required this.onOpenSearch,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mediaQuery = MediaQuery.of(context);
+    final favoritesAsync = ref.watch(favoritesStreamProvider);
+    final favList = favoritesAsync.value ?? const [];
+    final userPos = ref.watch(userPositionStreamProvider).value;
+
+    final currentFavIndex = favList.indexWhere((f) {
+      final n   = f.name.toLowerCase();
+      final dn  = f.displayName.toLowerCase();
+      final tgt = currentName.toLowerCase();
+      return n == tgt || dn.contains(tgt) || tgt.contains(dn);
+    });
+    final isFavorited = currentFavIndex != -1;
+    final currentFav = isFavorited ? favList[currentFavIndex] : null;
+
+    final panelWidth = min(mediaQuery.size.width, 500.0);
+    final maxHeight = mediaQuery.size.height * 0.82;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: panelWidth,
+          maxHeight: maxHeight,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xF2121A26),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border(
+              top: BorderSide(
+                color: Colors.white.withValues(alpha: 0.28),
+                width: 1.0,
+              ),
+              left: BorderSide(
+                color: Colors.white.withValues(alpha: 0.12),
+                width: 0.8,
+              ),
+              right: BorderSide(
+                color: Colors.white.withValues(alpha: 0.12),
+                width: 0.8,
+              ),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.55),
+                blurRadius: 35,
+                offset: const Offset(0, -8),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Top grab handle
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 10, bottom: 8),
+                    width: 38,
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.30),
+                      borderRadius: BorderRadius.circular(2.25),
+                    ),
+                  ),
+                ),
+
+                // Modal Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: _kAmber.withValues(alpha: 0.18),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _kAmber.withValues(alpha: 0.40),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: const Icon(
+                          CupertinoIcons.star_fill,
+                          size: 16,
+                          color: _kAmber,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Municipis preferits',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                      ),
+                      _CircleIconBtn(
+                        icon: CupertinoIcons.xmark,
+                        size: 30,
+                        iconSize: 14,
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Active Municipality Card
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isFavorited
+                            ? _kAmber.withValues(alpha: 0.35)
+                            : Colors.white.withValues(alpha: 0.12),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: isFavorited
+                                ? _kAmber.withValues(alpha: 0.18)
+                                : _kBlue.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(
+                              color: isFavorited
+                                  ? _kAmber.withValues(alpha: 0.45)
+                                  : _kBlue.withValues(alpha: 0.40),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Icon(
+                            isFavorited
+                                ? CupertinoIcons.star_fill
+                                : CupertinoIcons.location_solid,
+                            size: 18,
+                            color: isFavorited ? _kAmber : _kCyan,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      currentName,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.3,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _kBlue.withValues(alpha: 0.30),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: const Text(
+                                      'Actual',
+                                      style: TextStyle(
+                                        color: _kCyan,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (currentComarca != null)
+                                Text(
+                                  currentComarca!,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.45),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        BouncyPressable(
+                          scaleDown: 0.93,
+                          onTap: () async {
+                            HapticFeedback.lightImpact();
+                            if (isFavorited && currentFav != null) {
+                              await ref
+                                  .read(favoritesControllerProvider)
+                                  .removeFavorite(currentFav.id);
+                            } else {
+                              await ref
+                                  .read(favoritesControllerProvider)
+                                  .addFavorite(
+                                    name: currentName,
+                                    displayName: currentComarca != null
+                                        ? '$currentName ($currentComarca)'
+                                        : currentName,
+                                    latitude: currentLat,
+                                    longitude: currentLon,
+                                  );
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isFavorited
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : _kAmber.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isFavorited
+                                    ? Colors.white.withValues(alpha: 0.18)
+                                    : _kAmber.withValues(alpha: 0.65),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isFavorited
+                                      ? CupertinoIcons.star_slash
+                                      : CupertinoIcons.star_fill,
+                                  size: 13,
+                                  color: isFavorited
+                                      ? Colors.white60
+                                      : _kAmber,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  isFavorited ? 'Treure' : 'Afegir',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isFavorited
+                                        ? Colors.white70
+                                        : _kAmber,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Quick Navigation Actions (Ubicació actual & Cercar)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  child: Row(
+                    children: [
+                      // Ubicació actual
+                      Expanded(
+                        child: BouncyPressable(
+                          scaleDown: 0.95,
+                          onTap: () async {
+                            HapticFeedback.selectionClick();
+                            if (userPos != null) {
+                              final nearest =
+                                  MeteocatMunicipalitiesStaticData.findNearest(
+                                userPos.latitude,
+                                userPos.longitude,
+                              );
+                              onSelectMunicipality(nearest);
+                            } else {
+                              try {
+                                final pos =
+                                    await Geolocator.getCurrentPosition(
+                                  locationSettings: const LocationSettings(
+                                    accuracy: LocationAccuracy.medium,
+                                  ),
+                                );
+                                final nearest =
+                                    MeteocatMunicipalitiesStaticData
+                                        .findNearest(
+                                  pos.latitude,
+                                  pos.longitude,
+                                );
+                                onSelectMunicipality(nearest);
+                              } catch (_) {}
+                            }
+                          },
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _kBlue.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _kBlue.withValues(alpha: 0.35),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.location_fill,
+                                  size: 13,
+                                  color: _kCyan,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Ubicació actual',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Cercar municipi
+                      Expanded(
+                        child: BouncyPressable(
+                          scaleDown: 0.95,
+                          onTap: onOpenSearch,
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.search,
+                                  size: 13,
+                                  color: Colors.white70,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Cercar municipi',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Saved Favorites Section Header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
+                  child: Row(
+                    children: [
+                      Text(
+                        'PREFERITS GUARDATS (${favList.length})',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.45),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Saved Favorites List or Empty State
+                Expanded(
+                  child: favList.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.05),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white
+                                          .withValues(alpha: 0.12),
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    CupertinoIcons.star,
+                                    size: 26,
+                                    color: Colors.white.withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Cap municipi a preferits',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  'Afegeix els teus municipis preferits per saltar i consultar la seva predicció fàcilment.',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.40),
+                                    fontSize: 12.5,
+                                    height: 1.3,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: favList.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 7),
+                          itemBuilder: (context, idx) {
+                            final fav = favList[idx];
+                            final isThisActive = fav.name.toLowerCase() ==
+                                    currentName.toLowerCase() ||
+                                fav.displayName
+                                    .toLowerCase()
+                                    .contains(currentName.toLowerCase());
+
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: isThisActive
+                                    ? _kBlue.withValues(alpha: 0.18)
+                                    : Colors.white.withValues(alpha: 0.05),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isThisActive
+                                      ? _kBlue.withValues(alpha: 0.50)
+                                      : Colors.white.withValues(alpha: 0.09),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    final mun = MeteocatMunicipalitiesStaticData
+                                        .findNearest(
+                                      fav.latitude,
+                                      fav.longitude,
+                                    );
+                                    onSelectMunicipality(mun);
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          isThisActive
+                                              ? CupertinoIcons.location_fill
+                                              : CupertinoIcons.star_fill,
+                                          size: 15,
+                                          color: isThisActive
+                                              ? _kCyan
+                                              : _kAmber,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                fav.name,
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14.5,
+                                                  fontWeight: isThisActive
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w600,
+                                                ),
+                                              ),
+                                              if (fav.displayName != fav.name)
+                                                Text(
+                                                  fav.displayName,
+                                                  style: TextStyle(
+                                                    color: Colors.white
+                                                        .withValues(alpha: 0.40),
+                                                    fontSize: 11.5,
+                                                  ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (isThisActive) ...[
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 7,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: _kBlue
+                                                  .withValues(alpha: 0.35),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: const Text(
+                                              'Actiu',
+                                              style: TextStyle(
+                                                color: _kCyan,
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                        ],
+                                        // Delete favorite button
+                                        BouncyPressable(
+                                          scaleDown: 0.88,
+                                          onTap: () async {
+                                            HapticFeedback.lightImpact();
+                                            await ref
+                                                .read(favoritesControllerProvider)
+                                                .removeFavorite(fav.id);
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.all(6),
+                                            decoration: BoxDecoration(
+                                              color: Colors.transparent,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Icon(
+                                              CupertinoIcons.trash,
+                                              size: 15,
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.35),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
