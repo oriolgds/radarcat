@@ -610,6 +610,7 @@ class _MunicipalForecastScreenState
     final skyMarkers = periodData.sky;
 
     return CupertinoGlassContainer(
+      enableBlur: false,
       borderRadius: 22,
       blurSigma: 18,
       backgroundColor: const Color(0x2E18253A),
@@ -801,6 +802,7 @@ class _MunicipalForecastScreenState
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: CupertinoGlassContainer(
+              enableBlur: false,
               borderRadius: 20,
               blurSigma: 16,
               backgroundColor: const Color(0x2E18253A),
@@ -860,6 +862,7 @@ class _MunicipalForecastScreenState
     ];
 
     return CupertinoGlassContainer(
+      enableBlur: false,
       borderRadius: 20,
       blurSigma: 16,
       backgroundColor: const Color(0x2E18253A),

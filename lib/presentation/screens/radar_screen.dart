@@ -83,54 +83,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
 
   void _showNotice(String msg) {
     if (!mounted) return;
-    final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
-    final isWide = MediaQuery.of(context).size.width >= 720;
-    final useLateralLayout = isLandscape || isWide;
-
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        content: Center(
-          child: CupertinoGlassContainer(
-            borderRadius: 20,
-            blurSigma: 20,
-            backgroundGradient: kAppleCardBackgroundGradient,
-            borderGradient: kAppleCardBorderGradient,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  CupertinoIcons.info_circle_fill,
-                  size: 18,
-                  color: Color(0xFF60A5FA),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    msg,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        margin: EdgeInsets.only(
-          bottom: useLateralLayout ? 94.0 : 185.0,
-          left: useLateralLayout ? 80.0 : 20.0,
-          right: 20.0,
-        ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
+    showGlassSnackBar(
+      context,
+      msg,
+      icon: CupertinoIcons.info_circle_fill,
+      iconColor: const Color(0xFF60A5FA),
     );
   }
 

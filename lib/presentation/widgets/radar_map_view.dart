@@ -15,14 +15,18 @@ import '../../data/datasources/meteocat_tile_provider.dart';
 import '../../data/models/geojson_layer_data.dart';
 import '../../data/models/radar_frame.dart';
 import '../../domain/entities/app_entities.dart';
+import '../../domain/entities/xdde_lightning.dart';
 import '../providers/favorites_providers.dart';
+import '../providers/forecast_providers.dart';
 import '../providers/layers_providers.dart';
+import '../providers/lightning_providers.dart';
 import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
 import '../providers/satellite_providers.dart';
 import '../providers/search_providers.dart';
 import '../providers/xema_providers.dart';
+import 'cupertino_glass.dart';
 
 class RadarMapView extends ConsumerStatefulWidget {
   final MapController mapController;
@@ -66,38 +70,12 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
         onTap: (tapPosition, point) {
           if (!GeoMath.isInsideCatalunya(point)) {
             HapticFeedback.selectionClick();
-            final isLandscape =
-                MediaQuery.of(context).orientation == Orientation.landscape;
-            final isWide = MediaQuery.of(context).size.width >= 720;
-            final useLateralLayout = isLandscape || isWide;
-
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                backgroundColor: const Color(0xF218202A),
-                content: const Text(
-                  'Només hi ha dades disponibles per a punts de Catalunya.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                margin: EdgeInsets.only(
-                  bottom: useLateralLayout ? 94.0 : 185.0,
-                  left: useLateralLayout ? 80.0 : 20.0,
-                  right: 20.0,
-                ),
-                duration: const Duration(seconds: 2),
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(
-                    color: Colors.white24,
-                    width: 0.8,
-                  ),
-                ),
-              ),
+            showGlassSnackBar(
+              context,
+              'Només hi ha dades disponibles per a punts de Catalunya.',
+              icon: CupertinoIcons.exclamationmark_triangle_fill,
+              iconColor: const Color(0xFFFF9500),
+              duration: const Duration(seconds: 2),
             );
             return;
           }
@@ -120,11 +98,17 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
         // 5. ICGC Comarques Polygons (isolated, memoized)
         const _ComarquesLayerWidget(),
 
+        // 5.5 SMP Weather Hazard Warning Polygons (isolated, memoized)
+        const _SmpWarningsOverlayWidget(),
+
         // 6. Comarques Centroid Text Labels (only shown when zoomed in)
         _ComarquesLabelsWidget(currentZoom: _currentZoom),
 
-        // 7. Meteocat XEMA Weather Stations Layer
-        const _XemaStationsLayerWidget(),
+        // 6.5 XDDE Real-time Lightning Strikes Layer
+        const _LightningLayerWidget(),
+
+        // 7. Meteocat XEMA Weather Stations Layer (with LOD optimization for zoom < 9.5)
+        _XemaStationsLayerWidget(currentZoom: _currentZoom),
 
         // 8. Favorite & Search Markers
         const _SearchAndFavoritesMarkersWidget(),
@@ -317,6 +301,130 @@ class _ComarquesLayerWidgetState extends ConsumerState<_ComarquesLayerWidget> {
   }
 }
 
+class _SmpWarningsOverlayWidget extends ConsumerStatefulWidget {
+  const _SmpWarningsOverlayWidget();
+
+  @override
+  ConsumerState<_SmpWarningsOverlayWidget> createState() =>
+      _SmpWarningsOverlayWidgetState();
+}
+
+class _SmpWarningsOverlayWidgetState
+    extends ConsumerState<_SmpWarningsOverlayWidget> {
+  GeoJsonLayerData? _lastComarques;
+  List<dynamic>? _lastAlerts;
+  List<Polygon>? _cachedPolygons;
+
+  @override
+  Widget build(BuildContext context) {
+    final showSmpWarnings = ref.watch(
+      layerSettingsProvider.select((s) => s.showSmpWarnings),
+    );
+    if (!showSmpWarnings) return const SizedBox.shrink();
+
+    final comarquesAsync = ref.watch(comarquesDataProvider);
+    final generalForecastAsync = ref.watch(generalForecastProvider);
+
+    return RepaintBoundary(
+      child: comarquesAsync.maybeWhen(
+        data: (comarquesData) {
+          return generalForecastAsync.maybeWhen(
+            data: (forecasts) {
+              if (forecasts.isEmpty) return const SizedBox.shrink();
+              final todayForecast = forecasts.first;
+              final activeAlerts =
+                  todayForecast.alerts.where((a) => a.isCurrentlyActive).toList();
+              if (activeAlerts.isEmpty) return const SizedBox.shrink();
+
+              // Check if we can reuse cached polygons
+              if (_cachedPolygons == null ||
+                  _lastComarques != comarquesData ||
+                  !_areAlertsEqual(_lastAlerts, activeAlerts)) {
+                _lastComarques = comarquesData;
+                _lastAlerts = activeAlerts;
+
+                final Map<int, double> comarcaMaxDanger = {};
+                for (final alert in activeAlerts) {
+                  for (final aff in alert.affectations) {
+                    if (aff.comarcaId > 0 && aff.dangerLevel > 0) {
+                      final current = comarcaMaxDanger[aff.comarcaId] ?? 0.0;
+                      if (aff.dangerLevel > current) {
+                        comarcaMaxDanger[aff.comarcaId] = aff.dangerLevel;
+                      }
+                    }
+                  }
+                }
+
+                if (comarcaMaxDanger.isEmpty) {
+                  _cachedPolygons = const [];
+                } else {
+                  final polygons = <Polygon>[];
+                  for (final feature in comarquesData.features) {
+                    final cid = feature.comarcaId;
+                    if (cid == null || !comarcaMaxDanger.containsKey(cid)) {
+                      continue;
+                    }
+                    final danger = comarcaMaxDanger[cid]!;
+                    final Color fillColor;
+                    final Color borderColor;
+
+                    if (danger >= 5) {
+                      // Molt Alt (Red)
+                      fillColor = const Color(0x44FF3B30);
+                      borderColor = const Color(0xCCFF453A);
+                    } else if (danger >= 3) {
+                      // Alt (Orange)
+                      fillColor = const Color(0x3FFF9500);
+                      borderColor = const Color(0xCCFF9F0A);
+                    } else {
+                      // Moderat (Yellow)
+                      fillColor = const Color(0x38FFCC00);
+                      borderColor = const Color(0xCCFFD60A);
+                    }
+
+                    for (final ring in feature.rings) {
+                      polygons.add(
+                        Polygon(
+                          points: ring.points,
+                          color: fillColor,
+                          borderColor: borderColor,
+                          borderStrokeWidth: 1.8,
+                        ),
+                      );
+                    }
+                  }
+                  _cachedPolygons = polygons;
+                }
+              }
+
+              if (_cachedPolygons == null || _cachedPolygons!.isEmpty) {
+                return const SizedBox.shrink();
+              }
+
+              return PolygonLayer(
+                polygons: _cachedPolygons!,
+                simplificationTolerance: 0.3,
+              );
+            },
+            orElse: () => const SizedBox.shrink(),
+          );
+        },
+        orElse: () => const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  bool _areAlertsEqual(List<dynamic>? a, List<dynamic>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
 class _ComarquesLabelsWidget extends ConsumerWidget {
   final double currentZoom;
   const _ComarquesLabelsWidget({required this.currentZoom});
@@ -378,8 +486,122 @@ class _ComarquesLabelsWidget extends ConsumerWidget {
   }
 }
 
+class _LightningLayerWidget extends ConsumerStatefulWidget {
+  const _LightningLayerWidget();
+
+  @override
+  ConsumerState<_LightningLayerWidget> createState() =>
+      _LightningLayerWidgetState();
+}
+
+class _LightningLayerWidgetState extends ConsumerState<_LightningLayerWidget> {
+  List<XddeLightningStrike>? _lastStrikes;
+  List<CircleMarker>? _cachedCircles;
+  final Set<String> _alertedStrikeKeys = {};
+
+  void _checkProximityAlert(List<XddeLightningStrike> strikes) {
+    final userPos = ref.read(userPositionStreamProvider).value;
+    if (userPos == null) return;
+    final userCoord = LatLng(userPos.latitude, userPos.longitude);
+    final now = DateTime.now();
+
+    for (final s in strikes) {
+      final ageMinutes = now.difference(s.dateTime).inMinutes;
+      if (ageMinutes > 10) continue;
+      final key =
+          '${s.dateTime.millisecondsSinceEpoch}_${s.position.latitude}_${s.position.longitude}';
+      if (_alertedStrikeKeys.contains(key)) continue;
+
+      final distKm = s.distanceKmTo(userCoord);
+      if (distKm <= 15.0) {
+        _alertedStrikeKeys.add(key);
+        HapticFeedback.lightImpact();
+        break; // Emit max 1 tactile alert per polling tick
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final showLightningLive = ref.watch(
+      layerSettingsProvider.select((s) => s.showLightningLive),
+    );
+    final radarMode = ref.watch(
+      layerSettingsProvider.select((s) => s.radarMode),
+    );
+
+    // Visible if explicitly toggled on OR if Radar + Llamps mode is active
+    if (!showLightningLive && radarMode != RadarMode.radarLightning) {
+      return const SizedBox.shrink();
+    }
+
+    final lightningAsync = ref.watch(realtimeLightningProvider);
+
+    return RepaintBoundary(
+      child: lightningAsync.maybeWhen(
+        data: (strikes) {
+          if (strikes.isEmpty) return const SizedBox.shrink();
+
+          if (_cachedCircles == null || _lastStrikes != strikes) {
+            _checkProximityAlert(strikes);
+            _lastStrikes = strikes;
+            final now = DateTime.now();
+            final circles = <CircleMarker>[];
+
+            for (final s in strikes) {
+              final ageMinutes = now.difference(s.dateTime).inMinutes;
+              // Omit strikes older than 60 minutes
+              if (ageMinutes > 60) continue;
+
+              final Color color;
+              final Color borderColor;
+              final double radius;
+
+              if (ageMinutes < 10) {
+                // < 10 min: Radiant electric yellow with white specular rim
+                color = const Color(0xE6FFEB3B);
+                borderColor = const Color(0xFFFFFFFF);
+                radius = 6.0;
+              } else if (ageMinutes < 30) {
+                // 10-30 min: Refractive amber/orange
+                color = const Color(0xCCFF9800);
+                borderColor = const Color(0xB3FFFFFF);
+                radius = 5.0;
+              } else {
+                // 30-60 min: Attenuated red
+                color = const Color(0x99E53935);
+                borderColor = const Color(0x66FFFFFF);
+                radius = 4.0;
+              }
+
+              circles.add(
+                CircleMarker(
+                  point: s.position,
+                  radius: radius,
+                  color: color,
+                  borderColor: borderColor,
+                  borderStrokeWidth: 1.5,
+                ),
+              );
+            }
+            _cachedCircles = circles;
+          }
+
+          if (_cachedCircles == null || _cachedCircles!.isEmpty) {
+            return const SizedBox.shrink();
+          }
+
+          return CircleLayer(circles: _cachedCircles!);
+        },
+        orElse: () => const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
 class _XemaStationsLayerWidget extends ConsumerWidget {
-  const _XemaStationsLayerWidget();
+  final double currentZoom;
+  const _XemaStationsLayerWidget({this.currentZoom = 10.0});
 
   Color _getTemperatureColor(double temp) {
     if (temp <= 0) return const Color(0xFF6C5CE7); // Below 0°C: Violet/Purple
@@ -401,6 +623,25 @@ class _XemaStationsLayerWidget extends ConsumerWidget {
 
     return stationsAsync.when(
       data: (stations) {
+        // GPU Level of Detail: render ~180 stations as lightweight crystal dots in a single Canvas draw call
+        if (currentZoom < 9.5) {
+          final circles = stations.map((st) {
+            final temp = st.currentTemperature;
+            final color = temp != null
+                ? _getTemperatureColor(temp)
+                : const Color(0xFF007AFF);
+            return CircleMarker(
+              point: st.coordinates,
+              radius: 4.5,
+              color: color.withValues(alpha: 0.92),
+              borderColor: Colors.white.withValues(alpha: 0.85),
+              borderStrokeWidth: 1.0,
+            );
+          }).toList(growable: false);
+
+          return CircleLayer(circles: circles);
+        }
+
         return MarkerLayer(
           markers: stations.map((st) {
             final temp = st.currentTemperature;
@@ -455,6 +696,7 @@ class _XemaStationsLayerWidget extends ConsumerWidget {
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,
                         color: Colors.white,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
@@ -852,10 +1094,6 @@ class _TriangleNeedlePainter extends CustomPainter {
 }
 
 /// Dedicated, isolated widget for the animated radar layer.
-/// Dedicated, isolated widget for the animated radar layer.
-/// Employs a double-buffered ping-pong tile layer with continuous temporal
-/// cross-fade interpolation to eliminate visual blinking and produce fluid
-/// Dedicated, isolated widget for the animated radar layer.
 /// Employs a double-buffered ping-pong tile layer with continuous temporal
 /// cross-fade interpolation, lookahead pre-warming, and instantaneous tile
 /// display to eliminate all visual blinking and produce fluid cloud motion.
@@ -932,6 +1170,7 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
     return switch (mode) {
       RadarMode.snow => frame.snowTileUrlTemplate,
       RadarMode.radarLightning => frame.radarLightningTileUrlTemplate,
+      RadarMode.accumRain => frame.accumRainTileUrlTemplate,
       _ => frame.rainTileUrlTemplate,
     };
   }
@@ -1036,46 +1275,62 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
             children: [
               // Slot A: Permanent mounted TileLayer with instantaneous tile rendering
               if (_slotATemplate != null)
-                Opacity(
-                  opacity: opacityA.clamp(0.0, 1.0),
-                  child: TileLayer(
-                    key: ValueKey('radar_slotA_$_slotATemplate'),
-                    urlTemplate: _slotATemplate!,
-                    tileDisplay: const TileDisplay.instantaneous(),
-                    keepBuffer: 3,
-                    panBuffer: 1,
-                    tileProvider: MeteocatTileProvider(
-                      headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
-                    ),
-                    minNativeZoom: AppConstants.radarNativeZoom,
-                    maxNativeZoom: AppConstants.radarNativeZoom,
-                    maxZoom: 18,
-                    errorImage: MemoryImage(kTransparentTileBytes),
-                    errorTileCallback: (tile, error, stackTrace) {},
-                    userAgentPackageName: 'cat.radarcat.app',
+                TileLayer(
+                  key: ValueKey('radar_slotA_$_slotATemplate'),
+                  urlTemplate: _slotATemplate!,
+                  tileDisplay: const TileDisplay.instantaneous(),
+                  keepBuffer: 3,
+                  panBuffer: 1,
+                  tileBuilder: (context, tileWidget, tile) {
+                    final clamped = opacityA.clamp(0.0, 1.0);
+                    if (clamped >= 1.0) return tileWidget;
+                    return ColorFiltered(
+                      colorFilter: ColorFilter.mode(
+                        Colors.white.withValues(alpha: clamped),
+                        BlendMode.modulate,
+                      ),
+                      child: tileWidget,
+                    );
+                  },
+                  tileProvider: MeteocatTileProvider(
+                    headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
                   ),
+                  minNativeZoom: AppConstants.radarNativeZoom,
+                  maxNativeZoom: AppConstants.radarNativeZoom,
+                  maxZoom: 18,
+                  errorImage: MemoryImage(kTransparentTileBytes),
+                  errorTileCallback: (tile, error, stackTrace) {},
+                  userAgentPackageName: 'cat.radarcat.app',
                 ),
 
               // Slot B: Permanent mounted TileLayer with instantaneous tile rendering
               if (_slotBTemplate != null)
-                Opacity(
-                  opacity: opacityB.clamp(0.0, 1.0),
-                  child: TileLayer(
-                    key: ValueKey('radar_slotB_$_slotBTemplate'),
-                    urlTemplate: _slotBTemplate!,
-                    tileDisplay: const TileDisplay.instantaneous(),
-                    keepBuffer: 3,
-                    panBuffer: 1,
-                    tileProvider: MeteocatTileProvider(
-                      headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
-                    ),
-                    minNativeZoom: AppConstants.radarNativeZoom,
-                    maxNativeZoom: AppConstants.radarNativeZoom,
-                    maxZoom: 18,
-                    errorImage: MemoryImage(kTransparentTileBytes),
-                    errorTileCallback: (tile, error, stackTrace) {},
-                    userAgentPackageName: 'cat.radarcat.app',
+                TileLayer(
+                  key: ValueKey('radar_slotB_$_slotBTemplate'),
+                  urlTemplate: _slotBTemplate!,
+                  tileDisplay: const TileDisplay.instantaneous(),
+                  keepBuffer: 3,
+                  panBuffer: 1,
+                  tileBuilder: (context, tileWidget, tile) {
+                    final clamped = opacityB.clamp(0.0, 1.0);
+                    if (clamped >= 1.0) return tileWidget;
+                    return ColorFiltered(
+                      colorFilter: ColorFilter.mode(
+                        Colors.white.withValues(alpha: clamped),
+                        BlendMode.modulate,
+                      ),
+                      child: tileWidget,
+                    );
+                  },
+                  tileProvider: MeteocatTileProvider(
+                    headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
                   ),
+                  minNativeZoom: AppConstants.radarNativeZoom,
+                  maxNativeZoom: AppConstants.radarNativeZoom,
+                  maxZoom: 18,
+                  errorImage: MemoryImage(kTransparentTileBytes),
+                  errorTileCallback: (tile, error, stackTrace) {},
+                  userAgentPackageName: 'cat.radarcat.app',
                 ),
             ],
           );
@@ -1367,6 +1622,28 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
         transparent: true,
         otherParameters: {'time': isoTime},
       ),
+      tileBuilder: (context, tileWidget, tile) {
+        Widget child = tileWidget;
+        if (cloudsOnly) {
+          child = ColorFiltered(
+            colorFilter: const ColorFilter.mode(
+              Colors.black,
+              BlendMode.screen,
+            ),
+            child: child,
+          );
+        }
+        if (clampedOpacity < 1.0) {
+          child = ColorFiltered(
+            colorFilter: ColorFilter.mode(
+              Colors.white.withValues(alpha: clampedOpacity),
+              BlendMode.modulate,
+            ),
+            child: child,
+          );
+        }
+        return child;
+      },
       tileProvider: CachedTileProvider(sourceKey: 'eumetsat'),
       tileDisplay: const TileDisplay.instantaneous(),
       keepBuffer: 3,
@@ -1379,18 +1656,7 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
       userAgentPackageName: 'cat.radarcat.app',
     );
 
-    return Opacity(
-      opacity: clampedOpacity,
-      child: cloudsOnly
-          ? ColorFiltered(
-              colorFilter: const ColorFilter.mode(
-                Colors.black,
-                BlendMode.screen,
-              ),
-              child: tileLayer,
-            )
-          : tileLayer,
-    );
+    return tileLayer;
   }
 }
 

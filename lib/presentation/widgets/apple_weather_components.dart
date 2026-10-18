@@ -174,6 +174,7 @@ class AppleHourlyForecastCard extends StatelessWidget {
     final displayHourly = hourly.take(24).toList();
 
     return CupertinoGlassContainer(
+      enableBlur: false,
       borderRadius: 22,
       blurSigma: 20,
       backgroundGradient: kAppleCardBackgroundGradient,
@@ -418,6 +419,7 @@ class Apple7DayOutlookCard extends StatelessWidget {
     }
 
     return CupertinoGlassContainer(
+      enableBlur: false,
       borderRadius: 22,
       blurSigma: 20,
       backgroundGradient: kAppleCardBackgroundGradient,
@@ -786,6 +788,7 @@ class _AppleGridTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CupertinoGlassContainer(
+      enableBlur: false,
       borderRadius: 22,
       blurSigma: 18,
       backgroundGradient: kAppleCardBackgroundGradient,
@@ -881,6 +884,7 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
         ref.watch(xemaStationDetailsProvider(nearest.station.code));
 
     return CupertinoGlassContainer(
+      enableBlur: false,
       borderRadius: 22,
       blurSigma: 18,
       backgroundGradient: kAppleCardBackgroundGradient,
@@ -1110,6 +1114,7 @@ class AppleSmpWarningBanner extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: CupertinoGlassContainer(
+              enableBlur: false,
               borderRadius: 20,
               blurSigma: 18,
               backgroundColor: const Color(0x353A1C00),

@@ -179,6 +179,19 @@ class SmpAlertPeriodAffectation {
       threshold: json['llindar']?.toString() ?? '',
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SmpAlertPeriodAffectation &&
+          runtimeType == other.runtimeType &&
+          comarcaId == other.comarcaId &&
+          dangerLevel == other.dangerLevel &&
+          level == other.level &&
+          threshold == other.threshold;
+
+  @override
+  int get hashCode => Object.hash(comarcaId, dangerLevel, level, threshold);
 }
 
 /// Official SMP Alert (e.g. Pluja intensa, Vent, Estat de la Mar, Neu, Calor).
@@ -206,6 +219,14 @@ class SmpAlert {
 
   bool get isActive => status.toLowerCase() != 'tancat';
 
+  /// Whether the alert is active right now (not closed and not past its end time).
+  bool get isCurrentlyActive {
+    if (!isActive) return false;
+    final now = DateTime.now();
+    if (endDate != null && now.isAfter(endDate!)) return false;
+    return true;
+  }
+
   String get dangerLabel {
     if (maxDanger >= 5) return 'Molt Alt (Vermell)';
     if (maxDanger >= 3) return 'Alt (Taronja)';
@@ -219,6 +240,30 @@ class SmpAlert {
     if (maxDanger >= 1) return 0xFFFFCC00; // Groc
     return 0xFF34C759; // Verd
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SmpAlert &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          meteorName == other.meteorName &&
+          status == other.status &&
+          maxDanger == other.maxDanger &&
+          startDate == other.startDate &&
+          endDate == other.endDate &&
+          listEquals(affectations, other.affectations);
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        meteorName,
+        status,
+        maxDanger,
+        startDate,
+        endDate,
+        Object.hashAll(affectations),
+      );
 }
 
 /// Comarcal weather forecast metrics.

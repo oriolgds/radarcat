@@ -38,6 +38,8 @@ class LayerSettings {
   final bool showLegend;
   final bool showPrediction;
   final bool showXemaStations;
+  final bool showSmpWarnings;
+  final bool showLightningLive;
 
   const LayerSettings({
     this.basemap = BasemapType.carto,
@@ -56,6 +58,8 @@ class LayerSettings {
     this.showLegend = false,
     this.showPrediction = true,
     this.showXemaStations = false,
+    this.showSmpWarnings = true,
+    this.showLightningLive = false,
   });
 
   LayerSettings copyWith({
@@ -75,6 +79,8 @@ class LayerSettings {
     bool? showLegend,
     bool? showPrediction,
     bool? showXemaStations,
+    bool? showSmpWarnings,
+    bool? showLightningLive,
   }) {
     return LayerSettings(
       basemap: basemap ?? this.basemap,
@@ -93,6 +99,8 @@ class LayerSettings {
       showLegend: showLegend ?? this.showLegend,
       showPrediction: showPrediction ?? this.showPrediction,
       showXemaStations: showXemaStations ?? this.showXemaStations,
+      showSmpWarnings: showSmpWarnings ?? this.showSmpWarnings,
+      showLightningLive: showLightningLive ?? this.showLightningLive,
     );
   }
 }

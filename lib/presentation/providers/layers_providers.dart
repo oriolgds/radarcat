@@ -45,6 +45,9 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       final showLegend = prefs.getBool('$_prefsKey.showLegend');
       final showPrediction = prefs.getBool('$_prefsKey.showPrediction');
       final showXemaStations = prefs.getBool('$_prefsKey.showXemaStations');
+      final showSmpWarnings = prefs.getBool('$_prefsKey.showSmpWarnings');
+      final showLightningLive = prefs.getBool('$_prefsKey.showLightningLive');
+      final accumRainOpacity = prefs.getDouble('$_prefsKey.accumRainOpacity');
 
       state = state.copyWith(
         basemap:
@@ -61,6 +64,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
         municipisOpacity: municipisOpacity ?? state.municipisOpacity,
         textOpacity: textOpacity ?? state.textOpacity,
         textSize: textSize ?? state.textSize,
+        accumRainOpacity: accumRainOpacity ?? state.accumRainOpacity,
         satelliteEnabled: satelliteEnabled ?? state.satelliteEnabled,
         cloudsOnly: cloudsOnly ?? state.cloudsOnly,
         showMunicipis: showMunicipis ?? state.showMunicipis,
@@ -68,6 +72,8 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
         showLegend: showLegend ?? state.showLegend,
         showPrediction: showPrediction ?? state.showPrediction,
         showXemaStations: showXemaStations ?? state.showXemaStations,
+        showSmpWarnings: showSmpWarnings ?? state.showSmpWarnings,
+        showLightningLive: showLightningLive ?? state.showLightningLive,
       );
     } catch (_) {}
   }
@@ -92,6 +98,10 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       );
       await prefs.setDouble('$_prefsKey.textOpacity', state.textOpacity);
       await prefs.setDouble('$_prefsKey.textSize', state.textSize);
+      await prefs.setDouble(
+        '$_prefsKey.accumRainOpacity',
+        state.accumRainOpacity,
+      );
       await prefs.setBool(
         '$_prefsKey.satelliteEnabled',
         state.satelliteEnabled,
@@ -104,6 +114,11 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       await prefs.setBool(
         '$_prefsKey.showXemaStations',
         state.showXemaStations,
+      );
+      await prefs.setBool('$_prefsKey.showSmpWarnings', state.showSmpWarnings);
+      await prefs.setBool(
+        '$_prefsKey.showLightningLive',
+        state.showLightningLive,
       );
     } catch (_) {}
   }
@@ -150,6 +165,7 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
 
   void setAccumRainOpacity(double val) {
     state = state.copyWith(accumRainOpacity: val.clamp(0.0, 1.0));
+    _saveToPrefs();
   }
 
   void resetOpacitiesAndSizes() {
@@ -211,6 +227,26 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
 
   void setShowXemaStations(bool val) {
     state = state.copyWith(showXemaStations: val);
+    _saveToPrefs();
+  }
+
+  void toggleSmpWarnings() {
+    state = state.copyWith(showSmpWarnings: !state.showSmpWarnings);
+    _saveToPrefs();
+  }
+
+  void setShowSmpWarnings(bool val) {
+    state = state.copyWith(showSmpWarnings: val);
+    _saveToPrefs();
+  }
+
+  void toggleLightningLive() {
+    state = state.copyWith(showLightningLive: !state.showLightningLive);
+    _saveToPrefs();
+  }
+
+  void setShowLightningLive(bool val) {
+    state = state.copyWith(showLightningLive: val);
     _saveToPrefs();
   }
 }

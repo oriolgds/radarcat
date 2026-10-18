@@ -293,13 +293,9 @@ class _RadarAndLayersSection extends ConsumerWidget {
           const _CupertinoSectionTitle(title: 'CAPES I RADAR'),
           const SizedBox(height: 10),
 
-          // Sliding Segmented Pill for Radar vs Snow vs Llamps
+          // Sliding Segmented Pill for Radar vs Snow vs Llamps vs Acumulada
           CupertinoSlidingPillControl<RadarMode>(
-            selectedValue: radarMode == RadarMode.snow
-                ? RadarMode.snow
-                : (radarMode == RadarMode.radarLightning
-                    ? RadarMode.radarLightning
-                    : RadarMode.rain),
+            selectedValue: radarMode,
             onValueChanged: (mode) {
               settingsNotifier.setRadarMode(mode);
               timelineNotifier.refreshTimeline(mode);
@@ -319,6 +315,11 @@ class _RadarAndLayersSection extends ConsumerWidget {
                 value: RadarMode.radarLightning,
                 label: '+ Llamps',
                 icon: CupertinoIcons.bolt_fill,
+              ),
+              CupertinoPillOption(
+                value: RadarMode.accumRain,
+                label: 'Acumulada',
+                icon: CupertinoIcons.chart_bar_alt_fill,
               ),
             ],
           ),
@@ -604,6 +605,12 @@ class _VisualizationSection extends ConsumerWidget {
     final showXemaStations = ref.watch(
       layerSettingsProvider.select((s) => s.showXemaStations),
     );
+    final showSmpWarnings = ref.watch(
+      layerSettingsProvider.select((s) => s.showSmpWarnings),
+    );
+    final showLightningLive = ref.watch(
+      layerSettingsProvider.select((s) => s.showLightningLive),
+    );
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
     return RepaintBoundary(
@@ -614,6 +621,24 @@ class _VisualizationSection extends ConsumerWidget {
           const SizedBox(height: 10),
           CupertinoInsetGroup(
             children: [
+              CupertinoGlassSwitchRow(
+                label: 'Llamps en temps real (XDDE)',
+                subtitle: 'Descàrregues elèctriques en directe sobre el mapa',
+                icon: CupertinoIcons.bolt_fill,
+                value: showLightningLive,
+                activeColor: const Color(0xFFFFD60A),
+                onChanged: (_) => settingsNotifier.toggleLightningLive(),
+              ),
+              const CupertinoHairlineDivider(indent: 52),
+              CupertinoGlassSwitchRow(
+                label: 'Avisos de perill (SMP)',
+                subtitle: "Superposició d'avisos comarcals de Meteocat",
+                icon: CupertinoIcons.exclamationmark_triangle_fill,
+                value: showSmpWarnings,
+                activeColor: const Color(0xFFFF9500),
+                onChanged: (_) => settingsNotifier.toggleSmpWarnings(),
+              ),
+              const CupertinoHairlineDivider(indent: 52),
               CupertinoGlassSwitchRow(
                 label: 'Estacions automàtiques (XEMA)',
                 subtitle: 'Mostra les 189 estacions de Meteocat al mapa',
@@ -671,18 +696,17 @@ class _CommunitySection extends StatelessWidget {
           const SizedBox(height: 10),
           CupertinoInsetGroup(
             children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    Navigator.of(context).push(
-                      LiquidPageRoute(
-                        builder: (_) => const SocialMediaScreen(),
-                      ),
-                    );
-                  },
-                  child: Padding(
+              BouncyPressable(
+                scaleDown: 0.98,
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  Navigator.of(context).push(
+                    LiquidPageRoute(
+                      builder: (_) => const SocialMediaScreen(),
+                    ),
+                  );
+                },
+                child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 13,
@@ -766,7 +790,6 @@ class _CommunitySection extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ],
@@ -901,14 +924,13 @@ class _LayerActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        child: Padding(
+    return BouncyPressable(
+      scaleDown: 0.98,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
@@ -1009,7 +1031,6 @@ class _LayerActionTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
     );
   }
 }

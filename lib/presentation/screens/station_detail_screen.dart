@@ -325,28 +325,22 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                                           longitude: widget.station.lon,
                                         );
                                         if (context.mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              backgroundColor: const Color(0xF218202A),
-                                              content: Text(
-                                                added
-                                                    ? 'Afegit "${widget.station.name}" als preferits'
-                                                    : 'Eliminat "${widget.station.name}" dels preferits',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                              duration: const Duration(seconds: 2),
-                                              behavior: SnackBarBehavior.floating,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius: BorderRadius.circular(14),
-                                                side: BorderSide(
-                                                  color: Colors.white.withValues(alpha: 0.20),
-                                                  width: 0.8,
-                                                ),
-                                              ),
+                                          showGlassSnackBar(
+                                            context,
+                                            added
+                                                ? 'Afegit "${widget.station.name}" als preferits'
+                                                : 'Eliminat "${widget.station.name}" dels preferits',
+                                            icon: added
+                                                ? CupertinoIcons.heart_fill
+                                                : CupertinoIcons.heart,
+                                            iconColor: added
+                                                ? const Color(0xFFFF2D55)
+                                                : Colors.white70,
+                                            duration: const Duration(seconds: 2),
+                                            margin: const EdgeInsets.only(
+                                              bottom: 24,
+                                              left: 20,
+                                              right: 20,
                                             ),
                                           );
                                         }

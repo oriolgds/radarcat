@@ -62,6 +62,14 @@ class RadarFrame {
     );
   }
 
+  /// Builds the parameterized TileLayer URL template for Meteocat accumulated rain (1h).
+  String get accumRainTileUrlTemplate {
+    return GeoMath.formatTemplateDate(
+      AppConstants.accumRainUrlTemplate,
+      dateUtc,
+    );
+  }
+
   /// Formats the ISO string rounded for EUMETSAT satellite WMS TIME parameter.
   String get eumetsatIsoTime {
     final rounded = GeoMath.roundDownToInterval(

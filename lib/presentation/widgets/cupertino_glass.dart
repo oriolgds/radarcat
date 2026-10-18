@@ -1112,14 +1112,13 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onChanged(!value);
-        },
-        child: ConstrainedBox(
+    return BouncyPressable(
+      scaleDown: 0.98,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onChanged(!value);
+      },
+      child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
@@ -1196,9 +1195,8 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
+      );
+    }
 }
 
 /// Custom slider track shape rendering a liquid crystal conduit with radiant active glow
@@ -1878,6 +1876,96 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Displays an authentic Apple Liquid Glass SnackBar with specular rim and translucent backdrop.
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showGlassSnackBar(
+  BuildContext context,
+  String message, {
+  IconData? icon,
+  Color? iconColor,
+  EdgeInsetsGeometry? margin,
+  Duration duration = const Duration(seconds: 3),
+  SnackBarAction? action,
+}) {
+  final messenger = ScaffoldMessenger.of(context);
+  messenger.hideCurrentSnackBar();
+
+  final isLandscape =
+      MediaQuery.maybeOf(context)?.orientation == Orientation.landscape;
+  final isWide = (MediaQuery.maybeOf(context)?.size.width ?? 0) >= 720;
+  final useLateralLayout = isLandscape || isWide;
+
+  final effectiveMargin = margin ??
+      EdgeInsets.only(
+        bottom: useLateralLayout ? 94.0 : 185.0,
+        left: useLateralLayout ? 80.0 : 20.0,
+        right: 20.0,
+      );
+
+  return messenger.showSnackBar(
+    SnackBar(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      behavior: SnackBarBehavior.floating,
+      margin: effectiveMargin,
+      duration: duration,
+      action: action,
+      content: Center(
+        child: CupertinoGlassContainer(
+          borderRadius: 20,
+          blurSigma: 20,
+          backgroundGradient: kAppleCardBackgroundGradient,
+          borderGradient: kAppleCardBorderGradient,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 18,
+                  color: iconColor ?? const Color(0xFF60A5FA),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+extension GlassSnackBarExtension on BuildContext {
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showCrystalSnackBar(
+    String message, {
+    IconData? icon,
+    Color? iconColor,
+    EdgeInsetsGeometry? margin,
+    Duration duration = const Duration(seconds: 3),
+    SnackBarAction? action,
+  }) {
+    return showGlassSnackBar(
+      this,
+      message,
+      icon: icon,
+      iconColor: iconColor,
+      margin: margin,
+      duration: duration,
+      action: action,
     );
   }
 }

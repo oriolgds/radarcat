@@ -7,11 +7,15 @@ class GeoJsonPolygonRing {
 
 class GeoJsonFeature {
   final String name;
+  final String? code;
+  final int? comarcaId;
   final LatLng centroid;
   final List<GeoJsonPolygonRing> rings;
 
   const GeoJsonFeature({
     required this.name,
+    this.code,
+    this.comarcaId,
     required this.centroid,
     required this.rings,
   });
@@ -59,6 +63,19 @@ class GeoJsonLayerData {
                   props['NAME'] ??
                   'Desconegut')
               .toString();
+
+      final code = (props['codicomar'] ??
+              props['CODICOMAR'] ??
+              props['codi_comarca'] ??
+              props['CODI_COM'] ??
+              props['codi'] ??
+              props['CODI'] ??
+              props['id'] ??
+              props['ID'] ??
+              props['codimuni'] ??
+              props['CODIMUNI'])
+          ?.toString();
+      final comarcaId = int.tryParse(code ?? '') ?? _comarcaNameToId(name);
 
       final geomType = geom['type']?.toString();
       final coords = geom['coordinates'];
@@ -113,7 +130,13 @@ class GeoJsonLayerData {
       if (rings.isNotEmpty && totalPoints > 0) {
         final centroid = LatLng(totalLat / totalPoints, totalLon / totalPoints);
         parsedFeatures.add(
-          GeoJsonFeature(name: name, centroid: centroid, rings: rings),
+          GeoJsonFeature(
+            name: name,
+            code: code,
+            comarcaId: comarcaId,
+            centroid: centroid,
+            rings: rings,
+          ),
         );
       }
     }
@@ -232,4 +255,93 @@ class GeoJsonLayerData {
 
     return chains;
   }
+
+  static int? _comarcaNameToId(String rawName) {
+    final clean = rawName
+        .toLowerCase()
+        .replaceAll('à', 'a')
+        .replaceAll('á', 'a')
+        .replaceAll('è', 'e')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ï', 'i')
+        .replaceAll('ò', 'o')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ü', 'u')
+        .replaceAll('ç', 'c')
+        .replaceAll(RegExp(r"[^a-z0-9 ]"), '')
+        .trim();
+
+    return _canonicalComarques[clean];
+  }
+
+  static const Map<String, int> _canonicalComarques = {
+    'alt camp': 1,
+    'alt emporda': 2,
+    'alt penedes': 3,
+    'alt urgell': 4,
+    'alta ribagorca': 5,
+    'anoia': 6,
+    'bages': 7,
+    'baix camp': 8,
+    'baix ebre': 9,
+    'baix emporda': 10,
+    'baix llobregat': 11,
+    'baix penedes': 12,
+    'barcelones': 13,
+    'bergueda': 14,
+    'cerdanya': 15,
+    'conca de barbera': 16,
+    'garraf': 17,
+    'garrigues': 18,
+    'les garrigues': 18,
+    'garrotxa': 19,
+    'la garrotxa': 19,
+    'girones': 20,
+    'el girones': 20,
+    'maresme': 21,
+    'el maresme': 21,
+    'montsia': 22,
+    'el montsia': 22,
+    'noguera': 23,
+    'la noguera': 23,
+    'osona': 24,
+    'pallars jussa': 25,
+    'pallars sobira': 26,
+    'pla durgell': 27,
+    'el pla durgell': 27,
+    'pla de lestany': 28,
+    'el pla de lestany': 28,
+    'priorat': 29,
+    'el priorat': 29,
+    'ribera debre': 30,
+    'la ribera debre': 30,
+    'ripolles': 31,
+    'el ripolles': 31,
+    'segarra': 32,
+    'la segarra': 32,
+    'segria': 33,
+    'el segria': 33,
+    'selva': 34,
+    'la selva': 34,
+    'solsones': 35,
+    'el solsones': 35,
+    'tarragones': 36,
+    'el tarragones': 36,
+    'terra alta': 37,
+    'la terra alta': 37,
+    'urgell': 38,
+    'lurgell': 38,
+    'val daran': 39,
+    'aran': 39,
+    'valles occidental': 40,
+    'el valles occidental': 40,
+    'valles oriental': 41,
+    'el valles oriental': 41,
+    'moianes': 42,
+    'el moianes': 42,
+    'llucanes': 43,
+    'el llucanes': 43,
+  };
 }

@@ -39,24 +39,10 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
 
   void _showToast(String msg) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xF218202A),
-        content: Text(
-          msg,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Colors.white24, width: 0.8),
-        ),
-        duration: const Duration(seconds: 3),
-      ),
+    showGlassSnackBar(
+      context,
+      msg,
+      margin: const EdgeInsets.only(bottom: 24, left: 20, right: 20),
     );
   }
 
@@ -751,35 +737,24 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
       onDelete: () async {
         await controller.removeFavorite(fav.id);
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: const Color(0xF218202A),
-              content: Text(
-                'Punt "${fav.name}" eliminat',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Colors.white24, width: 0.8),
-              ),
-              action: SnackBarAction(
-                label: 'Desfés',
-                textColor: const Color(0xFF5BA7FF),
-                onPressed: () {
-                  controller.addFavorite(
-                    name: fav.name,
-                    displayName: fav.displayName,
-                    latitude: fav.latitude,
-                    longitude: fav.longitude,
-                    note: fav.note,
-                  );
-                },
-              ),
+          showGlassSnackBar(
+            context,
+            'Punt "${fav.name}" eliminat',
+            icon: CupertinoIcons.delete_simple,
+            iconColor: const Color(0xFFFF453A),
+            margin: const EdgeInsets.only(bottom: 24, left: 20, right: 20),
+            action: SnackBarAction(
+              label: 'Desfés',
+              textColor: const Color(0xFF60A5FA),
+              onPressed: () {
+                controller.addFavorite(
+                  name: fav.name,
+                  displayName: fav.displayName,
+                  latitude: fav.latitude,
+                  longitude: fav.longitude,
+                  note: fav.note,
+                );
+              },
             ),
           );
         }

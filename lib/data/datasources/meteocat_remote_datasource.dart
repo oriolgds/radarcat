@@ -43,6 +43,7 @@ class MeteocatRemoteDataSource {
     final template = switch (mode) {
       RadarMode.snow => AppConstants.snowUrlTemplate,
       RadarMode.radarLightning => AppConstants.radarLlampsUrlTemplate,
+      RadarMode.accumRain => AppConstants.accumRainUrlTemplate,
       _ => AppConstants.rainUrlTemplate,
     };
 

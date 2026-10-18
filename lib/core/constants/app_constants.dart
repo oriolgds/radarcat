@@ -42,6 +42,8 @@ class AppConstants {
       'https://static-m.meteo.cat/tiles/plujaneu/{any}/{mes}/{dia}/{hora}/{minut}/{z}/000/000/{x}/000/000/{y}.png';
   static const String radarLlampsUrlTemplate =
       'https://static-m.meteo.cat/tiles/combinada/{any}/{mes}/{dia}/{hora}/{minut}/6/{z}/000/000/{x}/000/000/{y}.png';
+  static const String accumRainUrlTemplate =
+      'https://static-m.meteo.cat/tiles/acumulada/1h/{any}/{mes}/{dia}/{hora}/{minut}/{z}/000/000/{x}/000/000/{y}.png';
 
   static String get cartoLightUrl {
     String? key;

@@ -176,6 +176,7 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
       final template = switch (mode) {
         RadarMode.snow => frame.snowTileUrlTemplate,
         RadarMode.radarLightning => frame.radarLightningTileUrlTemplate,
+        RadarMode.accumRain => frame.accumRainTileUrlTemplate,
         _ => frame.rainTileUrlTemplate,
       };
       for (var x = 63; x <= 65; x++) {

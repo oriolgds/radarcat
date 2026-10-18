@@ -78,36 +78,13 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
   }
 
   void _showToast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xF218202A),
-        content: Row(
-          children: [
-            const Icon(
-              CupertinoIcons.checkmark_alt_circle_fill,
-              color: Color(0xFF34C759),
-              size: 18,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Colors.white24, width: 0.8),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
+    showGlassSnackBar(
+      context,
+      message,
+      icon: CupertinoIcons.checkmark_alt_circle_fill,
+      iconColor: const Color(0xFF34C759),
+      margin: const EdgeInsets.only(bottom: 24, left: 20, right: 20),
+      duration: const Duration(seconds: 2),
     );
   }
 

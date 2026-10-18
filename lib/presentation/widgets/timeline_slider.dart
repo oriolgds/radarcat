@@ -1862,28 +1862,22 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                     longitude: point.longitude,
                   );
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: const Color(0xF218202A),
-                        content: Text(
-                          added
-                              ? 'Afegit "$name" als preferits'
-                              : 'Eliminat "$name" dels preferits',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        duration: const Duration(seconds: 2),
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: const BorderSide(
-                            color: Colors.white24,
-                            width: 0.8,
-                          ),
-                        ),
+                    showGlassSnackBar(
+                      context,
+                      added
+                          ? 'Afegit "$name" als preferits'
+                          : 'Eliminat "$name" dels preferits',
+                      icon: added
+                          ? CupertinoIcons.heart_fill
+                          : CupertinoIcons.heart,
+                      iconColor: added
+                          ? const Color(0xFFFF2D55)
+                          : Colors.white70,
+                      duration: const Duration(seconds: 2),
+                      margin: const EdgeInsets.only(
+                        bottom: 24,
+                        left: 20,
+                        right: 20,
                       ),
                     );
                   }
