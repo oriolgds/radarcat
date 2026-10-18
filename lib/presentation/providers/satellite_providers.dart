@@ -67,19 +67,6 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
         }
       },
     );
-
-    // When timeline frames change, prefetch satellite images for all new observation frames
-    _ref.listen(
-      timelineProvider.select((s) => s.frames),
-      (prev, next) {
-        if (next.isNotEmpty) {
-          final isSatEnabled = _ref.read(layerSettingsProvider).satelliteEnabled;
-          if (isSatEnabled) {
-            triggerPreloadNow();
-          }
-        }
-      },
-    );
   }
 
   /// Calculates the full list of URLs for the current/given viewport across all observation frames.
