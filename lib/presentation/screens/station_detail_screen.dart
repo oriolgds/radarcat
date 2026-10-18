@@ -2133,8 +2133,12 @@ class _StationChartFullscreenScreenState
     extends ConsumerState<StationChartFullscreenScreen> {
   late StationTimeRange _range;
   late int _tab;
-  final TransformationController _transformController =
-      TransformationController();
+  double _zoomLevel = 1.0;
+  double _panFraction = 0.0;
+
+  final Map<int, Offset> _pinchPointers = {};
+  double _pinchInitialDist = 0.0;
+  double _pinchInitialZoom = 1.0;
 
   @override
   void initState() {
@@ -2143,15 +2147,90 @@ class _StationChartFullscreenScreenState
     _tab = widget.initialTab;
   }
 
-  @override
-  void dispose() {
-    _transformController.dispose();
-    super.dispose();
-  }
-
   void _resetZoom() {
     HapticFeedback.lightImpact();
-    _transformController.value = Matrix4.identity();
+    setState(() {
+      _zoomLevel = 1.0;
+      _panFraction = 0.0;
+    });
+  }
+
+  void _zoomIn() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _zoomLevel = (_zoomLevel * 1.6).clamp(1.0, 100.0);
+    });
+  }
+
+  void _zoomOut() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _zoomLevel = (_zoomLevel / 1.6).clamp(1.0, 100.0);
+      if (_zoomLevel <= 1.02) {
+        _zoomLevel = 1.0;
+        _panFraction = 0.0;
+      }
+    });
+  }
+
+  List<HistoricalStationDay> _computeVisibleDays(List<HistoricalStationDay> allDays) {
+    if (allDays.isEmpty) return allDays;
+    final total = allDays.length;
+    if (_zoomLevel <= 1.01 || total <= 6) return allDays;
+
+    final minVisible = math.min(total, 6);
+    final visibleCount = (total / _zoomLevel).round().clamp(minVisible, total);
+    final maxStartIndex = total - visibleCount;
+    final startIndex = (_panFraction * maxStartIndex).round().clamp(0, maxStartIndex);
+    final endIndex = math.min(total, startIndex + visibleCount);
+
+    return allDays.sublist(startIndex, endIndex);
+  }
+
+  Widget _wrapWithPinchZoom(Widget child, int totalDays) {
+    return Listener(
+      onPointerDown: (e) {
+        _pinchPointers[e.pointer] = e.localPosition;
+        if (_pinchPointers.length == 2) {
+          final pts = _pinchPointers.values.toList();
+          _pinchInitialDist = (pts[0] - pts[1]).distance;
+          _pinchInitialZoom = _zoomLevel;
+        }
+      },
+      onPointerMove: (e) {
+        _pinchPointers[e.pointer] = e.localPosition;
+        if (_pinchPointers.length == 2 && _pinchInitialDist > 10) {
+          final pts = _pinchPointers.values.toList();
+          final currentDist = (pts[0] - pts[1]).distance;
+          final scale = currentDist / _pinchInitialDist;
+          final maxZ = math.max(1.0, totalDays / 6.0);
+          final targetZ = (_pinchInitialZoom * scale).clamp(1.0, maxZ);
+          if ((targetZ - _zoomLevel).abs() > 0.03) {
+            setState(() {
+              _zoomLevel = targetZ;
+            });
+          }
+        }
+      },
+      onPointerUp: (e) => _pinchPointers.remove(e.pointer),
+      onPointerCancel: (e) => _pinchPointers.remove(e.pointer),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onDoubleTap: () {
+          HapticFeedback.lightImpact();
+          setState(() {
+            final maxZ = math.max(1.0, totalDays / 6.0);
+            if (_zoomLevel >= 3.0) {
+              _zoomLevel = 1.0;
+              _panFraction = 0.0;
+            } else {
+              _zoomLevel = (_zoomLevel * 2.2).clamp(1.0, maxZ);
+            }
+          });
+        },
+        child: child,
+      ),
+    );
   }
 
   @override
@@ -2184,6 +2263,7 @@ class _StationChartFullscreenScreenState
   }
 
   Widget _buildLandscapeLayout(bool is1D) {
+    final isZoomed = _zoomLevel > 1.02;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2222,23 +2302,27 @@ class _StationChartFullscreenScreenState
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     borderRadius: 10,
-                    backgroundColor: Colors.white.withValues(alpha: 0.08),
-                    borderColor: Colors.white.withValues(alpha: 0.16),
+                    backgroundColor: isZoomed
+                        ? const Color(0xFF007AFF).withValues(alpha: 0.25)
+                        : Colors.white.withValues(alpha: 0.08),
+                    borderColor: isZoomed
+                        ? const Color(0xFF32D2FE).withValues(alpha: 0.60)
+                        : Colors.white.withValues(alpha: 0.16),
                     onTap: _resetZoom,
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           CupertinoIcons.arrow_counterclockwise,
                           size: 11,
-                          color: Colors.white70,
+                          color: isZoomed ? const Color(0xFF32D2FE) : Colors.white70,
                         ),
-                        SizedBox(width: 3),
+                        const SizedBox(width: 3),
                         Text(
                           '1:1',
                           style: TextStyle(
                             fontSize: 11,
-                            color: Colors.white70,
+                            color: isZoomed ? const Color(0xFF32D2FE) : Colors.white70,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -2247,6 +2331,46 @@ class _StationChartFullscreenScreenState
                   ),
                 ],
               ),
+              if (!is1D) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CupertinoCrystalPill(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        borderRadius: 8,
+                        backgroundColor: Colors.white.withValues(alpha: 0.08),
+                        borderColor: Colors.white.withValues(alpha: 0.16),
+                        onTap: _zoomOut,
+                        child: const Center(
+                          child: Icon(
+                            CupertinoIcons.minus,
+                            size: 13,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: CupertinoCrystalPill(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        borderRadius: 8,
+                        backgroundColor: Colors.white.withValues(alpha: 0.08),
+                        borderColor: Colors.white.withValues(alpha: 0.16),
+                        onTap: _zoomIn,
+                        child: const Center(
+                          child: Icon(
+                            CupertinoIcons.plus,
+                            size: 13,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 8),
 
               // 2. Variable Tabs (Precip, Temp, Vent)
@@ -2297,7 +2421,8 @@ class _StationChartFullscreenScreenState
                           if (r != StationTimeRange.oneDay && _tab > 1) {
                             _tab = 0;
                           }
-                          _transformController.value = Matrix4.identity();
+                          _zoomLevel = 1.0;
+                          _panFraction = 0.0;
                         });
                       },
                       child: AnimatedContainer(
@@ -2422,36 +2547,68 @@ class _StationChartFullscreenScreenState
                   ],
                 ),
               ),
+              if (!is1D) ...[
+                CupertinoCrystalPill(
+                  padding: const EdgeInsets.all(7),
+                  borderRadius: 10,
+                  backgroundColor: Colors.white.withValues(alpha: 0.08),
+                  borderColor: Colors.white.withValues(alpha: 0.16),
+                  onTap: _zoomOut,
+                  child: const Icon(
+                    CupertinoIcons.minus,
+                    size: 14,
+                    color: Colors.white70,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                CupertinoCrystalPill(
+                  padding: const EdgeInsets.all(7),
+                  borderRadius: 10,
+                  backgroundColor: Colors.white.withValues(alpha: 0.08),
+                  borderColor: Colors.white.withValues(alpha: 0.16),
+                  onTap: _zoomIn,
+                  child: const Icon(
+                    CupertinoIcons.plus,
+                    size: 14,
+                    color: Colors.white70,
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
               CupertinoCrystalPill(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: 8,
                   vertical: 6,
                 ),
                 borderRadius: 10,
-                backgroundColor: Colors.white.withValues(alpha: 0.08),
-                borderColor: Colors.white.withValues(alpha: 0.16),
+                backgroundColor: _zoomLevel > 1.02
+                    ? const Color(0xFF007AFF).withValues(alpha: 0.25)
+                    : Colors.white.withValues(alpha: 0.08),
+                borderColor: _zoomLevel > 1.02
+                    ? const Color(0xFF32D2FE).withValues(alpha: 0.60)
+                    : Colors.white.withValues(alpha: 0.16),
                 onTap: _resetZoom,
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       CupertinoIcons.arrow_counterclockwise,
-                      size: 12,
-                      color: Colors.white70,
+                      size: 11,
+                      color: _zoomLevel > 1.02 ? const Color(0xFF32D2FE) : Colors.white70,
                     ),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 3),
                     Text(
                       '1:1',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.white70,
+                        color: _zoomLevel > 1.02 ? const Color(0xFF32D2FE) : Colors.white70,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               CupertinoCrystalPill(
                 padding: const EdgeInsets.all(7),
                 borderRadius: 10,
@@ -2491,7 +2648,8 @@ class _StationChartFullscreenScreenState
                       if (r != StationTimeRange.oneDay && _tab > 1) {
                         _tab = 0;
                       }
-                      _transformController.value = Matrix4.identity();
+                      _zoomLevel = 1.0;
+                      _panFraction = 0.0;
                     });
                   },
                   child: AnimatedContainer(
@@ -2577,13 +2735,15 @@ class _StationChartFullscreenScreenState
           child: Row(
             children: [
               Icon(
-                CupertinoIcons.hand_draw,
+                is1D ? CupertinoIcons.hand_draw : CupertinoIcons.zoom_in,
                 size: 12,
                 color: Colors.white.withValues(alpha: 0.45),
               ),
               const SizedBox(width: 5),
               Text(
-                'Pessiga per fer zoom i llisca per explorar',
+                is1D
+                    ? 'Toca el gràfic per consultar les dades hora a hora'
+                    : 'Pessiga l\'eix temporal per ampliar detall o llisca el selector',
                 style: TextStyle(
                   fontSize: 10.5,
                   color: Colors.white.withValues(alpha: 0.45),
@@ -2632,7 +2792,8 @@ class _StationChartFullscreenScreenState
         HapticFeedback.selectionClick();
         setState(() {
           _tab = index;
-          _transformController.value = Matrix4.identity();
+          _zoomLevel = 1.0;
+          _panFraction = 0.0;
         });
       },
       child: Container(
@@ -2681,7 +2842,8 @@ class _StationChartFullscreenScreenState
           HapticFeedback.selectionClick();
           setState(() {
             _tab = index;
-            _transformController.value = Matrix4.identity();
+            _zoomLevel = 1.0;
+            _panFraction = 0.0;
           });
         },
         child: Container(
@@ -2738,31 +2900,22 @@ class _StationChartFullscreenScreenState
       );
     }
 
-    final chartWidth = math.max(constraints.maxWidth, 620.0);
-
     return RepaintBoundary(
-      child: InteractiveViewer(
-        transformationController: _transformController,
-        minScale: 1.0,
-        maxScale: 5.0,
-        panEnabled: true,
-        scaleEnabled: true,
-        child: SizedBox(
-          width: chartWidth,
-          height: constraints.maxHeight,
-          child: _tab == 0
-              ? StationChartRenderer.buildPrecipitationChart(
-                  details.precipitationSeries,
-                )
-              : (_tab == 1
-                  ? StationChartRenderer.buildTemperatureHumidityChart(
-                      details.temperatureSeries,
-                      details.humiditySeries,
-                    )
-                  : StationChartRenderer.buildWindChart(
-                      details.windSpeedSeries,
-                    )),
-        ),
+      child: SizedBox(
+        width: constraints.maxWidth,
+        height: constraints.maxHeight,
+        child: _tab == 0
+            ? StationChartRenderer.buildPrecipitationChart(
+                details.precipitationSeries,
+              )
+            : (_tab == 1
+                ? StationChartRenderer.buildTemperatureHumidityChart(
+                    details.temperatureSeries,
+                    details.humiditySeries,
+                  )
+                : StationChartRenderer.buildWindChart(
+                    details.windSpeedSeries,
+                  )),
       ),
     );
   }
@@ -2801,38 +2954,246 @@ class _StationChartFullscreenScreenState
           );
         }
 
-        final chartWidth = math.max(
-          constraints.maxWidth,
-          days.length <= 35
-              ? constraints.maxWidth
-              : (days.length <= 100
-                  ? days.length * 8.0
-                  : (days.length <= 365
-                      ? days.length * 3.5
-                      : days.length * 2.0)),
-        );
+        final visibleDays = _computeVisibleDays(days);
+        final isZoomed = visibleDays.length < days.length;
+        final windowFraction = (visibleDays.length / days.length).clamp(0.01, 1.0);
 
-        return RepaintBoundary(
-          child: InteractiveViewer(
-            transformationController: _transformController,
-            minScale: 1.0,
-            maxScale: 6.0,
-            panEnabled: true,
-            scaleEnabled: true,
-            child: SizedBox(
-              width: chartWidth,
-              height: constraints.maxHeight,
-              child: _tab == 0
-                  ? StationChartRenderer.buildHistoricalPrecipitationChart(
-                      days,
-                      isFullscreen: true,
-                      isLandscape: isLandscape,
-                    )
-                  : StationChartRenderer.buildHistoricalTemperatureChart(
-                      days,
-                      isFullscreen: true,
-                      isLandscape: isLandscape,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Dynamic Zoom status badge when zoomed in
+            if (isZoomed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF007AFF).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFF32D2FE).withValues(alpha: 0.40),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            CupertinoIcons.zoom_in,
+                            size: 12,
+                            color: Color(0xFF32D2FE),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '${DateFormat('dd/MM/yy').format(visibleDays.first.date)} – ${DateFormat('dd/MM/yy').format(visibleDays.last.date)}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF007AFF).withValues(alpha: 0.40),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '${visibleDays.length} d · ${_zoomLevel.toStringAsFixed(1)}x',
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF32D2FE),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                  ],
+                ),
+              ),
+
+            // Main Chart Canvas rendered with native 1:1 scale and pinch gesture
+            Expanded(
+              child: _wrapWithPinchZoom(
+                RepaintBoundary(
+                  child: _tab == 0
+                      ? StationChartRenderer.buildHistoricalPrecipitationChart(
+                          visibleDays,
+                          isFullscreen: true,
+                          isLandscape: isLandscape,
+                        )
+                      : StationChartRenderer.buildHistoricalTemperatureChart(
+                          visibleDays,
+                          isFullscreen: true,
+                          isLandscape: isLandscape,
+                        ),
+                ),
+                days.length,
+              ),
+            ),
+
+            // Liquid Crystal Timeline Scrubber Bar
+            if (days.length > 7) ...[
+              const SizedBox(height: 6),
+              _HistoricalTimelineScrubber(
+                startDate: days.first.date,
+                endDate: days.last.date,
+                visibleStartDate: visibleDays.first.date,
+                visibleEndDate: visibleDays.last.date,
+                panFraction: _panFraction,
+                windowFraction: windowFraction,
+                onPanChanged: (newPan) {
+                  setState(() {
+                    _panFraction = newPan;
+                  });
+                },
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Liquid Crystal Timeline Scrubber for horizontal navigation across historical data.
+class _HistoricalTimelineScrubber extends StatelessWidget {
+  final DateTime startDate;
+  final DateTime endDate;
+  final DateTime visibleStartDate;
+  final DateTime visibleEndDate;
+  final double panFraction;
+  final double windowFraction;
+  final ValueChanged<double> onPanChanged;
+
+  const _HistoricalTimelineScrubber({
+    required this.startDate,
+    required this.endDate,
+    required this.visibleStartDate,
+    required this.visibleEndDate,
+    required this.panFraction,
+    required this.windowFraction,
+    required this.onPanChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final totalWidth = constraints.maxWidth;
+        final capsuleWidth = (totalWidth * windowFraction).clamp(24.0, totalWidth);
+        final availableTrack = math.max(1.0, totalWidth - capsuleWidth);
+        final capsuleLeft = (availableTrack * panFraction).clamp(0.0, availableTrack);
+
+        return Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+          decoration: BoxDecoration(
+            color: const Color(0x30182438),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.10),
+              width: 0.6,
+            ),
+          ),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: (details) {
+              if (availableTrack <= 0) return;
+              final deltaFraction = details.delta.dx / availableTrack;
+              final newPan = (panFraction + deltaFraction).clamp(0.0, 1.0);
+              onPanChanged(newPan);
+            },
+            onTapDown: (details) {
+              if (availableTrack <= 0) return;
+              final tapX = details.localPosition.dx;
+              final targetLeft = tapX - (capsuleWidth / 2);
+              final newPan = (targetLeft / availableTrack).clamp(0.0, 1.0);
+              HapticFeedback.selectionClick();
+              onPanChanged(newPan);
+            },
+            child: Stack(
+              children: [
+                // Track line background
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.04),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                // Start and End labels
+                Positioned(
+                  left: 6,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: Text(
+                      DateFormat('dd/MM/yy').format(startDate),
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: Colors.white.withValues(alpha: 0.35),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 6,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: Text(
+                      DateFormat('dd/MM/yy').format(endDate),
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: Colors.white.withValues(alpha: 0.35),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+                // Active window capsule
+                Positioned(
+                  left: capsuleLeft,
+                  width: capsuleWidth,
+                  top: 1,
+                  bottom: 1,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: const Color(0xFF32D2FE).withValues(alpha: 0.70),
+                        width: 0.8,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF007AFF).withValues(alpha: 0.30),
+                          blurRadius: 5,
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Container(
+                        width: 14,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(1.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -3431,17 +3792,20 @@ class StationChartRenderer {
       return const AxisTitles(sideTitles: SideTitles(showTitles: false));
     }
 
+    final isUltraDetailed = days.length <= 12;
+    final bool useMonthYear = days.length > 120;
+
     final targetLabelCount = isLandscape
-        ? (isFullscreen ? 10 : 7)
-        : (isFullscreen ? 7 : 4);
+        ? (isFullscreen ? (isUltraDetailed ? 12 : 10) : 7)
+        : (isFullscreen ? (days.length <= 7 ? 7 : 5) : 4);
 
     final step = math.max(1, (days.length / targetLabelCount).round());
-    final bool useMonthYear = days.length > 120;
+    const catWeekdays = ['dl', 'dt', 'dc', 'dj', 'dv', 'ds', 'dg'];
 
     return AxisTitles(
       sideTitles: SideTitles(
         showTitles: true,
-        reservedSize: 22,
+        reservedSize: isFullscreen ? 24 : 22,
         interval: step.toDouble(),
         getTitlesWidget: (val, meta) {
           final idx = val.round();
@@ -3457,18 +3821,21 @@ class StationChartRenderer {
           }
 
           final d = days[idx];
-          final String label = useMonthYear
-              ? DateFormat('MMM yy').format(d.date)
-              : DateFormat('dd/MM').format(d.date);
+          final weekdayStr = catWeekdays[(d.date.weekday - 1) % 7];
+          final String label = isUltraDetailed
+              ? '$weekdayStr ${DateFormat('dd/MM').format(d.date)}'
+              : (useMonthYear
+                  ? DateFormat('MMM yy').format(d.date)
+                  : DateFormat('dd/MM').format(d.date));
 
           return Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 8.5,
-                fontWeight: FontWeight.w500,
-                color: Colors.white38,
+              style: TextStyle(
+                fontSize: isFullscreen ? (isUltraDetailed ? 9.5 : 9.0) : 8.5,
+                fontWeight: isUltraDetailed ? FontWeight.w600 : FontWeight.w500,
+                color: isUltraDetailed ? Colors.white70 : Colors.white38,
               ),
             ),
           );
@@ -3502,9 +3869,15 @@ class StationChartRenderer {
     final barGroups = <BarChartGroupData>[];
     var maxVal = 1.0;
     final rodWidth = isFullscreen
-        ? (days.length <= 35
-            ? 12.0
-            : (days.length <= 100 ? 6.0 : (days.length <= 365 ? 2.5 : 1.5)))
+        ? (days.length <= 10
+            ? (isLandscape ? 28.0 : 20.0)
+            : (days.length <= 25
+                ? (isLandscape ? 16.0 : 12.0)
+                : (days.length <= 60
+                    ? (isLandscape ? 9.0 : 7.0)
+                    : (days.length <= 120
+                        ? 4.5
+                        : (days.length <= 365 ? 2.5 : 1.5)))))
         : (220.0 / days.length).clamp(1.5, 10.0);
 
     for (var i = 0; i < days.length; i++) {
@@ -3526,7 +3899,7 @@ class StationChartRenderer {
                   : null,
               color: val > 0 ? null : Colors.white10,
               width: rodWidth,
-              borderRadius: BorderRadius.circular(rodWidth / 2),
+              borderRadius: BorderRadius.circular(math.min(rodWidth / 2, 6.0)),
             ),
           ],
         ),
@@ -3710,6 +4083,22 @@ class StationChartRenderer {
 
     int? lastTouchedSpotIndex;
 
+    final showDots = isFullscreen && days.length <= 25;
+    FlDotData buildDotData(Color color) {
+      if (!showDots) return const FlDotData(show: false);
+      return FlDotData(
+        show: true,
+        getDotPainter: (spot, percent, barData, index) {
+          return FlDotCirclePainter(
+            radius: days.length <= 10 ? 4.0 : 2.8,
+            color: color,
+            strokeWidth: 1.5,
+            strokeColor: Colors.white.withValues(alpha: 0.9),
+          );
+        },
+      );
+    }
+
     final chart = LineChart(
       LineChartData(
         minY: chartMinY,
@@ -3808,27 +4197,27 @@ class StationChartRenderer {
             isCurved: days.length <= 90,
             curveSmoothness: 0.18,
             color: const Color(0xFFFF5252),
-            barWidth: isFullscreen ? 2.5 : 1.8,
+            barWidth: isFullscreen ? (days.length <= 25 ? 3.0 : 2.5) : 1.8,
             isStrokeCapRound: true,
-            dotData: const FlDotData(show: false),
+            dotData: buildDotData(const Color(0xFFFF5252)),
           ),
           LineChartBarData(
             spots: meanSpots,
             isCurved: days.length <= 90,
             curveSmoothness: 0.18,
             color: const Color(0xFFFFA726),
-            barWidth: isFullscreen ? 2.2 : 1.6,
+            barWidth: isFullscreen ? (days.length <= 25 ? 2.6 : 2.2) : 1.6,
             isStrokeCapRound: true,
-            dotData: const FlDotData(show: false),
+            dotData: buildDotData(const Color(0xFFFFA726)),
           ),
           LineChartBarData(
             spots: minSpots,
             isCurved: days.length <= 90,
             curveSmoothness: 0.18,
             color: const Color(0xFF00D4FF),
-            barWidth: isFullscreen ? 2.5 : 1.8,
+            barWidth: isFullscreen ? (days.length <= 25 ? 3.0 : 2.5) : 1.8,
             isStrokeCapRound: true,
-            dotData: const FlDotData(show: false),
+            dotData: buildDotData(const Color(0xFF00D4FF)),
           ),
         ],
       ),
