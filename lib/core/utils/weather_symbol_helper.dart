@@ -10,8 +10,11 @@ class WeatherSymbolHelper {
   /// Returns the official Meteocat PNG icon URL for an estat del cel code.
   static String getEstatCelUrl(dynamic code) {
     var c = code?.toString().trim() ?? '1';
+    if (c.startsWith('//')) {
+      c = 'https:$c';
+    }
     // If it's already an SVG url or full url, replace .svg with .png if needed
-    if (c.startsWith('http')) {
+    if (c.contains('http') || c.contains('.svg') || c.contains('.png')) {
       return c.replaceAll('.svg', '.png');
     }
     // Clean any non-alphanumeric except suffix 'n'
