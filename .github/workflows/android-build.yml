@@ -42,16 +42,6 @@ jobs:
           build-scan-terms-of-use-url: 'https://gradle.com/terms-of-service'
           build-scan-terms-of-use-agree: 'yes'
 
-      - name: Cache Android NDK & CMake
-        uses: actions/cache@v4.3.0
-        with:
-          path: |
-            /usr/local/lib/android/sdk/ndk
-            /usr/local/lib/android/sdk/cmake
-          key: ${{ runner.os }}-android-ndk-cmake-28
-          restore-keys: |
-            ${{ runner.os }}-android-ndk-cmake-
-
       - name: Setup Flutter
         uses: subosito/flutter-action@v2.23.0
         with:
@@ -199,16 +189,6 @@ jobs:
           build-scan-publish: true
           build-scan-terms-of-use-url: 'https://gradle.com/terms-of-service'
           build-scan-terms-of-use-agree: 'yes'
-
-      - name: Cache Android NDK & CMake
-        uses: actions/cache@v4.3.0
-        with:
-          path: |
-            /usr/local/lib/android/sdk/ndk
-            /usr/local/lib/android/sdk/cmake
-          key: ${{ runner.os }}-android-ndk-cmake-28
-          restore-keys: |
-            ${{ runner.os }}-android-ndk-cmake-
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2.23.0
