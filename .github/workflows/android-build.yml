@@ -15,8 +15,6 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # Keep the Android build's memory usage predictable on GitHub-hosted runners.
-  GRADLE_OPTS: -Dorg.gradle.daemon=false
 
 permissions:
   contents: write
@@ -52,10 +50,15 @@ jobs:
           cache: true
 
       - name: Install Android SDK components
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          # sdkmanager closes stdin after accepting the available licenses.
+          # Let its exit code determine the pipeline status; 'yes' may receive SIGPIPE.
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
           "$SDKMANAGER" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Install dependencies
@@ -123,42 +126,46 @@ jobs:
 
       - name: Generate Build Summary
         if: always()
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "## 🔍 Pull Request Analysis Summary" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "| Status | Details |" >> $GITHUB_STEP_SUMMARY
-            echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-            echo "| **Event** | Pull Request (`${{ github.event.pull_request.number }}` / `${{ github.head_ref }}`) |" >> $GITHUB_STEP_SUMMARY
-            echo "| **Flutter Analyze** | ${{ steps.analyze.outcome == 'success' && 'PASSED ✅' || 'FAILED ❌' }} |" >> $GITHUB_STEP_SUMMARY
-            echo "| **Environment** | Java 17 (Zulu) • Flutter (stable) |" >> $GITHUB_STEP_SUMMARY
+            {
+              printf '%s\n' '## 🔍 Pull Request Analysis Summary' ''
+              printf '%s\n' '| Status | Details |' '| :--- | :--- |'
+              printf '| **Event** | Pull Request (#%s / %s) |\n' "$PR_NUMBER" "$HEAD_REF"
+              printf '%s\n' '| **Flutter Analyze** | ${{ steps.analyze.outcome == 'success' && 'PASSED ✅' || steps.analyze.outcome == 'failure' && 'FAILED ❌' || 'SKIPPED ⚪' }} |'
+              printf '%s\n' '| **Environment** | Java 17 (Zulu) • Flutter (stable) |'
+            } >> "$GITHUB_STEP_SUMMARY"
           else
             AAB_PATH="build/app/outputs/bundle/release/app-release.aab"
             VERSION_LINE=$(grep "^version:" pubspec.yaml | head -n 1 | awk '{print $2}')
             VERSION_NAME=$(echo "$VERSION_LINE" | cut -d'+' -f1)
             BUILD_NUMBER=$(echo "$VERSION_LINE" | cut -d'+' -f2)
 
-            echo "## 📱 Android AAB Build Summary" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
+            {
+              printf '%s\n' '## 📱 Android AAB Build Summary' ''
+            } >> "$GITHUB_STEP_SUMMARY"
 
             if [ -f "$AAB_PATH" ]; then
               FILE_SIZE=$(du -h "$AAB_PATH" | cut -f1)
               SHA256=$(sha256sum "$AAB_PATH" | awk '{print $1}')
 
-              echo "| Metric | Details |" >> $GITHUB_STEP_SUMMARY
-              echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-              echo "| **Package Name** | `cat.radarcat.app` |" >> $GITHUB_STEP_SUMMARY
-              echo "| **App Version** | `v${VERSION_NAME}` (Build `${BUILD_NUMBER}`) |" >> $GITHUB_STEP_SUMMARY
-              echo "| **Artifact** | `app-release.aab` (`${FILE_SIZE}`) |" >> $GITHUB_STEP_SUMMARY
-              echo "| **SHA-256 Checksum** | `${SHA256}` |" >> $GITHUB_STEP_SUMMARY
-              if [ "${{ steps.play_store.outcome }}" = "success" ]; then
-                echo "| **Google Play Track** | `internal` (Uploaded ✅) |" >> $GITHUB_STEP_SUMMARY
-              else
-                echo "| **Google Play Track** | `internal` (Upload Skipped / Already Exists ⚠️) |" >> $GITHUB_STEP_SUMMARY
-              fi
-              echo "| **Environment** | Java 17 (Zulu) • Flutter (stable) |" >> $GITHUB_STEP_SUMMARY
+              {
+                printf '%s\n' '| Metric | Details |' '| :--- | :--- |' '| **Package Name** | `cat.radarcat.app` |'
+                printf '| **App Version** | `v%s` (Build `%s`) |\n' "$VERSION_NAME" "$BUILD_NUMBER"
+                printf '| **Artifact** | `app-release.aab` (`%s`) |\n' "$FILE_SIZE"
+                printf '| **SHA-256 Checksum** | `%s` |\n' "$SHA256"
+                if [ "${{ steps.play_store.outcome }}" = "success" ]; then
+                  printf '%s\n' '| **Google Play Track** | `internal` (Uploaded ✅) |'
+                else
+                  printf '%s\n' '| **Google Play Track** | `internal` (Upload Skipped / Already Exists ⚠️) |'
+                fi
+                printf '%s\n' '| **Environment** | Java 17 (Zulu) • Flutter (stable) |'
+              } >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "❌ **Build Failed:** AAB artifact was not generated." >> $GITHUB_STEP_SUMMARY
+              printf '%s\n' '❌ **Build Failed:** AAB artifact was not generated.' >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
 
@@ -250,22 +257,23 @@ jobs:
           VERSION_NAME=$(echo "$VERSION_LINE" | cut -d'+' -f1)
           BUILD_NUMBER=$(echo "$VERSION_LINE" | cut -d'+' -f2)
 
-          echo "## 📱 Android APK Build Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
+          {
+            printf '%s\n' '## 📱 Android APK Build Summary' ''
+          } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -f "$APK_PATH" ]; then
             FILE_SIZE=$(du -h "$APK_PATH" | cut -f1)
             SHA256=$(sha256sum "$APK_PATH" | awk '{print $1}')
 
-            echo "| Metric | Details |" >> $GITHUB_STEP_SUMMARY
-            echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-            echo "| **Package Name** | `cat.radarcat.app` |" >> $GITHUB_STEP_SUMMARY
-            echo "| **App Version** | `v${VERSION_NAME}` (Build `${BUILD_NUMBER}`) |" >> $GITHUB_STEP_SUMMARY
-            echo "| **Artifact** | `app-release.apk` (`${FILE_SIZE}`) |" >> $GITHUB_STEP_SUMMARY
-            echo "| **SHA-256 Checksum** | `${SHA256}` |" >> $GITHUB_STEP_SUMMARY
-            echo "| **Environment** | Java 17 (Zulu) • Flutter (stable) |" >> $GITHUB_STEP_SUMMARY
+            {
+              printf '%s\n' '| Metric | Details |' '| :--- | :--- |' '| **Package Name** | `cat.radarcat.app` |'
+              printf '| **App Version** | `v%s` (Build `%s`) |\n' "$VERSION_NAME" "$BUILD_NUMBER"
+              printf '| **Artifact** | `app-release.apk` (`%s`) |\n' "$FILE_SIZE"
+              printf '| **SHA-256 Checksum** | `%s` |\n' "$SHA256"
+              printf '%s\n' '| **Environment** | Java 17 (Zulu) • Flutter (stable) |'
+            } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "❌ **Build Failed:** APK artifact was not generated." >> $GITHUB_STEP_SUMMARY
+            printf '%s\n' '❌ **Build Failed:** APK artifact was not generated.' >> "$GITHUB_STEP_SUMMARY"
           fi
 
   release:
@@ -346,23 +354,25 @@ jobs:
           APK_PATH="release-assets/app-release.apk"
           AAB_PATH="release-assets/app-release.aab"
 
-          echo "## 🚀 GitHub Release Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Metric | Details |" >> $GITHUB_STEP_SUMMARY
-          echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Package Name** | `cat.radarcat.app` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Release Tag** | `v${VERSION_NAME}` |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Release Title** | `${VERSION_NAME} (${BUILD_NUMBER})` |" >> $GITHUB_STEP_SUMMARY
+          {
+            printf '%s\n' '## 🚀 GitHub Release Summary' '' '| Metric | Details |' '| :--- | :--- |' '| **Package Name** | `cat.radarcat.app` |'
+            printf '| **Release Tag** | `v%s` |\n' "$VERSION_NAME"
+            printf '| **Release Title** | `%s (%s)` |\n' "$VERSION_NAME" "$BUILD_NUMBER"
+          } >> "$GITHUB_STEP_SUMMARY"
           if [ -f "$APK_PATH" ]; then
             APK_SIZE=$(du -h "$APK_PATH" | cut -f1)
             SHA256_APK=$(sha256sum "$APK_PATH" | awk '{print $1}')
-            echo "| **APK Asset** | `app-release.apk` (`${APK_SIZE}`) |" >> $GITHUB_STEP_SUMMARY
-            echo "| **APK SHA-256** | `${SHA256_APK}` |" >> $GITHUB_STEP_SUMMARY
+            {
+              printf '| **APK Asset** | `app-release.apk` (`%s`) |\n' "$APK_SIZE"
+              printf '| **APK SHA-256** | `%s` |\n' "$SHA256_APK"
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ -f "$AAB_PATH" ]; then
             AAB_SIZE=$(du -h "$AAB_PATH" | cut -f1)
             SHA256_AAB=$(sha256sum "$AAB_PATH" | awk '{print $1}')
-            echo "| **AAB Asset** | `app-release.aab` (`${AAB_SIZE}`) |" >> $GITHUB_STEP_SUMMARY
-            echo "| **AAB SHA-256** | `${SHA256_AAB}` |" >> $GITHUB_STEP_SUMMARY
+            {
+              printf '| **AAB Asset** | `app-release.aab` (`%s`) |\n' "$AAB_SIZE"
+              printf '| **AAB SHA-256** | `%s` |\n' "$SHA256_AAB"
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "| **Release Notes** | Auto-generated with PRs |" >> $GITHUB_STEP_SUMMARY
+          printf '%s\n' '| **Release Notes** | Auto-generated with PRs |' >> "$GITHUB_STEP_SUMMARY"
