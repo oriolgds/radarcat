@@ -15,6 +15,8 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # Keep the Android build's memory usage predictable on GitHub-hosted runners.
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
 
 permissions:
   contents: write
@@ -49,13 +51,12 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Cache Pub dependencies
-        uses: actions/cache@v4.3.0
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pub-
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Install dependencies
         run: flutter pub get
@@ -97,15 +98,7 @@ jobs:
 
       - name: Build Android App Bundle
         if: github.event_name != 'pull_request'
-        run: |
-          set -euo pipefail
-          flutter build appbundle --release --no-pub &
-          build_pid=$!
-          while kill -0 "$build_pid" 2>/dev/null; do
-            echo "AAB build in progress..."
-            sleep 60
-          done
-          wait "$build_pid"
+        run: flutter build appbundle --release --no-pub
 
       - name: Upload AAB Artifact
         if: github.event_name != 'pull_request' && always()
@@ -114,6 +107,7 @@ jobs:
         with:
           name: app-release-aab
           path: build/app/outputs/bundle/release/app-release.aab
+          compression-level: 0
 
       - name: Upload to Google Play
         id: play_store
@@ -197,13 +191,12 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Cache Pub dependencies
-        uses: actions/cache@v4.3.0
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-pub-${{ hashFiles('**/pubspec.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pub-
+      - name: Install Android SDK components
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Install dependencies
         run: flutter pub get
@@ -238,15 +231,7 @@ jobs:
           EOF
 
       - name: Build Android APK
-        run: |
-          set -euo pipefail
-          flutter build apk --release --no-pub &
-          build_pid=$!
-          while kill -0 "$build_pid" 2>/dev/null; do
-            echo "APK build in progress..."
-            sleep 60
-          done
-          wait "$build_pid"
+        run: flutter build apk --release --no-pub
 
       - name: Upload APK Artifact
         if: always()
@@ -255,6 +240,7 @@ jobs:
         with:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          compression-level: 0
 
       - name: Generate APK Build Summary
         if: always()
