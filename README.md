@@ -1,5 +1,5 @@
 # 🌧️ RadarCAT
-
+[![Android Build & Release](https://github.com/oriolgds/radarcat/actions/workflows/android-build.yml/badge.svg)](https://github.com/oriolgds/radarcat/actions/workflows/android-build.yml)
 > **Aplicació meteorològica d'alta precisió per a Catalunya amb estètica Apple Liquid Glass.**
 
 RadarCAT és una aplicació multiplataforma desenvolupada en **Flutter** per a la visualització en temps real i alta resolució del radar de precipitacions, satèl·lit d'última generació (EUMETSAT MTG), xarxes d'estacions automàtiques (XEMA) i predicció meteorològica municipal i general del **Servei Meteorològic de Catalunya (Meteocat)**.
