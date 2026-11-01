@@ -54,11 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          # sdkmanager closes stdin after accepting the available licenses.
-          # Let its exit code determine the pipeline status; 'yes' may receive SIGPIPE.
-          set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
-          set -o pipefail
+          # Feed licenses without making 'yes' receiving SIGPIPE fail the step.
+          "$SDKMANAGER" --licenses < <(yes 2>/dev/null) >/dev/null
           "$SDKMANAGER" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Install dependencies
