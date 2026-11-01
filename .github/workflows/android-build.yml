@@ -199,10 +199,12 @@ jobs:
           cache: true
 
       - name: Install Android SDK components
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          # Feed licenses without making 'yes' receiving SIGPIPE fail the step.
+          "$SDKMANAGER" --licenses < <(yes 2>/dev/null) >/dev/null
           "$SDKMANAGER" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Install dependencies
