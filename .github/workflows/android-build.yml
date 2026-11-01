@@ -189,7 +189,7 @@ jobs:
         with:
           build-scan-publish: true
           build-scan-terms-of-use-url: 'https://gradle.com/terms-of-service'
-          build-scan-terms-of-service-agree: 'yes'
+          build-scan-terms-of-use-agree: 'yes'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2.23.0
@@ -330,11 +330,27 @@ jobs:
 
       - name: Delete uploaded workflow artifacts
         if: steps.create_release.outcome == 'success'
-        uses: geekyeggo/delete-artifact@v5
+        uses: actions/github-script@v7
         with:
-          name: |
-            app-release-aab
-            app-release-apk
+          script: |
+            const artifactNames = new Set(["app-release-aab", "app-release-apk"]);
+            const { data: { artifacts } } = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+              per_page: 100,
+            });
+
+            const artifactsToDelete = artifacts.filter(({ name }) => artifactNames.has(name));
+
+            await Promise.all(artifactsToDelete.map(({ id, name }) => {
+              core.info(`Deleting workflow artifact: ${name} (${id})`);
+              return github.rest.actions.deleteArtifact({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                artifact_id: id,
+              });
+            }));
 
       - name: Generate Release Summary
         if: always()
