@@ -1783,8 +1783,9 @@ class _AppleCardSectionHeader extends StatelessWidget {
 //  9. APPLE PREDICTION BOTTOM MODE SWITCHER
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// Floating Liquid Crystal mode switcher anchored at the bottom of the Prediction screen,
-/// optically identical to TimelineSlider's pill for seamless continuity.
+/// Floating Liquid Crystal mode switcher anchored at the bottom of the
+/// Prediction screen. Its active capsule mirrors the Radar timeline switcher,
+/// making the reverse navigation feel like the same control continues in place.
 class ApplePredictionBottomModeSwitcher extends StatelessWidget {
   final VoidCallback onTapRadar;
   final VoidCallback? onTapPrediction;
@@ -1797,13 +1798,60 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const trackRadius = 24.0;
+    const pillRadius = 20.0;
+    const iconSize = 13.0;
+    const fontSize = 12.5;
+    const gap = 2.0;
+
+    Widget option({
+      required String label,
+      required IconData icon,
+      required bool active,
+      required VoidCallback? onTap,
+    }) {
+      final color =
+          active ? Colors.white : Colors.white.withValues(alpha: 0.70);
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: active,
+          label: label,
+          child: BouncyPressable(
+            scaleDown: 0.96,
+            onTap: onTap,
+            child: SizedBox.expand(
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: iconSize, color: color),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: fontSize,
+                        fontWeight:
+                            active ? FontWeight.w700 : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return RepaintBoundary(
       child: Container(
         height: 48,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: const Color(0x35141E2B),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(trackRadius),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.35),
@@ -1812,73 +1860,37 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
             ),
           ],
         ),
-        child: Stack(
-          children: [
-            // Directional specular border for the track well
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: SpecularBorderPainter(
-                    borderRadius: 24,
-                    borderWidth: 0.8,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.32),
-                        Colors.white.withValues(alpha: 0.05),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final segmentWidth = (constraints.maxWidth - gap) / 2;
+            return Stack(
               children: [
-                // Radar Button (inactive, taps to pop back to radar)
-                BouncyPressable(
-                  scaleDown: 0.94,
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    onTapRadar();
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      color: Colors.transparent,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          CupertinoIcons.dot_radiowaves_left_right,
-                          size: 13,
-                          color: Colors.white.withValues(alpha: 0.70),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: SpecularBorderPainter(
+                        borderRadius: trackRadius,
+                        borderWidth: 0.8,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.32),
+                            Colors.white.withValues(alpha: 0.05),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Radar',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.75),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-
-                // Predicció Button (active, concentric R = 24 - 4 = 20)
-                BouncyPressable(
-                  scaleDown: 0.96,
-                  onTap: onTapPrediction,
+                Positioned(
+                  left: segmentWidth + gap,
+                  top: 0,
+                  bottom: 0,
+                  width: segmentWidth,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(pillRadius),
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -1890,69 +1902,84 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF007AFF).withValues(alpha: 0.55),
+                          color: const Color(0xFF007AFF)
+                              .withValues(alpha: 0.55),
                           blurRadius: 14,
                           spreadRadius: 1,
                           offset: const Offset(0, 2),
                         ),
                         BoxShadow(
-                          color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
+                          color: const Color(0xFF00D4FF)
+                              .withValues(alpha: 0.35),
                           blurRadius: 8,
                           offset: const Offset(0, 1),
                         ),
                       ],
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(pillRadius),
                       child: Stack(
+                        fit: StackFit.expand,
                         children: [
-                          // Top Bevel Specular Sheen (matching "Per municipi" tab)
-                          Positioned(
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            height: 14,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.white.withValues(alpha: 0.50),
-                                    Colors.white.withValues(alpha: 0.05),
-                                  ],
-                                ),
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x80FFFFFF),
+                                  Color(0x0DFFFFFF),
+                                ],
                               ),
                             ),
                           ),
-                          // Content
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              Icon(
-                                CupertinoIcons.cloud_sun_fill,
-                                size: 13,
-                                color: Colors.white,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Predicció',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: SpecularBorderPainter(
+                                  borderRadius: pillRadius,
+                                  borderWidth: 0.7,
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xA6FFFFFF),
+                                      Color(0x1AFFFFFF),
+                                      Color(0x4DFFFFFF),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
                 ),
+                Row(
+                  children: [
+                    option(
+                      label: 'Radar',
+                      icon: CupertinoIcons.dot_radiowaves_left_right,
+                      active: false,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        onTapRadar();
+                      },
+                    ),
+                    const SizedBox(width: gap),
+                    option(
+                      label: 'Predicció',
+                      icon: CupertinoIcons.cloud_sun_fill,
+                      active: true,
+                      onTap: onTapPrediction,
+                    ),
+                  ],
+                ),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
