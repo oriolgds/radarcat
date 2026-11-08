@@ -1858,36 +1858,47 @@ class _ApplePredictionBottomModeSwitcherState
   Widget _option({
     required String label,
     required IconData icon,
-    required bool active,
+    required Animation<double> activeProgress,
     required VoidCallback? onTap,
   }) {
-    final color =
-        active ? Colors.white : Colors.white.withValues(alpha: 0.70);
     return Expanded(
-      child: Semantics(
-        button: true,
-        selected: active,
-        label: label,
-        child: BouncyPressable(
-          scaleDown: 0.96,
-          onTap: onTap,
-          child: SizedBox.expand(
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: _iconSize, color: color),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: _fontSize,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-                    ),
+      child: BouncyPressable(
+        scaleDown: 0.96,
+        onTap: onTap,
+        child: SizedBox.expand(
+          child: Center(
+            child: AnimatedBuilder(
+              animation: activeProgress,
+              builder: (context, _) {
+                final t = activeProgress.value;
+                final active = t >= 0.5;
+                final color = Color.lerp(
+                  Colors.white.withValues(alpha: 0.70),
+                  Colors.white,
+                  t,
+                )!;
+                return Semantics(
+                  button: true,
+                  selected: active,
+                  label: label,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: _iconSize, color: color),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: _fontSize,
+                          fontWeight:
+                              active ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),
@@ -2025,14 +2036,14 @@ class _ApplePredictionBottomModeSwitcherState
                     _option(
                       label: 'Radar',
                       icon: CupertinoIcons.dot_radiowaves_left_right,
-                      active: false,
+                      activeProgress: ReverseAnimation(_position),
                       onTap: _returnToRadar,
                     ),
                     const SizedBox(width: _gap),
                     _option(
                       label: 'Predicció',
                       icon: CupertinoIcons.cloud_sun_fill,
-                      active: true,
+                      activeProgress: _position,
                       onTap: widget.onTapPrediction,
                     ),
                   ],
