@@ -1755,6 +1755,72 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
        );
 }
 
+/// Horizontal page transition for mode changes that should feel like moving
+/// between adjacent surfaces, without changing the behaviour of [LiquidPageRoute].
+///
+/// The destination enters from the trailing edge with a restrained depth shift.
+/// Reverse navigation naturally carries it back out in the opposite direction.
+class LiquidHorizontalPageRoute<T> extends PageRouteBuilder<T> {
+  final WidgetBuilder builder;
+
+  LiquidHorizontalPageRoute({
+    required this.builder,
+    super.settings,
+    super.fullscreenDialog = false,
+  }) : super(
+         pageBuilder: (context, animation, secondaryAnimation) {
+           FocusManager.instance.primaryFocus?.unfocus();
+           SystemChannels.textInput.invokeMethod('TextInput.hide');
+           return builder(context);
+         },
+         transitionDuration: const Duration(milliseconds: 400),
+         reverseTransitionDuration: const Duration(milliseconds: 340),
+         opaque: true,
+         barrierColor: const Color(0x66000000),
+         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+           final motion = CurvedAnimation(
+             parent: animation,
+             curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+             reverseCurve: const Cubic(0.7, 0.0, 0.84, 0.0),
+           );
+           final slide = Tween<Offset>(
+             begin: const Offset(0.14, 0.0),
+             end: Offset.zero,
+           ).animate(motion);
+           final depth = Tween<double>(
+             begin: 0.985,
+             end: 1.0,
+           ).animate(motion);
+           final fade = Tween<double>(
+             begin: 0.82,
+             end: 1.0,
+           ).animate(
+             CurvedAnimation(
+               parent: animation,
+               curve: const Interval(0.0, 0.82, curve: Curves.easeOutCubic),
+               reverseCurve: const Interval(
+                 0.12,
+                 1.0,
+                 curve: Curves.easeInCubic,
+               ),
+             ),
+           );
+
+           return FadeTransition(
+             opacity: fade,
+             child: SlideTransition(
+               position: slide,
+               child: ScaleTransition(
+                 scale: depth,
+                 alignment: Alignment.center,
+                 child: child,
+               ),
+             ),
+           );
+         },
+       );
+}
+
 /// Apple Liquid Crystal Morph Page Route that expands smoothly from a bottom modal
 /// [sourceRect] into a full-screen view with fluid spring deceleration.
 /// Supports interactive scroll-driven expansion via [isInteractive] and [controller].
