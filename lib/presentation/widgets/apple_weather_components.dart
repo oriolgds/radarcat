@@ -406,9 +406,12 @@ class Apple7DayOutlookCard extends StatelessWidget {
   Widget build(BuildContext context) {
     if (daily.isEmpty) return const SizedBox.shrink();
 
+    // Strictly limit to 7 days to match Apple Weather 7-day outlook card design
+    final displayDaily = daily.length > 7 ? daily.take(7).toList() : daily;
+
     // Calculate global weekly min and max
     int globalMin = 100, globalMax = -100;
-    for (final d in daily) {
+    for (final d in displayDaily) {
       if (d.minTemp < globalMin) globalMin = d.minTemp;
       if (d.maxTemp > globalMax) globalMax = d.maxTemp;
     }
@@ -440,7 +443,7 @@ class Apple7DayOutlookCard extends StatelessWidget {
           const SizedBox(height: 4),
 
           // Daily rows with hairline dividers
-          for (int i = 0; i < daily.length; i++) ...[
+          for (int i = 0; i < displayDaily.length; i++) ...[
             if (i > 0)
               Divider(
                 height: 1,
@@ -450,7 +453,7 @@ class Apple7DayOutlookCard extends StatelessWidget {
                 endIndent: 16,
               ),
             _AppleDailyRow(
-              daily: daily[i],
+              daily: displayDaily[i],
               isToday: i == 0,
               currentTemp: currentTemp,
               globalMin: globalMin,

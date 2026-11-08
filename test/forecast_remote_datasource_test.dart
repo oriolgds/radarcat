@@ -184,5 +184,118 @@ void main() {
       expect(muni.daily[0].minTemp, equals(14));
       expect(muni.daily[0].precipProbability, equals(0));
     });
+
+    test('parses municipal forecast HTML with tabs-dia and merges seamlessly with 7-day chart', () {
+      const mockHtmlWithTabs = '''
+        <!DOCTYPE html>
+        <html>
+        <head><title>El temps a Barcelona | Meteocat</title></head>
+        <body>
+          <div id="tabs-dia1" data-tab="Diumenge 8">
+            <p class="h7"><strong>Avui</strong>. <time datetime="2026-11-08T09:00:00+01:00">Diumenge 8</time></p>
+            <table>
+              <tr>
+                <th>10 h</th>
+                <th>11 h</th>
+              </tr>
+              <tr>
+                <td><img src="https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/21.svg" title="Sol"></td>
+                <td><img src="https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/21.svg" title="Sol"></td>
+              </tr>
+              <tr>
+                <td>18</td>
+                <td>20</td>
+              </tr>
+              <tr>
+                <td>0.0</td>
+                <td>0.0</td>
+              </tr>
+            </table>
+          </div>
+
+          <div id="tabs-dia2" data-tab="Dilluns 9">
+            <p class="h7"><strong>Demà</strong>. <time datetime="2026-11-09T09:00:00+01:00">Dilluns 9</time></p>
+            <table>
+              <tr>
+                <th>14 h</th>
+              </tr>
+              <tr>
+                <td><img src="https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/4.svg" title="Núvols"></td>
+              </tr>
+              <tr>
+                <td>21</td>
+              </tr>
+              <tr>
+                <td>0.5</td>
+              </tr>
+            </table>
+          </div>
+
+          <div id="tabs-dia3" data-tab="Dimarts 10">
+            <p class="h7"><strong>Demà passat</strong>. <time datetime="2026-11-10T09:00:00+01:00">Dimarts 10</time></p>
+            <table>
+              <tr>
+                <th>14 h</th>
+              </tr>
+              <tr>
+                <td><img src="https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/2.svg" title="Serè"></td>
+              </tr>
+              <tr>
+                <td>23</td>
+              </tr>
+              <tr>
+                <td>0.0</td>
+              </tr>
+            </table>
+          </div>
+
+          <script>
+            Meteocat.graficaMunicipal.renderitzarGrafica(
+              'grafica-municipal',
+              {
+                'dies': ["DC. 11","DJ. 12","DV. 13","DS. 14"],
+                'tmax': [22, 22, 21, 20],
+                'tmin': [15, 15, 14, 13],
+                'pprec': [50, 61, 37, 28],
+                'estatcel': [{y:26, marker: {symbol: 'url(https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/23.png)'}}, {y:26, marker: {symbol: 'url(https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/23.png)'}}, {y:25, marker: {symbol: 'url(https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/3.png)'}}, {y:24, marker: {symbol: 'url(https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/3.png)'}}]
+              },
+              {}
+            );
+          </script>
+        </body>
+        </html>
+      ''';
+
+      final muni = MeteocatForecastRemoteDataSource.parseMunicipalForecastFromHtml(
+        html: mockHtmlWithTabs,
+        municipalityCode: '080193',
+        fallbackName: 'Barcelona',
+      );
+
+      // Hourly items from tab 1, 2, 3
+      expect(muni.hourly.length, equals(4));
+      expect(muni.hourly[0].isTomorrow, isFalse);
+      expect(muni.hourly[2].isTomorrow, isTrue);
+
+      // Daily list: tabs-dia 8, 9, 10 + graph 11, 12, 13, 14 = 7 days consecutive!
+      expect(muni.daily.length, equals(7));
+      expect(muni.daily[0].dayLabel, equals('DG. 8'));
+      expect(muni.daily[0].minTemp, equals(18));
+      expect(muni.daily[0].maxTemp, equals(20));
+
+      expect(muni.daily[1].dayLabel, equals('DL. 9'));
+      expect(muni.daily[1].maxTemp, equals(21));
+      expect(muni.daily[1].precipProbability, equals(50));
+
+      expect(muni.daily[2].dayLabel, equals('DT. 10'));
+      expect(muni.daily[2].maxTemp, equals(23));
+
+      expect(muni.daily[3].dayLabel, equals('DC. 11'));
+      expect(muni.daily[3].maxTemp, equals(22));
+
+      expect(muni.daily[4].dayLabel, equals('DJ. 12'));
+      expect(muni.daily[5].dayLabel, equals('DV. 13'));
+      expect(muni.daily[6].dayLabel, equals('DS. 14'));
+    });
   });
 }
