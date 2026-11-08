@@ -745,13 +745,16 @@ class _RadarPredictionSwitcherState
     );
   }
 
-  Widget _buildActivePill() {
+  Widget _buildActivePill(double segmentWidth) {
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        return FractionallySizedBox(
-          widthFactor: 0.5,
-          alignment: Alignment(-1.0 + (2.0 * _position.value), 0.0),
+        final slide = _position.value * (segmentWidth + _segmentGap);
+        return Positioned(
+          left: slide,
+          top: 0,
+          bottom: 0,
+          width: segmentWidth,
           child: Transform(
             alignment: Alignment.center,
             transform: Matrix4.diagonal3Values(_stretch.value, 1.0, 1.0),
@@ -866,13 +869,7 @@ class _RadarPredictionSwitcherState
                     ),
                   ),
                 ),
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: segmentWidth,
-                  child: _buildActivePill(),
-                ),
+                _buildActivePill(segmentWidth),
                 Row(
                   children: [
                     Expanded(
