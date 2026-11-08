@@ -701,11 +701,15 @@ class _RadarPredictionSwitcherState
   Widget _buildOption({
     required IconData icon,
     required String label,
-    required bool selected,
+    required Animation<double> activeProgress,
     required VoidCallback? onTap,
   }) {
-    final color =
-        selected ? Colors.white : Colors.white.withValues(alpha: 0.70);
+    final selected = activeProgress.value > 0.5;
+    final color = Color.lerp(
+      Colors.white.withValues(alpha: 0.70),
+      Colors.white,
+      activeProgress.value,
+    )!;
     return Expanded(
       child: Semantics(
         button: true,
@@ -716,7 +720,9 @@ class _RadarPredictionSwitcherState
           onTap: onTap,
           child: SizedBox.expand(
             child: Center(
-              child: Row(
+              child: AnimatedBuilder(
+                animation: activeProgress,
+                builder: (context, _) => Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(icon, size: _iconSize, color: color),
@@ -724,10 +730,15 @@ class _RadarPredictionSwitcherState
                   Text(
                     label,
                     style: TextStyle(
-                      color: color,
+                      color: Color.lerp(
+                        Colors.white.withValues(alpha: 0.70),
+                        Colors.white,
+                        activeProgress.value,
+                      ),
                       fontSize: _fontSize,
-                      fontWeight:
-                          selected ? FontWeight.w700 : FontWeight.w600,
+                      fontWeight: activeProgress.value > 0.5
+                          ? FontWeight.w700
+                          : FontWeight.w600,
                     ),
                   ),
                 ],
