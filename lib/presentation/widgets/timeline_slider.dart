@@ -684,7 +684,7 @@ class _RadarPredictionSwitcherState
 
     try {
       await Navigator.of(context).push(
-        LiquidPageRoute(
+        LiquidHorizontalPageRoute(
           builder: (_) => MunicipalForecastScreen(
             lat: targetLat,
             lon: targetLon,
