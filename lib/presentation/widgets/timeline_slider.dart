@@ -624,12 +624,12 @@ class _RadarPredictionSwitcher extends ConsumerStatefulWidget {
 class _RadarPredictionSwitcherState
     extends ConsumerState<_RadarPredictionSwitcher>
     with SingleTickerProviderStateMixin {
-  static const double _trackRadius = 24.0;
-  static const double _innerRadius = 20.0;
-  static const double _trackHeight = 48.0;
-  static const double _trackPadding = 4.0;
-  static const double _segmentGap = 2.0;
-  static const double _iconSize = 13.0;
+  static const double _trackRadius = 24;
+  static const double _innerRadius = 20;
+  static const double _trackHeight = 48;
+  static const double _trackPadding = 4;
+  static const double _segmentGap = 2;
+  static const double _iconSize = 13;
   static const double _fontSize = 12.5;
 
   late final AnimationController _controller;
@@ -646,16 +646,16 @@ class _RadarPredictionSwitcherState
     );
     _position = CurvedAnimation(
       parent: _controller,
-      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+      curve: const Cubic(0.16, 1, 0.3, 1),
     );
     _stretch = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.0, end: 1.045)
+        tween: Tween<double>(begin: 1, end: 1.045)
             .chain(CurveTween(curve: Curves.easeOut)),
         weight: 42,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1.045, end: 1.0)
+        tween: Tween<double>(begin: 1.045, end: 1)
             .chain(CurveTween(curve: Curves.easeInOut)),
         weight: 58,
       ),
@@ -671,12 +671,10 @@ class _RadarPredictionSwitcherState
   Future<void> _openPrediction() async {
     if (_isNavigating || !mounted) return;
     _isNavigating = true;
-
     HapticFeedback.lightImpact();
     FocusScope.of(context).unfocus();
     _controller.forward(from: 0);
 
-    // Preserve the current point-first, user-location-second resolution.
     final precip = ref.read(pointPrecipitationProvider);
     final userPos = ref.read(userPositionStreamProvider).value;
     final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
@@ -718,25 +716,21 @@ class _RadarPredictionSwitcherState
           onTap: onTap,
           child: SizedBox.expand(
             child: Center(
-              child: RepaintBoundary(
-                child: AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: _fontSize,
-                    fontWeight:
-                        selected ? FontWeight.w700 : FontWeight.w600,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: _iconSize, color: color),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: _fontSize,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w600,
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: _iconSize, color: color),
-                      const SizedBox(width: 6),
-                      Text(label),
-                    ],
-                  ),
-                ),
+                ],
               ),
             ),
           ),
@@ -757,7 +751,7 @@ class _RadarPredictionSwitcherState
           width: segmentWidth,
           child: Transform(
             alignment: Alignment.center,
-            transform: Matrix4.diagonal3Values(_stretch.value, 1.0, 1.0),
+            transform: Matrix4.diagonal3Values(_stretch.value, 1, 1),
             child: child,
           ),
         );
@@ -872,22 +866,18 @@ class _RadarPredictionSwitcherState
                 _buildActivePill(segmentWidth),
                 Row(
                   children: [
-                    Expanded(
-                      child: _buildOption(
-                        icon: CupertinoIcons.dot_radiowaves_left_right,
-                        label: 'Radar',
-                        selected: true,
-                        onTap: null,
-                      ),
+                    _buildOption(
+                      icon: CupertinoIcons.dot_radiowaves_left_right,
+                      label: 'Radar',
+                      selected: true,
+                      onTap: null,
                     ),
                     const SizedBox(width: _segmentGap),
-                    Expanded(
-                      child: _buildOption(
-                        icon: CupertinoIcons.cloud_sun_fill,
-                        label: 'Predicció',
-                        selected: false,
-                        onTap: _openPrediction,
-                      ),
+                    _buildOption(
+                      icon: CupertinoIcons.cloud_sun_fill,
+                      label: 'Predicció',
+                      selected: false,
+                      onTap: _openPrediction,
                     ),
                   ],
                 ),
