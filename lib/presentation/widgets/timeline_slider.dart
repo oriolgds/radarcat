@@ -740,22 +740,7 @@ class _RadarPredictionSwitcherState
   }
 
   Widget _buildActivePill(double segmentWidth) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Positioned(
-          left: _position.value * (segmentWidth + _segmentGap),
-          top: 0,
-          bottom: 0,
-          width: segmentWidth,
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.diagonal3Values(_stretch.value, 1, 1),
-            child: child,
-          ),
-        );
-      },
-      child: Container(
+    final pill = Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_innerRadius),
         gradient: const LinearGradient(
@@ -817,7 +802,24 @@ class _RadarPredictionSwitcherState
           ],
         ),
       ),
-    ),
+    );
+
+    return AnimatedBuilder(
+      animation: _controller,
+      child: pill,
+      builder: (context, child) {
+        return Positioned(
+          left: _position.value * (segmentWidth + _segmentGap),
+          top: 0,
+          bottom: 0,
+          width: segmentWidth,
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.diagonal3Values(_stretch.value, 1, 1),
+            child: child,
+          ),
+        );
+      },
     );
   }
 
