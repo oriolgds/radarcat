@@ -704,17 +704,23 @@ class _RadarPredictionSwitcherState
     required Animation<double> activeProgress,
     required VoidCallback? onTap,
   }) {
-    final selected = activeProgress.value > 0.5;
-    final color = Color.lerp(
-      Colors.white.withValues(alpha: 0.70),
-      Colors.white,
-      activeProgress.value,
-    )!;
     return Expanded(
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
+      child: AnimatedBuilder(
+        animation: activeProgress,
+        builder: (context, child) {
+          final isSelected = activeProgress.value >= 0.5;
+          final color = Color.lerp(
+            Colors.white.withValues(alpha: 0.70),
+            Colors.white,
+            activeProgress.value,
+          )!;
+          return Semantics(
+            button: true,
+            selected: isSelected,
+            label: label,
+            child: child,
+          );
+        },
         child: BouncyPressable(
           scaleDown: 0.96,
           onTap: onTap,
@@ -722,26 +728,30 @@ class _RadarPredictionSwitcherState
             child: Center(
               child: AnimatedBuilder(
                 animation: activeProgress,
-                builder: (context, _) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: _iconSize, color: color),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: Color.lerp(
-                        Colors.white.withValues(alpha: 0.70),
-                        Colors.white,
-                        activeProgress.value,
+                builder: (context, _) {
+                  final t = activeProgress.value;
+                  final color = Color.lerp(
+                    Colors.white.withValues(alpha: 0.70),
+                    Colors.white,
+                    t,
+                  )!;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: _iconSize, color: color),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: _fontSize,
+                          fontWeight:
+                              t >= 0.5 ? FontWeight.w700 : FontWeight.w600,
+                        ),
                       ),
-                      fontSize: _fontSize,
-                      fontWeight: activeProgress.value > 0.5
-                          ? FontWeight.w700
-                          : FontWeight.w600,
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
             ),
           ),
