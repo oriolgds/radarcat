@@ -877,39 +877,11 @@ class _RadarPredictionSwitcherState
                 _buildActivePill(segmentWidth),
                 Row(
                   children: [
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: true,
-                        label: 'Radar',
-                        child: BouncyPressable(
-                          scaleDown: 0.96,
-                          onTap: null,
-                          child: SizedBox.expand(
-                            child: Center(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: const [
-                                  Icon(
-                                    CupertinoIcons.dot_radiowaves_left_right,
-                                    size: _iconSize,
-                                    color: Colors.white,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Radar',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: _fontSize,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                    _buildOption(
+                      icon: CupertinoIcons.dot_radiowaves_left_right,
+                      label: 'Radar',
+                      activeProgress: ReverseAnimation(_position),
+                      onTap: null,
                     ),
                     const SizedBox(width: _segmentGap),
                     _buildOption(
