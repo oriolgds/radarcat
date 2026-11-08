@@ -743,9 +743,8 @@ class _RadarPredictionSwitcherState
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        final slide = _position.value * (segmentWidth + _segmentGap);
         return Positioned(
-          left: slide,
+          left: _position.value * (segmentWidth + _segmentGap),
           top: 0,
           bottom: 0,
           width: segmentWidth,
