@@ -705,37 +705,26 @@ class _RadarPredictionSwitcherState
     required VoidCallback? onTap,
   }) {
     return Expanded(
-      child: AnimatedBuilder(
-        animation: activeProgress,
-        builder: (context, child) {
-          final isSelected = activeProgress.value >= 0.5;
-          final color = Color.lerp(
-            Colors.white.withValues(alpha: 0.70),
-            Colors.white,
-            activeProgress.value,
-          )!;
-          return Semantics(
-            button: true,
-            selected: isSelected,
-            label: label,
-            child: child,
-          );
-        },
-        child: BouncyPressable(
-          scaleDown: 0.96,
-          onTap: onTap,
-          child: SizedBox.expand(
-            child: Center(
-              child: AnimatedBuilder(
-                animation: activeProgress,
-                builder: (context, _) {
-                  final t = activeProgress.value;
-                  final color = Color.lerp(
-                    Colors.white.withValues(alpha: 0.70),
-                    Colors.white,
-                    t,
-                  )!;
-                  return Row(
+      child: BouncyPressable(
+        scaleDown: 0.96,
+        onTap: onTap,
+        child: SizedBox.expand(
+          child: Center(
+            child: AnimatedBuilder(
+              animation: activeProgress,
+              builder: (context, _) {
+                final t = activeProgress.value;
+                final isSelected = t >= 0.5;
+                final color = Color.lerp(
+                  Colors.white.withValues(alpha: 0.70),
+                  Colors.white,
+                  t,
+                )!;
+                return Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label: label,
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(icon, size: _iconSize, color: color),
@@ -746,13 +735,13 @@ class _RadarPredictionSwitcherState
                           color: color,
                           fontSize: _fontSize,
                           fontWeight:
-                              t >= 0.5 ? FontWeight.w700 : FontWeight.w600,
+                              isSelected ? FontWeight.w700 : FontWeight.w600,
                         ),
                       ),
                     ],
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -891,14 +880,14 @@ class _RadarPredictionSwitcherState
                     _buildOption(
                       icon: CupertinoIcons.dot_radiowaves_left_right,
                       label: 'Radar',
-                      selected: true,
+                      activeProgress: ReverseAnimation(_position),
                       onTap: null,
                     ),
                     const SizedBox(width: _segmentGap),
                     _buildOption(
                       icon: CupertinoIcons.cloud_sun_fill,
                       label: 'Predicció',
-                      selected: false,
+                      activeProgress: _position,
                       onTap: _openPrediction,
                     ),
                   ],
