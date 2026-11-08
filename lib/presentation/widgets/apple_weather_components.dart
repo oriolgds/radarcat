@@ -1800,6 +1800,7 @@ class ApplePredictionBottomModeSwitcher extends StatefulWidget {
   State<ApplePredictionBottomModeSwitcher> createState() =>
       _ApplePredictionBottomModeSwitcherState();
 }
+
 class _ApplePredictionBottomModeSwitcherState
     extends State<ApplePredictionBottomModeSwitcher>
     with SingleTickerProviderStateMixin {
