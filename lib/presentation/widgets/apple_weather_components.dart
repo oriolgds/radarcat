@@ -1896,8 +1896,73 @@ class _ApplePredictionBottomModeSwitcherState
   }
 
   Widget _activePill(double segmentWidth) {
+    final pill = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(_pillRadius),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF2997FF),
+            Color(0xFF0071E3),
+            Color(0xFF0051B3),
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF007AFF).withValues(alpha: 0.55),
+            blurRadius: 14,
+            spreadRadius: 1,
+            offset: const Offset(0, 2),
+          ),
+          BoxShadow(
+            color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
+            blurRadius: 8,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(_pillRadius),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x80FFFFFF), Color(0x0DFFFFFF)],
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: SpecularBorderPainter(
+                    borderRadius: _pillRadius,
+                    borderWidth: 0.7,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xA6FFFFFF),
+                        Color(0x1AFFFFFF),
+                        Color(0x4DFFFFFF),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
     return AnimatedBuilder(
       animation: _controller,
+      child: pill,
       builder: (context, child) {
         return Positioned(
           left: _position.value * (segmentWidth + _gap),
@@ -1911,69 +1976,6 @@ class _ApplePredictionBottomModeSwitcherState
           ),
         );
       },
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(_pillRadius),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF2997FF),
-              Color(0xFF0071E3),
-              Color(0xFF0051B3),
-            ],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF007AFF).withValues(alpha: 0.55),
-              blurRadius: 14,
-              spreadRadius: 1,
-              offset: const Offset(0, 2),
-            ),
-            BoxShadow(
-              color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
-              blurRadius: 8,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(_pillRadius),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x80FFFFFF), Color(0x0DFFFFFF)],
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: SpecularBorderPainter(
-                      borderRadius: _pillRadius,
-                      borderWidth: 0.7,
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xA6FFFFFF),
-                          Color(0x1AFFFFFF),
-                          Color(0x4DFFFFFF),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
