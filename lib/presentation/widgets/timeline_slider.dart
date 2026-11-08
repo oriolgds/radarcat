@@ -610,26 +610,230 @@ class TimelinePlayerControls extends ConsumerWidget {
   }
 }
 
-/// Standalone Liquid Crystal Mode Switcher Island (Radar | Predicció)
-class _RadarPredictionSwitcher extends ConsumerWidget {
+/// Standalone Liquid Crystal Mode Switcher Island (Radar | Predicció).
+///
+/// A single blue crystal capsule glides between the two measured destinations.
+class _RadarPredictionSwitcher extends ConsumerStatefulWidget {
   const _RadarPredictionSwitcher();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    const trackRadius = 24.0;
-    const innerRadius = 20.0;
-    const trackHeight = 48.0;
-    const paddingVal = 4.0;
-    const iconSize = 13.0;
-    const fontSize = 12.5;
+  ConsumerState<_RadarPredictionSwitcher> createState() =>
+      _RadarPredictionSwitcherState();
+}
 
+class _RadarPredictionSwitcherState
+    extends ConsumerState<_RadarPredictionSwitcher>
+    with SingleTickerProviderStateMixin {
+  static const double _trackRadius = 24.0;
+  static const double _innerRadius = 20.0;
+  static const double _trackHeight = 48.0;
+  static const double _trackPadding = 4.0;
+  static const double _segmentGap = 2.0;
+  static const double _iconSize = 13.0;
+  static const double _fontSize = 12.5;
+
+  late final AnimationController _controller;
+  late final Animation<double> _position;
+  late final Animation<double> _stretch;
+  bool _isNavigating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 430),
+    );
+    _position = CurvedAnimation(
+      parent: _controller,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+    );
+    _stretch = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 1.045)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 42,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.045, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 58,
+      ),
+    ]).animate(_controller);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openPrediction() async {
+    if (_isNavigating || !mounted) return;
+    _isNavigating = true;
+
+    HapticFeedback.lightImpact();
+    FocusScope.of(context).unfocus();
+    _controller.forward(from: 0);
+
+    // Preserve the current point-first, user-location-second resolution.
+    final precip = ref.read(pointPrecipitationProvider);
+    final userPos = ref.read(userPositionStreamProvider).value;
+    final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
+    final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
+    final targetName =
+        precip.tappedPoint != null ? precip.locationName : null;
+
+    try {
+      await Navigator.of(context).push(
+        LiquidPageRoute(
+          builder: (_) => MunicipalForecastScreen(
+            lat: targetLat,
+            lon: targetLon,
+            municipalityName: targetName,
+          ),
+        ),
+      );
+    } finally {
+      _isNavigating = false;
+      if (mounted) _controller.reset();
+    }
+  }
+
+  Widget _buildOption({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback? onTap,
+  }) {
+    final color =
+        selected ? Colors.white : Colors.white.withValues(alpha: 0.70);
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: BouncyPressable(
+          scaleDown: 0.96,
+          onTap: onTap,
+          child: SizedBox.expand(
+            child: Center(
+              child: RepaintBoundary(
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: _fontSize,
+                    fontWeight:
+                        selected ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: _iconSize, color: color),
+                      const SizedBox(width: 6),
+                      Text(label),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActivePill() {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return FractionallySizedBox(
+          widthFactor: 0.5,
+          alignment: Alignment(-1.0 + (2.0 * _position.value), 0.0),
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.diagonal3Values(_stretch.value, 1.0, 1.0),
+            child: child,
+          ),
+        );
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(_innerRadius),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF2997FF),
+              Color(0xFF0071E3),
+              Color(0xFF0051B3),
+            ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF007AFF).withValues(alpha: 0.55),
+              blurRadius: 14,
+              spreadRadius: 1,
+              offset: const Offset(0, 2),
+            ),
+            BoxShadow(
+              color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
+              blurRadius: 8,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(_innerRadius),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x80FFFFFF), Color(0x0DFFFFFF)],
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: SpecularBorderPainter(
+                      borderRadius: _innerRadius,
+                      borderWidth: 0.7,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xA6FFFFFF),
+                          Color(0x1AFFFFFF),
+                          Color(0x4DFFFFFF),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return RepaintBoundary(
       child: Container(
-        height: trackHeight,
-        padding: const EdgeInsets.all(paddingVal),
+        height: _trackHeight,
+        padding: const EdgeInsets.all(_trackPadding),
         decoration: BoxDecoration(
           color: const Color(0x35141E2B),
-          borderRadius: BorderRadius.circular(trackRadius),
+          borderRadius: BorderRadius.circular(_trackRadius),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.35),
@@ -638,165 +842,61 @@ class _RadarPredictionSwitcher extends ConsumerWidget {
             ),
           ],
         ),
-        child: Stack(
-          children: [
-            // Directional specular border for the track well
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: SpecularBorderPainter(
-                    borderRadius: trackRadius,
-                    borderWidth: 0.8,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.32),
-                        Colors.white.withValues(alpha: 0.05),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final segmentWidth =
+                (constraints.maxWidth - _segmentGap) / 2;
+            return Stack(
               children: [
-                // 1. Radar (active pill)
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(innerRadius),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF2997FF),
-                        Color(0xFF0071E3),
-                        Color(0xFF0051B3),
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF007AFF).withValues(alpha: 0.55),
-                        blurRadius: 14,
-                        spreadRadius: 1,
-                        offset: const Offset(0, 2),
-                      ),
-                      BoxShadow(
-                        color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
-                        blurRadius: 8,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(innerRadius),
-                    child: Stack(
-                      children: [
-                        // Top Bevel Specular Sheen
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: 14,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.50),
-                                  Colors.white.withValues(alpha: 0.05),
-                                ],
-                              ),
-                            ),
-                          ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: SpecularBorderPainter(
+                        borderRadius: _trackRadius,
+                        borderWidth: 0.8,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.32),
+                            Colors.white.withValues(alpha: 0.05),
+                          ],
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              Icon(
-                                CupertinoIcons.dot_radiowaves_left_right,
-                                size: iconSize,
-                                color: Colors.white,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Radar',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: fontSize,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 2),
-                // 2. Predicció (inactive pill)
-                BouncyPressable(
-                  scaleDown: 0.94,
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    FocusScope.of(context).unfocus();
-                    final precip = ref.read(pointPrecipitationProvider);
-                    final userPos = ref.read(userPositionStreamProvider).value;
-                    final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
-                    final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
-                    final targetName = precip.tappedPoint != null ? precip.locationName : null;
-
-                    Navigator.of(context).push(
-                      LiquidPageRoute(
-                        builder: (_) => MunicipalForecastScreen(
-                          lat: targetLat,
-                          lon: targetLon,
-                          municipalityName: targetName,
-                        ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: segmentWidth,
+                  child: _buildActivePill(),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildOption(
+                        icon: CupertinoIcons.dot_radiowaves_left_right,
+                        label: 'Radar',
+                        selected: true,
+                        onTap: null,
                       ),
-                    );
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
                     ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(innerRadius),
-                      color: Colors.transparent,
+                    const SizedBox(width: _segmentGap),
+                    Expanded(
+                      child: _buildOption(
+                        icon: CupertinoIcons.cloud_sun_fill,
+                        label: 'Predicció',
+                        selected: false,
+                        onTap: _openPrediction,
+                      ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          CupertinoIcons.cloud_sun_fill,
-                          size: iconSize,
-                          color: Colors.white.withValues(alpha: 0.70),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Predicció',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.75),
-                            fontSize: fontSize,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
