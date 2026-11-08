@@ -2278,14 +2278,14 @@ class _ApplePredictionBottomModeSwitcherState
                     _option(
                       label: 'Radar',
                       icon: CupertinoIcons.dot_radiowaves_left_right,
-                      active: false,
+                      activeProgress: ReverseAnimation(_position),
                       onTap: _returnToRadar,
                     ),
                     const SizedBox(width: _gap),
                     _option(
                       label: 'Predicció',
                       icon: CupertinoIcons.cloud_sun_fill,
-                      active: true,
+                      activeProgress: _position,
                       onTap: widget.onTapPrediction,
                     ),
                   ],
