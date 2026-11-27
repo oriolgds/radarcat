@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'dart:ui';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -137,18 +139,19 @@ class _RadarChronoTrackPainter extends CustomPainter {
         );
         final paint = Paint();
         if (isActive) {
-          paint.shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFC084FC), Color(0xFFA855F7)],
-          ).createShader(
-            Rect.fromLTRB(
-              topRect.left,
-              topRect.top,
-              topRect.right,
-              bottomRect.bottom,
-            ),
-          );
+          paint.shader =
+              const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFC084FC), Color(0xFFA855F7)],
+              ).createShader(
+                Rect.fromLTRB(
+                  topRect.left,
+                  topRect.top,
+                  topRect.right,
+                  bottomRect.bottom,
+                ),
+              );
         } else {
           paint.color = const Color(0xFFA855F7).withValues(alpha: 0.30);
         }
@@ -180,7 +183,10 @@ class _RadarChronoTrackPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
         )..layout();
 
-        final xPos = (tickX - tp.width / 2).clamp(2.0, size.width - tp.width - 2.0);
+        final xPos = (tickX - tp.width / 2).clamp(
+          2.0,
+          size.width - tp.width - 2.0,
+        );
         tp.paint(canvas, Offset(xPos, 34.0));
       }
     }
@@ -193,8 +199,9 @@ class _RadarChronoTrackPainter extends CustomPainter {
       );
       final isPrediction =
           lastObservationIndex != -1 && currentIndex > lastObservationIndex;
-      final lensColor =
-          isPrediction ? const Color(0xFFA855F7) : const Color(0xFF38BDF8);
+      final lensColor = isPrediction
+          ? const Color(0xFFA855F7)
+          : const Color(0xFF38BDF8);
 
       const lensWidth = 6.0;
       const lensHeight = 24.0;
@@ -256,7 +263,8 @@ class RadarChronoScrubber extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<RadarChronoScrubber> createState() => _RadarChronoScrubberState();
+  ConsumerState<RadarChronoScrubber> createState() =>
+      _RadarChronoScrubberState();
 }
 
 class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber> {
@@ -273,10 +281,14 @@ class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber> {
     final usableWidth = totalWidth - 2 * horizontalPadding;
     if (usableWidth <= 0) return;
 
-    final fraction =
-        ((localX - horizontalPadding) / usableWidth).clamp(0.0, 1.0);
-    final newIndex =
-        (fraction * (frameCount - 1)).round().clamp(0, frameCount - 1);
+    final fraction = ((localX - horizontalPadding) / usableWidth).clamp(
+      0.0,
+      1.0,
+    );
+    final newIndex = (fraction * (frameCount - 1)).round().clamp(
+      0,
+      frameCount - 1,
+    );
 
     if (newIndex != currentIndex) {
       if (_lastHapticIndex != newIndex) {
@@ -343,7 +355,6 @@ class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber> {
   }
 }
 
-
 class TimelinePlayerControls extends ConsumerWidget {
   final bool isLandscape;
 
@@ -374,7 +385,8 @@ class TimelinePlayerControls extends ConsumerWidget {
         ? lastObsFrame.dateUtc.difference(currentFrame.dateUtc).inMinutes
         : null;
 
-    final predictionOffsetMinutes = currentFrame?.predictionOffsetMinutes ??
+    final predictionOffsetMinutes =
+        currentFrame?.predictionOffsetMinutes ??
         ((isPrediction && lastObsFrame != null && currentFrame != null)
             ? currentFrame.dateUtc.difference(lastObsFrame.dateUtc).inMinutes
             : null);
@@ -384,7 +396,8 @@ class TimelinePlayerControls extends ConsumerWidget {
     if (currentFrame != null) {
       final local = currentFrame.dateUtc.toLocal();
       final now = DateTime.now();
-      final isToday = local.year == now.year &&
+      final isToday =
+          local.year == now.year &&
           local.month == now.month &&
           local.day == now.day;
       final hhmm =
@@ -416,19 +429,19 @@ class TimelinePlayerControls extends ConsumerWidget {
                   shape: BoxShape.circle,
                   gradient: hasFrames
                       ? (state.isPlaying
-                          ? const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0xFF2997FF), Color(0xFF0071E3)],
-                            )
-                          : LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Colors.white.withValues(alpha: 0.22),
-                                Colors.white.withValues(alpha: 0.08),
-                              ],
-                            ))
+                            ? const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFF2997FF), Color(0xFF0071E3)],
+                              )
+                            : LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withValues(alpha: 0.22),
+                                  Colors.white.withValues(alpha: 0.08),
+                                ],
+                              ))
                       : null,
                   color: hasFrames ? null : Colors.white10,
                   border: Border.all(
@@ -611,11 +624,126 @@ class TimelinePlayerControls extends ConsumerWidget {
 }
 
 /// Standalone Liquid Crystal Mode Switcher Island (Radar | Predicció)
-class _RadarPredictionSwitcher extends ConsumerWidget {
+/// Features a single continuous animated blue liquid crystal capsule that physically slides
+/// with organic spring physics, squash-and-stretch deformation, travelling specular sheen,
+/// and smooth label/icon interpolation.
+class _RadarPredictionSwitcher extends ConsumerStatefulWidget {
   const _RadarPredictionSwitcher();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_RadarPredictionSwitcher> createState() =>
+      _RadarPredictionSwitcherState();
+}
+
+class _RadarPredictionSwitcherState
+    extends ConsumerState<_RadarPredictionSwitcher>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _slideController;
+  late final Animation<double> _slideAnimation;
+  bool _isNavigating = false;
+
+  final GlobalKey _radarKey = GlobalKey();
+  final GlobalKey _predictionKey = GlobalKey();
+
+  double _radarX = 0.0;
+  double _radarWidth = 86.0;
+  double _predX = 88.0;
+  double _predWidth = 104.0;
+  bool _measured = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _slideController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    );
+    _slideAnimation = CurvedAnimation(
+      parent: _slideController,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureSegments());
+  }
+
+  @override
+  void dispose() {
+    _slideController.dispose();
+    super.dispose();
+  }
+
+  void _measureSegments() {
+    if (!mounted) return;
+    final radarBox = _radarKey.currentContext?.findRenderObject() as RenderBox?;
+    final predBox =
+        _predictionKey.currentContext?.findRenderObject() as RenderBox?;
+    final stackBox = context.findRenderObject() as RenderBox?;
+
+    if (radarBox != null && predBox != null && stackBox != null) {
+      final radarOrigin = radarBox.localToGlobal(
+        Offset.zero,
+        ancestor: stackBox,
+      );
+      final predOrigin = predBox.localToGlobal(Offset.zero, ancestor: stackBox);
+
+      setState(() {
+        _radarX = radarOrigin.dx;
+        _radarWidth = radarBox.size.width;
+        _predX = predOrigin.dx;
+        _predWidth = predBox.size.width;
+        _measured = true;
+      });
+    }
+  }
+
+  void _onTapRadar() {
+    if (_slideController.value > 0.0 && !_isNavigating) {
+      HapticFeedback.selectionClick();
+      _slideController.reverse();
+    }
+  }
+
+  void _onTapPrediction() {
+    if (_isNavigating) return;
+    _isNavigating = true;
+
+    HapticFeedback.lightImpact();
+    FocusScope.of(context).unfocus();
+
+    final precip = ref.read(pointPrecipitationProvider);
+    final userPos = ref.read(userPositionStreamProvider).value;
+    final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
+    final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
+    final targetName = precip.tappedPoint != null ? precip.locationName : null;
+
+    // First slide the active liquid capsule across to Predicció
+    _slideController.forward().then((_) {
+      if (!mounted) return;
+
+      // Then slide page in from right to left
+      Navigator.of(context)
+          .push(
+            LiquidPageRoute(
+              direction: AxisDirection.left,
+              builder: (_) => MunicipalForecastScreen(
+                lat: targetLat,
+                lon: targetLon,
+                municipalityName: targetName,
+              ),
+            ),
+          )
+          .then((_) {
+            if (mounted) {
+              _isNavigating = false;
+              _slideController.reverse();
+            }
+          });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     const trackRadius = 24.0;
     const innerRadius = 20.0;
     const trackHeight = 48.0;
@@ -639,8 +767,9 @@ class _RadarPredictionSwitcher extends ConsumerWidget {
           ],
         ),
         child: Stack(
+          alignment: Alignment.centerLeft,
           children: [
-            // Directional specular border for the track well
+            // Layer 1: Directional specular border for the track well
             Positioned.fill(
               child: IgnorePointer(
                 child: CustomPaint(
@@ -659,111 +788,153 @@ class _RadarPredictionSwitcher extends ConsumerWidget {
                 ),
               ),
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // 1. Radar (active pill)
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(innerRadius),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF2997FF),
-                        Color(0xFF0071E3),
-                        Color(0xFF0051B3),
+
+            // Layer 2: Single Animated Active Liquid Blue Pill
+            AnimatedBuilder(
+              animation: _slideAnimation,
+              builder: (context, _) {
+                final progress = _slideAnimation.value;
+                final startX = _measured ? _radarX : 0.0;
+                final endX = _measured ? _predX : 90.0;
+                final startW = _measured ? _radarWidth : 86.0;
+                final endW = _measured ? _predWidth : 104.0;
+
+                // Subtle organic liquid crystal squash-and-stretch
+                final rawStretch = math.sin(progress * math.pi);
+                final stretchWidth = rawStretch * 7.0;
+
+                final isMovingRight = endX >= startX;
+                final baseLeft = lerpDouble(startX, endX, progress)!;
+                final currentLeft = isMovingRight
+                    ? baseLeft - (rawStretch * 1.5)
+                    : baseLeft - (rawStretch * 5.5);
+
+                final baseWidth = lerpDouble(startW, endW, progress)!;
+                final currentWidth = baseWidth + stretchWidth;
+
+                final movingGlintX = lerpDouble(-1.2, 1.4, progress)!;
+
+                return Positioned(
+                  left: currentLeft,
+                  top: 0,
+                  bottom: 0,
+                  width: currentWidth,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(innerRadius),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF2997FF),
+                          Color(0xFF0071E3),
+                          Color(0xFF0051B3),
+                        ],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF007AFF)
+                              .withValues(alpha: 0.55 + 0.10 * rawStretch),
+                          blurRadius: 14 + 4 * rawStretch,
+                          spreadRadius: 1,
+                          offset: const Offset(0, 2),
+                        ),
+                        BoxShadow(
+                          color: const Color(0xFF00D4FF)
+                              .withValues(alpha: 0.35 + 0.15 * rawStretch),
+                          blurRadius: 8 + 3 * rawStretch,
+                          offset: const Offset(0, 1),
+                        ),
                       ],
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF007AFF).withValues(alpha: 0.55),
-                        blurRadius: 14,
-                        spreadRadius: 1,
-                        offset: const Offset(0, 2),
-                      ),
-                      BoxShadow(
-                        color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
-                        blurRadius: 8,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(innerRadius),
-                    child: Stack(
-                      children: [
-                        // Top Bevel Specular Sheen
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: 14,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.50),
-                                  Colors.white.withValues(alpha: 0.05),
-                                ],
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(innerRadius),
+                      child: Stack(
+                        children: [
+                          // Top Bevel Specular Sheen (Apple curved glass highlight)
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            height: 14,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.white.withValues(
+                                      alpha: 0.50 + 0.12 * rawStretch,
+                                    ),
+                                    Colors.white.withValues(alpha: 0.05),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              Icon(
-                                CupertinoIcons.dot_radiowaves_left_right,
-                                size: iconSize,
-                                color: Colors.white,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Radar',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: fontSize,
-                                  fontWeight: FontWeight.w700,
+
+                          // Travelling Specular Glint Sweep during transition
+                          if (_slideController.isAnimating)
+                            Positioned.fill(
+                              child: Transform.translate(
+                                offset: Offset(movingGlintX * currentWidth, 0),
+                                child: Transform.rotate(
+                                  angle: 0.45,
+                                  child: Container(
+                                    width: 26,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          Colors.transparent,
+                                          Colors.white.withValues(alpha: 0.35),
+                                          Colors.transparent,
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ],
+                            ),
+
+                          // Specular Rim Border around the active liquid pill
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: CustomPaint(
+                                painter: SpecularBorderPainter(
+                                  borderRadius: innerRadius,
+                                  borderWidth: 1.0,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Colors.white.withValues(alpha: 0.85),
+                                      const Color(0xFF60A5FA)
+                                          .withValues(alpha: 0.55),
+                                      const Color(0xFF003882)
+                                          .withValues(alpha: 0.30),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 2),
-                // 2. Predicció (inactive pill)
-                BouncyPressable(
-                  scaleDown: 0.94,
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    FocusScope.of(context).unfocus();
-                    final precip = ref.read(pointPrecipitationProvider);
-                    final userPos = ref.read(userPositionStreamProvider).value;
-                    final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
-                    final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
-                    final targetName = precip.tappedPoint != null ? precip.locationName : null;
+                );
+              },
+            ),
 
-                    Navigator.of(context).push(
-                      LiquidPageRoute(
-                        builder: (_) => MunicipalForecastScreen(
-                          lat: targetLat,
-                          lon: targetLon,
-                          municipalityName: targetName,
-                        ),
-                      ),
-                    );
-                  },
+            // Layer 3: Interactive Options Row with smooth text/icon color interpolation
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 1. Radar
+                BouncyPressable(
+                  key: _radarKey,
+                  scaleDown: 0.94,
+                  onTap: _onTapRadar,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -773,24 +944,99 @@ class _RadarPredictionSwitcher extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(innerRadius),
                       color: Colors.transparent,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          CupertinoIcons.cloud_sun_fill,
-                          size: iconSize,
-                          color: Colors.white.withValues(alpha: 0.70),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Predicció',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.75),
-                            fontSize: fontSize,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
+                    child: AnimatedBuilder(
+                      animation: _slideAnimation,
+                      builder: (context, _) {
+                        final t = _slideAnimation.value;
+                        final iconColor = Color.lerp(
+                          Colors.white,
+                          Colors.white.withValues(alpha: 0.70),
+                          t,
+                        )!;
+                        final textColor = Color.lerp(
+                          Colors.white,
+                          Colors.white.withValues(alpha: 0.75),
+                          t,
+                        )!;
+
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.dot_radiowaves_left_right,
+                              size: iconSize,
+                              color: iconColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Radar',
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: fontSize,
+                                fontWeight: t < 0.5
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+
+                // 2. Predicció
+                BouncyPressable(
+                  key: _predictionKey,
+                  scaleDown: 0.94,
+                  onTap: _onTapPrediction,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(innerRadius),
+                      color: Colors.transparent,
+                    ),
+                    child: AnimatedBuilder(
+                      animation: _slideAnimation,
+                      builder: (context, _) {
+                        final t = _slideAnimation.value;
+                        final iconColor = Color.lerp(
+                          Colors.white.withValues(alpha: 0.70),
+                          Colors.white,
+                          t,
+                        )!;
+                        final textColor = Color.lerp(
+                          Colors.white.withValues(alpha: 0.75),
+                          Colors.white,
+                          t,
+                        )!;
+
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.cloud_sun_fill,
+                              size: iconSize,
+                              color: iconColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Predicció',
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: fontSize,
+                                fontWeight: t > 0.5
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -919,8 +1165,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     );
     _detailScrollController = ScrollController();
 
-    _measuredTimelineDockHeight =
-        widget.useLateralLayout ? 78.0 : 118.0;
+    _measuredTimelineDockHeight = widget.useLateralLayout ? 78.0 : 118.0;
     _measuredHasPredictionFrames = null;
 
     // Preserve open state if mounted with active precipitation point
@@ -928,7 +1173,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
       if (!mounted) return;
       _updateTimelineDockHeight();
       final initialPrecip = ref.read(pointPrecipitationProvider);
-      final hasInitial = initialPrecip.isLoading ||
+      final hasInitial =
+          initialPrecip.isLoading ||
           initialPrecip.result != null ||
           initialPrecip.errorMessage != null;
       if (hasInitial) {
@@ -945,8 +1191,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         _timelineDockKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox != null && renderBox.hasSize) {
       final h = renderBox.size.height;
-      final hasPred =
-          ref.read(timelineProvider).frames.any((f) => f.isPrediction);
+      final hasPred = ref
+          .read(timelineProvider)
+          .frames
+          .any((f) => f.isPrediction);
       if ((h - _measuredTimelineDockHeight).abs() > 0.5 ||
           _measuredHasPredictionFrames != hasPred) {
         if (mounted) {
@@ -1249,7 +1497,9 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,
                                         letterSpacing: -0.1,
-                                        color: Colors.white.withValues(alpha: 0.55),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.55,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1273,10 +1523,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   @override
   Widget build(BuildContext context) {
     final precipState = ref.watch(pointPrecipitationProvider);
-    final hasActivePrecip = precipState.isLoading ||
+    final hasActivePrecip =
+        precipState.isLoading ||
         precipState.result != null ||
         precipState.errorMessage != null;
-
 
     if (hasActivePrecip) {
       _lastKnownPrecipState = precipState;
@@ -1299,8 +1549,12 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
       }
     });
 
-    ref.listen<PointPrecipitationState>(pointPrecipitationProvider, (prev, next) {
-      final hadPrecip = prev != null &&
+    ref.listen<PointPrecipitationState>(pointPrecipitationProvider, (
+      prev,
+      next,
+    ) {
+      final hadPrecip =
+          prev != null &&
           (prev.isLoading || prev.result != null || prev.errorMessage != null);
       final hasNow =
           next.isLoading || next.result != null || next.errorMessage != null;
@@ -1321,7 +1575,9 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
             duration: const Duration(milliseconds: 340),
             curve: const Cubic(0.16, 1.0, 0.3, 1.0),
           );
-        } else if (prev.result != null && next.result == null && next.isLoading) {
+        } else if (prev.result != null &&
+            next.result == null &&
+            next.isLoading) {
           _heightController.animateTo(
             0.0,
             duration: const Duration(milliseconds: 240),
@@ -1363,23 +1619,36 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
           ]),
           builder: (context, _) {
             final t = _expandController.value;
-            final entranceT = const Cubic(0.16, 1.0, 0.3, 1.0)
-                .transform(_entranceController.value);
+            final entranceT = const Cubic(
+              0.16,
+              1.0,
+              0.3,
+              1.0,
+            ).transform(_entranceController.value);
             final entranceOpacity = entranceT.clamp(0.0, 1.0);
 
-            final hasChart = effectiveState.result != null &&
+            final hasChart =
+                effectiveState.result != null &&
                 effectiveState.result!.series.isNotEmpty;
             final targetLoadedHeight = widget.useLateralLayout
                 ? (hasChart ? 165.0 : 110.0)
                 : (hasChart ? 215.0 : 135.0);
             final loadingHeight = widget.useLateralLayout ? 85.0 : 120.0;
 
-            final heightT = const Cubic(0.16, 1.0, 0.3, 1.0)
-                .transform(_heightController.value);
-            final targetHeight =
-                lerpDouble(loadingHeight, targetLoadedHeight, heightT)!;
-            final modalHeight =
-                isModalVisible ? lerpDouble(0.0, targetHeight, entranceT)! : 0.0;
+            final heightT = const Cubic(
+              0.16,
+              1.0,
+              0.3,
+              1.0,
+            ).transform(_heightController.value);
+            final targetHeight = lerpDouble(
+              loadingHeight,
+              targetLoadedHeight,
+              heightT,
+            )!;
+            final modalHeight = isModalVisible
+                ? lerpDouble(0.0, targetHeight, entranceT)!
+                : 0.0;
 
             final defaultDockHeight = widget.useLateralLayout ? 78.0 : 118.0;
             final minValidHeight = widget.useLateralLayout ? 50.0 : 80.0;
@@ -1388,15 +1657,17 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                 : defaultDockHeight;
             final combinedHeight = dockHeight + modalHeight;
 
-            final collapsedTop = (totalHeight -
-                    collapsedMarginBottom -
-                    combinedHeight)
-                .clamp(0.0, totalHeight);
-            final travelDistance = (totalHeight -
-                    targetHeight -
-                    collapsedMarginBottom -
-                    dockHeight)
-                .clamp(0.0, totalHeight);
+            final collapsedTop =
+                (totalHeight - collapsedMarginBottom - combinedHeight).clamp(
+                  0.0,
+                  totalHeight,
+                );
+            final travelDistance =
+                (totalHeight -
+                        targetHeight -
+                        collapsedMarginBottom -
+                        dockHeight)
+                    .clamp(0.0, totalHeight);
 
             final currentTop = lerpDouble(collapsedTop, 0.0, t)!;
             final currentLeft = lerpDouble(collapsedMarginLeft, 0.0, t)!;
@@ -1529,7 +1800,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                 right: 0,
                                 bottom: lerpDouble(dockHeight, 0.0, t)!,
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     // Pinned Top Drag Handle & Header Row
                                     GestureDetector(
@@ -1560,12 +1832,19 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                     child: Container(
                                                       width: 38,
                                                       height: 4.0,
-                                                      margin: const EdgeInsets.only(bottom: 6),
+                                                      margin:
+                                                          const EdgeInsets.only(
+                                                            bottom: 6,
+                                                          ),
                                                       decoration: BoxDecoration(
                                                         color: Colors.white
-                                                            .withValues(alpha: 0.28),
+                                                            .withValues(
+                                                              alpha: 0.28,
+                                                            ),
                                                         borderRadius:
-                                                            BorderRadius.circular(2.0),
+                                                            BorderRadius.circular(
+                                                              2.0,
+                                                            ),
                                                       ),
                                                     ),
                                                   ),
@@ -1587,16 +1866,21 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                     Expanded(
                                       child: GestureDetector(
                                         behavior: HitTestBehavior.translucent,
-                                        onVerticalDragStart:
-                                            t < 0.99 ? _onDragStart : null,
+                                        onVerticalDragStart: t < 0.99
+                                            ? _onDragStart
+                                            : null,
                                         onVerticalDragUpdate: t < 0.99
                                             ? (d) => _onDragUpdate(
-                                                d, travelDistance)
+                                                d,
+                                                travelDistance,
+                                              )
                                             : null,
-                                        onVerticalDragEnd:
-                                            t < 0.99 ? _onDragEnd : null,
-                                        onVerticalDragCancel:
-                                            t < 0.99 ? _onDragCancel : null,
+                                        onVerticalDragEnd: t < 0.99
+                                            ? _onDragEnd
+                                            : null,
+                                        onVerticalDragCancel: t < 0.99
+                                            ? _onDragCancel
+                                            : null,
                                         child: Stack(
                                           children: [
                                             // 1. Compact View (Preview only)
@@ -1607,35 +1891,38 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                       .clamp(0.0, 1.0),
                                                   child: IgnorePointer(
                                                     ignoring: t > 0.05,
-                                                    child: _buildCompactCardBody(
-                                                      context,
-                                                      effectiveState,
-                                                      travelDistance,
-                                                      entranceOpacity,
-                                                      entranceT,
-                                                    ),
+                                                    child:
+                                                        _buildCompactCardBody(
+                                                          context,
+                                                          effectiveState,
+                                                          travelDistance,
+                                                          entranceOpacity,
+                                                          entranceT,
+                                                        ),
                                                   ),
                                                 ),
                                               ),
 
                                             // 2. Full Station Detail View
                                             if (t >= 0.15 &&
-                                                effectiveState.nearestStation != null)
+                                                effectiveState.nearestStation !=
+                                                    null)
                                               Positioned.fill(
                                                 child: Opacity(
                                                   opacity: ((t - 0.15) / 0.85)
                                                       .clamp(0.0, 1.0),
                                                   child: IgnorePointer(
                                                     ignoring: t < 0.99,
-                                                    child: NotificationListener<
-                                                        ScrollNotification>(
-                                                      onNotification:
-                                                          (notification) {
+                                                    child: NotificationListener<ScrollNotification>(
+                                                      onNotification: (notification) {
                                                         // Prevent multi-firing / vibration storm
                                                         if (_isCollapsing ||
-                                                            _expandController.status ==
-                                                                AnimationStatus.reverse ||
-                                                            _expandController.value <
+                                                            _expandController
+                                                                    .status ==
+                                                                AnimationStatus
+                                                                    .reverse ||
+                                                            _expandController
+                                                                    .value <
                                                                 0.95) {
                                                           return false;
                                                         }
@@ -1648,7 +1935,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                         } else if (notification
                                                                 is ScrollUpdateNotification &&
                                                             notification
-                                                                    .metrics.pixels <
+                                                                    .metrics
+                                                                    .pixels <
                                                                 -70) {
                                                           _animateToCollapsed();
                                                         }
@@ -1699,9 +1987,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                       opacity: (1.0 - t * 3.0).clamp(0.0, 1.0),
                       child: IgnorePointer(
                         ignoring: t > 0.05,
-                        child: const Center(
-                          child: _RadarPredictionSwitcher(),
-                        ),
+                        child: const Center(child: _RadarPredictionSwitcher()),
                       ),
                     ),
                   ),
@@ -1722,14 +2008,17 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     final favoritesController = ref.read(favoritesControllerProvider);
 
     final point = state.tappedPoint;
-    final isFavorite = point != null &&
+    final isFavorite =
+        point != null &&
         favoritesAsync.value?.any(
-          (f) =>
-              (f.latitude - point.latitude).abs() < 0.005 &&
-              (f.longitude - point.longitude).abs() < 0.005,
-        ) == true;
+              (f) =>
+                  (f.latitude - point.latitude).abs() < 0.005 &&
+                  (f.longitude - point.longitude).abs() < 0.005,
+            ) ==
+            true;
 
-    final locationName = (state.locationName != null && state.locationName!.isNotEmpty)
+    final locationName =
+        (state.locationName != null && state.locationName!.isNotEmpty)
         ? state.locationName!
         : 'Punt al mapa';
 
@@ -1754,10 +2043,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                   ? const [Color(0x50007AFF), Color(0x200051B3)]
                   : const [Color(0x35007AFF), Color(0x120051B3)],
             ),
-            border: Border.all(
-              color: const Color(0x8060A5FA),
-              width: 0.8,
-            ),
+            border: Border.all(color: const Color(0x8060A5FA), width: 0.8),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF007AFF).withValues(alpha: 0.25),
@@ -1809,8 +2095,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                   state.nearestStation != null
                       ? 'Estació: ${state.nearestStation!.name}${state.stationDistanceKm != null && state.stationDistanceKm! > 0.1 ? ' (a ${state.stationDistanceKm!.toStringAsFixed(1)} km)' : ''}'
                       : (point != null
-                          ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
-                          : 'Radar Meteocat'),
+                            ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
+                            : 'Radar Meteocat'),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -1843,11 +2129,14 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                   HapticFeedback.lightImpact();
                   String name;
                   String displayName;
-                  if (state.locationName != null && state.locationName!.isNotEmpty) {
+                  if (state.locationName != null &&
+                      state.locationName!.isNotEmpty) {
                     name = state.locationName!;
                     displayName = state.locationName!;
                   } else {
-                    final searchUseCase = ref.read(searchLocationUseCaseProvider);
+                    final searchUseCase = ref.read(
+                      searchLocationUseCaseProvider,
+                    );
                     final resolved = await searchUseCase.reverseGeocode(
                       point.latitude,
                       point.longitude,
@@ -1911,7 +2200,9 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                   }
                 },
                 child: Icon(
-                  t > 0.5 ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_up,
+                  t > 0.5
+                      ? CupertinoIcons.chevron_down
+                      : CupertinoIcons.chevron_up,
                   size: 15,
                   color: Colors.white70,
                 ),
@@ -1998,9 +2289,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                       ? CupertinoIcons.drop_fill
                       : CupertinoIcons.cloud_sun_fill,
                   size: 12,
-                  color: hasRain
-                      ? const Color(0xFF60A5FA)
-                      : Colors.white60,
+                  color: hasRain ? const Color(0xFF60A5FA) : Colors.white60,
                 ),
                 const SizedBox(width: 4),
                 Flexible(
@@ -2009,9 +2298,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: hasRain
-                          ? const Color(0xFF90CAF9)
-                          : Colors.white70,
+                      color: hasRain ? const Color(0xFF90CAF9) : Colors.white70,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -2025,4 +2312,3 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     );
   }
 }
-
