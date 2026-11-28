@@ -16,6 +16,7 @@ import '../providers/favorites_providers.dart';
 import '../providers/forecast_providers.dart';
 import '../providers/location_providers.dart';
 import '../widgets/apple_weather_components.dart';
+import '../widgets/timeline_slider.dart';
 import '../widgets/cupertino_glass.dart';
 
 // ─── Semantic Apple Weather Color Tokens ──────────────────────────────────────
@@ -256,7 +257,8 @@ class _MunicipalForecastScreenState
                 left: 0,
                 right: 0,
                 child: Center(
-                  child: ApplePredictionBottomModeSwitcher(
+                  child: RadarPredictionSwitcher(
+                    isPredictionActive: true,
                     onTapRadar: () => Navigator.of(context).maybePop(),
                     onTapPrediction: () {
                       // Toggle between municipal & Catalunya general if already on prediction

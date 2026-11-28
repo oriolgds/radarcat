@@ -627,16 +627,27 @@ class TimelinePlayerControls extends ConsumerWidget {
 /// Features a single continuous animated blue liquid crystal capsule that physically slides
 /// with organic spring physics, squash-and-stretch deformation, travelling specular sheen,
 /// and smooth label/icon interpolation.
-class _RadarPredictionSwitcher extends ConsumerStatefulWidget {
-  const _RadarPredictionSwitcher();
+class RadarPredictionSwitcher extends ConsumerStatefulWidget {
+  final Animation<double>? externalAnimation;
+  final bool isPredictionActive;
+  final VoidCallback? onTapRadar;
+  final VoidCallback? onTapPrediction;
+
+  const RadarPredictionSwitcher({
+    super.key,
+    this.externalAnimation,
+    this.isPredictionActive = false,
+    this.onTapRadar,
+    this.onTapPrediction,
+  });
 
   @override
-  ConsumerState<_RadarPredictionSwitcher> createState() =>
+  ConsumerState<RadarPredictionSwitcher> createState() =>
       _RadarPredictionSwitcherState();
 }
 
 class _RadarPredictionSwitcherState
-    extends ConsumerState<_RadarPredictionSwitcher>
+    extends ConsumerState<RadarPredictionSwitcher>
     with SingleTickerProviderStateMixin {
   late final AnimationController _slideController;
   late final Animation<double> _slideAnimation;
@@ -656,6 +667,7 @@ class _RadarPredictionSwitcherState
     super.initState();
     _slideController = AnimationController(
       vsync: this,
+      value: widget.isPredictionActive ? 1.0 : 0.0,
       duration: const Duration(milliseconds: 380),
     );
     _slideAnimation = CurvedAnimation(
@@ -698,6 +710,11 @@ class _RadarPredictionSwitcherState
   }
 
   void _onTapRadar() {
+    if (widget.onTapRadar != null) {
+      HapticFeedback.lightImpact();
+      widget.onTapRadar!();
+      return;
+    }
     if (_slideController.value > 0.0 && !_isNavigating) {
       HapticFeedback.selectionClick();
       _slideController.reverse();
@@ -705,6 +722,11 @@ class _RadarPredictionSwitcherState
   }
 
   void _onTapPrediction() {
+    if (widget.onTapPrediction != null) {
+      HapticFeedback.lightImpact();
+      widget.onTapPrediction!();
+      return;
+    }
     if (_isNavigating) return;
     _isNavigating = true;
 
@@ -717,29 +739,30 @@ class _RadarPredictionSwitcherState
     final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
     final targetName = precip.tappedPoint != null ? precip.locationName : null;
 
-    // First slide the active liquid capsule across to Predicció
-    _slideController.forward().then((_) {
-      if (!mounted) return;
-
-      // Then slide page in from right to left
-      Navigator.of(context)
-          .push(
-            LiquidPageRoute(
-              direction: AxisDirection.left,
-              builder: (_) => MunicipalForecastScreen(
-                lat: targetLat,
-                lon: targetLon,
-                municipalityName: targetName,
-              ),
-            ),
-          )
-          .then((_) {
-            if (mounted) {
-              _isNavigating = false;
-              _slideController.reverse();
-            }
-          });
+    // Navigate immediately so the pill and page transition share the exact
+    // same route animation timeline.
+    setState(() {
+      _isNavigating = true;
     });
+
+    Navigator.of(context)
+        .push(
+          LiquidPageRoute(
+            direction: AxisDirection.left,
+            builder: (_) => MunicipalForecastScreen(
+              lat: targetLat,
+              lon: targetLon,
+              municipalityName: targetName,
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) {
+            setState(() {
+              _isNavigating = false;
+            });
+          }
+        });
   }
 
   @override
@@ -751,7 +774,7 @@ class _RadarPredictionSwitcherState
     const iconSize = 13.0;
     const fontSize = 12.5;
 
-    return RepaintBoundary(
+    final content = RepaintBoundary(
       child: Container(
         height: trackHeight,
         padding: const EdgeInsets.all(paddingVal),
@@ -768,6 +791,7 @@ class _RadarPredictionSwitcherState
         ),
         child: Stack(
           alignment: Alignment.centerLeft,
+          clipBehavior: Clip.none,
           children: [
             // Layer 1: Directional specular border for the track well
             Positioned.fill(
@@ -791,9 +815,26 @@ class _RadarPredictionSwitcherState
 
             // Layer 2: Single Animated Active Liquid Blue Pill
             AnimatedBuilder(
-              animation: _slideAnimation,
+              animation: widget.externalAnimation ?? _slideAnimation,
               builder: (context, _) {
-                final progress = _slideAnimation.value;
+                final extAnim = widget.externalAnimation;
+                final isReducedMotion =
+                    MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+                final double progress;
+                if (extAnim != null) {
+                  if (isReducedMotion) {
+                    progress = extAnim.value >= 0.5 ? 1.0 : 0.0;
+                  } else {
+                    progress = extAnim.status == AnimationStatus.reverse
+                        ? const Cubic(0.16, 1.0, 0.3, 1.0)
+                            .flipped
+                            .transform(extAnim.value)
+                        : const Cubic(0.16, 1.0, 0.3, 1.0)
+                            .transform(extAnim.value);
+                  }
+                } else {
+                  progress = _slideAnimation.value;
+                }
                 final startX = _measured ? _radarX : 0.0;
                 final endX = _measured ? _predX : 90.0;
                 final startW = _measured ? _radarWidth : 86.0;
@@ -1044,6 +1085,30 @@ class _RadarPredictionSwitcherState
             ),
           ],
         ),
+      ),
+    );
+
+    if (widget.externalAnimation != null) {
+      return content;
+    }
+
+    return Hero(
+      tag: 'radar_prediction_switcher',
+      flightShuttleBuilder: (
+        flightContext,
+        animation,
+        flightDirection,
+        fromHeroContext,
+        toHeroContext,
+      ) {
+        return Material(
+          type: MaterialType.transparency,
+          child: RadarPredictionSwitcher(externalAnimation: animation),
+        );
+      },
+      child: Material(
+        type: MaterialType.transparency,
+        child: content,
       ),
     );
   }
@@ -1987,7 +2052,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                       opacity: (1.0 - t * 3.0).clamp(0.0, 1.0),
                       child: IgnorePointer(
                         ignoring: t > 0.05,
-                        child: const Center(child: _RadarPredictionSwitcher()),
+                        child: const Center(child: RadarPredictionSwitcher()),
                       ),
                     ),
                   ),

@@ -1727,8 +1727,8 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
            SystemChannels.textInput.invokeMethod('TextInput.hide');
            return builder(context);
          },
-         transitionDuration: const Duration(milliseconds: 380),
-         reverseTransitionDuration: const Duration(milliseconds: 320),
+         transitionDuration: const Duration(milliseconds: 440),
+         reverseTransitionDuration: const Duration(milliseconds: 440),
          opaque: true,
          barrierColor: const Color(0x66000000),
          transitionsBuilder: (context, animation, secondaryAnimation, child) {
@@ -1741,7 +1741,7 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
            final forwardCurve = CurvedAnimation(
              parent: animation,
              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-             reverseCurve: Curves.easeInCubic,
+             reverseCurve: const Cubic(0.16, 1.0, 0.3, 1.0).flipped,
            );
 
            final Offset beginOffset;
@@ -1767,17 +1767,17 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
              end: Offset.zero,
            ).animate(forwardCurve);
 
-           final fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-             CurvedAnimation(
-               parent: animation,
-               curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
-               reverseCurve: const Interval(0.45, 1.0, curve: Curves.easeIn),
-             ),
-           );
+           final scaleAnimation = Tween<double>(
+             begin: 0.985,
+             end: 1.0,
+           ).animate(forwardCurve);
 
            return SlideTransition(
              position: slideAnimation,
-             child: FadeTransition(opacity: fadeAnimation, child: child),
+             child: ScaleTransition(
+               scale: scaleAnimation,
+               child: child,
+             ),
            );
          },
        );

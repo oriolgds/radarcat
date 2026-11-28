@@ -266,7 +266,11 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
       layerSettingsProvider.select((s) => s.showLegend),
     );
 
-    return Focus(
+    final secondaryAnimation = ModalRoute.of(context)?.secondaryAnimation;
+    final isReducedMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    final screenContent = Focus(
       autofocus: true,
       onKeyEvent: _handleKeyEvent,
       child: Scaffold(
@@ -501,6 +505,29 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
           ],
         ),
       ),
+    );
+
+    if (secondaryAnimation == null || isReducedMotion) {
+      return screenContent;
+    }
+
+    return AnimatedBuilder(
+      animation: secondaryAnimation,
+      child: RepaintBoundary(child: screenContent),
+      builder: (context, child) {
+        final raw = secondaryAnimation.value;
+        if (raw == 0.0) return child!;
+        final progress = secondaryAnimation.status == AnimationStatus.reverse
+            ? const Cubic(0.16, 1.0, 0.3, 1.0).flipped.transform(raw)
+            : const Cubic(0.16, 1.0, 0.3, 1.0).transform(raw);
+        return FractionalTranslation(
+          translation: Offset(-1.0 * progress, 0.0),
+          child: Transform.scale(
+            scale: 1.0 - (0.015 * progress),
+            child: child,
+          ),
+        );
+      },
     );
   }
 }
