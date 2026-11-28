@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -100,7 +99,13 @@ class LayerControlPanel extends StatelessWidget {
                         size: 15,
                         color: Colors.white70,
                       ),
-                      onPressed: onClose ?? () => Navigator.of(context).pop(),
+                      // Package GlassIconButton is haptic-silent; the panel's
+                      // voice answers here (single tap haptic, no pressable
+                      // wraps this button).
+                      onPressed: () {
+                        AppGlassTheme.hapticTap();
+                        (onClose ?? Navigator.of(context).pop)();
+                      },
                       size: 32,
                       settings: AppGlassTheme.crystalControlInline(),
                       quality: AppGlassTheme.platformDefaultQuality,
@@ -324,19 +329,25 @@ class _RadarAndLayersSection extends ConsumerWidget {
           // Inset group for additional layers (Nowcasting & Satellite)
           CupertinoInsetGroup(
             children: [
-              if (radarMode == RadarMode.rain) ...[
-                _LayerActionTile(
-                  title: 'Predicció radar a 1 hora',
-                  subtitle: 'Estimació de moviment nowcasting',
-                  icon: CupertinoIcons.waveform_path_badge_plus,
-                  isActive: showPrediction,
-                  onTap: () {
-                    settingsNotifier.togglePrediction();
-                    timelineNotifier.refreshTimeline(radarMode);
-                  },
+              _ConditionalReveal(
+                show: radarMode == RadarMode.rain,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _LayerActionTile(
+                      title: 'Predicció radar a 1 hora',
+                      subtitle: 'Estimació de moviment nowcasting',
+                      icon: CupertinoIcons.waveform_path_badge_plus,
+                      isActive: showPrediction,
+                      onTap: () {
+                        settingsNotifier.togglePrediction();
+                        timelineNotifier.refreshTimeline(radarMode);
+                      },
+                    ),
+                    const CupertinoHairlineDivider(indent: 52),
+                  ],
                 ),
-                const CupertinoHairlineDivider(indent: 52),
-              ],
+              ),
               _LayerActionTile(
                 title: 'Satèl·lit (Núvols EUMETSAT)',
                 subtitle: 'Canal infraroig d’alta resolució',
@@ -344,16 +355,22 @@ class _RadarAndLayersSection extends ConsumerWidget {
                 isActive: satelliteEnabled,
                 onTap: () => settingsNotifier.toggleSatellite(),
               ),
-              if (satelliteEnabled) ...[
-                const CupertinoHairlineDivider(indent: 52),
-                _LayerActionTile(
-                  title: 'Només màscara de núvols',
-                  subtitle: 'Filtra el fons de la imatge de satèl·lit',
-                  icon: CupertinoIcons.cloud_fill,
-                  isActive: cloudsOnly,
-                  onTap: () => settingsNotifier.toggleCloudsOnly(),
+              _ConditionalReveal(
+                show: satelliteEnabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CupertinoHairlineDivider(indent: 52),
+                    _LayerActionTile(
+                      title: 'Només màscara de núvols',
+                      subtitle: 'Filtra el fons de la imatge de satèl·lit',
+                      icon: CupertinoIcons.cloud_fill,
+                      isActive: cloudsOnly,
+                      onTap: () => settingsNotifier.toggleCloudsOnly(),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
         ],
@@ -429,16 +446,28 @@ class _OpacitiesSection extends ConsumerWidget {
           CupertinoInsetGroup(
             children: [
               const _RadarOpacitySlider(),
-              if (satelliteEnabled) ...[
-                const CupertinoHairlineDivider(indent: 16),
-                const _SatelliteOpacitySlider(),
-              ],
+              _ConditionalReveal(
+                show: satelliteEnabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    CupertinoHairlineDivider(indent: 16),
+                    _SatelliteOpacitySlider(),
+                  ],
+                ),
+              ),
               const CupertinoHairlineDivider(indent: 16),
               const _ComarquesOpacitySlider(),
-              if (showMunicipis) ...[
-                const CupertinoHairlineDivider(indent: 16),
-                const _MunicipisOpacitySlider(),
-              ],
+              _ConditionalReveal(
+                show: showMunicipis,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    CupertinoHairlineDivider(indent: 16),
+                    _MunicipisOpacitySlider(),
+                  ],
+                ),
+              ),
               const CupertinoHairlineDivider(indent: 16),
               const _TextOpacitySlider(),
               const CupertinoHairlineDivider(indent: 16),
@@ -461,13 +490,20 @@ class _RadarOpacitySlider extends ConsumerWidget {
     );
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
-    return CupertinoLiquidSlider(
-      label: 'Opacitat Radar',
+    return _GlidingSliderValue(
       value: opacity,
-      defaultValue: 0.8,
-      displayValueFormatter: (v) => '${(v * 100).round()}%',
       onChanged: (v) => settingsNotifier.setRadarOpacity(v),
-      onReset: () => settingsNotifier.setRadarOpacity(0.8),
+      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+        label: 'Opacitat Radar',
+        value: thumbValue,
+        defaultValue: 0.8,
+        // 5% detents: the package GlassSlider snaps and fires
+        // hapticSelect ticks per detent crossing.
+        divisions: 20,
+        displayValueFormatter: (v) => '${(v * 100).round()}%',
+        onChanged: onChanged,
+        onReset: () => settingsNotifier.setRadarOpacity(0.8),
+      ),
     );
   }
 }
@@ -482,13 +518,18 @@ class _SatelliteOpacitySlider extends ConsumerWidget {
     );
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
-    return CupertinoLiquidSlider(
-      label: 'Opacitat Satèl·lit',
+    return _GlidingSliderValue(
       value: opacity,
-      defaultValue: 0.85,
-      displayValueFormatter: (v) => '${(v * 100).round()}%',
       onChanged: (v) => settingsNotifier.setSatelliteOpacity(v),
-      onReset: () => settingsNotifier.setSatelliteOpacity(0.85),
+      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+        label: 'Opacitat Satèl·lit',
+        value: thumbValue,
+        defaultValue: 0.85,
+        divisions: 20,
+        displayValueFormatter: (v) => '${(v * 100).round()}%',
+        onChanged: onChanged,
+        onReset: () => settingsNotifier.setSatelliteOpacity(0.85),
+      ),
     );
   }
 }
@@ -503,13 +544,18 @@ class _ComarquesOpacitySlider extends ConsumerWidget {
     );
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
-    return CupertinoLiquidSlider(
-      label: 'Opacitat Comarques',
+    return _GlidingSliderValue(
       value: opacity,
-      defaultValue: 0.6,
-      displayValueFormatter: (v) => '${(v * 100).round()}%',
       onChanged: (v) => settingsNotifier.setComarquesOpacity(v),
-      onReset: () => settingsNotifier.setComarquesOpacity(0.6),
+      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+        label: 'Opacitat Comarques',
+        value: thumbValue,
+        defaultValue: 0.6,
+        divisions: 20,
+        displayValueFormatter: (v) => '${(v * 100).round()}%',
+        onChanged: onChanged,
+        onReset: () => settingsNotifier.setComarquesOpacity(0.6),
+      ),
     );
   }
 }
@@ -524,13 +570,18 @@ class _MunicipisOpacitySlider extends ConsumerWidget {
     );
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
-    return CupertinoLiquidSlider(
-      label: 'Opacitat Municipis',
+    return _GlidingSliderValue(
       value: opacity,
-      defaultValue: 0.4,
-      displayValueFormatter: (v) => '${(v * 100).round()}%',
       onChanged: (v) => settingsNotifier.setMunicipisOpacity(v),
-      onReset: () => settingsNotifier.setMunicipisOpacity(0.4),
+      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+        label: 'Opacitat Municipis',
+        value: thumbValue,
+        defaultValue: 0.4,
+        divisions: 20,
+        displayValueFormatter: (v) => '${(v * 100).round()}%',
+        onChanged: onChanged,
+        onReset: () => settingsNotifier.setMunicipisOpacity(0.4),
+      ),
     );
   }
 }
@@ -545,13 +596,18 @@ class _TextOpacitySlider extends ConsumerWidget {
     );
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
-    return CupertinoLiquidSlider(
-      label: 'Opacitat Text',
+    return _GlidingSliderValue(
       value: opacity,
-      defaultValue: 0.9,
-      displayValueFormatter: (v) => '${(v * 100).round()}%',
       onChanged: (v) => settingsNotifier.setTextOpacity(v),
-      onReset: () => settingsNotifier.setTextOpacity(0.9),
+      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+        label: 'Opacitat Text',
+        value: thumbValue,
+        defaultValue: 0.9,
+        divisions: 20,
+        displayValueFormatter: (v) => '${(v * 100).round()}%',
+        onChanged: onChanged,
+        onReset: () => settingsNotifier.setTextOpacity(0.9),
+      ),
     );
   }
 }
@@ -564,16 +620,21 @@ class _TextSizeSlider extends ConsumerWidget {
     final textSize = ref.watch(layerSettingsProvider.select((s) => s.textSize));
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
-    return CupertinoLiquidSlider(
-      label: 'Mida Text Comarques',
+    return _GlidingSliderValue(
       value: (textSize - 6.0) / (24.0 - 6.0),
-      defaultValue: (11.0 - 6.0) / (24.0 - 6.0),
-      displayValueFormatter: (v) => '${(6.0 + v * (24.0 - 6.0)).round()} px',
       onChanged: (v) {
         final size = 6.0 + v * (24.0 - 6.0);
         settingsNotifier.setTextSize(size);
       },
-      onReset: () => settingsNotifier.setTextSize(11.0),
+      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+        label: 'Mida Text Comarques',
+        value: thumbValue,
+        defaultValue: (11.0 - 6.0) / (24.0 - 6.0),
+        divisions: 20,
+        displayValueFormatter: (v) => '${(6.0 + v * (24.0 - 6.0)).round()} px',
+        onChanged: onChanged,
+        onReset: () => settingsNotifier.setTextSize(11.0),
+      ),
     );
   }
 }
@@ -665,98 +726,12 @@ class _CommunitySection extends StatelessWidget {
           const SizedBox(height: 10),
           CupertinoInsetGroup(
             children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    Navigator.of(context).push(
-                      LiquidPageRoute(
-                        builder: (_) => const SocialMediaScreen(),
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 13,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(13),
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFF2AABEE), Color(0xFF007AFF)],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF2AABEE)
-                                    .withValues(alpha: 0.35),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              CupertinoIcons.paperplane_fill,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    'Comunitat RadarCAT',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'NOU',
-                                    style: TextStyle(
-                                      color: Color(0xFF52B6FF),
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Envia fotos al Bot de Telegram i xarxes',
-                                style: TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          CupertinoIcons.chevron_forward,
-                          size: 16,
-                          color: Colors.white38,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              _CommunityTile(
+                onTap: () {
+                  Navigator.of(context).push(
+                    LiquidPageRoute(builder: (_) => const SocialMediaScreen()),
+                  );
+                },
               ),
             ],
           ),
@@ -766,9 +741,289 @@ class _CommunitySection extends StatelessWidget {
   }
 }
 
+/// Community entry row (V5): BouncyPressable scale + iOS-style pressed tint
+/// (white 0.04 → 0.10 — no Material ripple), 2 px chevron nudge on press,
+/// and a breathing NOU badge. Press state rides on a raw Listener so the
+/// highlight and the BouncyPressable spring share one gesture.
+class _CommunityTile extends StatefulWidget {
+  final VoidCallback onTap;
+
+  const _CommunityTile({required this.onTap});
+
+  @override
+  State<_CommunityTile> createState() => _CommunityTileState();
+}
+
+class _CommunityTileState extends State<_CommunityTile> {
+  bool _pressed = false;
+
+  void _setPressed(bool pressed) {
+    if (_pressed != pressed) setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncyPressable(
+      scaleDown: AppGlassTheme.pressScaleCard,
+      onTap: widget.onTap,
+      child: Listener(
+        onPointerDown: (_) => _setPressed(true),
+        onPointerUp: (_) => _setPressed(false),
+        onPointerCancel: (_) => _setPressed(false),
+        child: AnimatedContainer(
+          duration: AppGlassTheme.durPress,
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: _pressed ? 0.10 : 0.04),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(13),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF2AABEE), Color(0xFF007AFF)],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF2AABEE).withValues(alpha: 0.35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Center(
+                  child: Icon(
+                    CupertinoIcons.paperplane_fill,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text(
+                          'Comunitat RadarCAT',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const _BreathingNouBadge(),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Envia fotos al Bot de Telegram i xarxes',
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Chevron nudges 2 px while pressed.
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: _pressed ? 2.0 : 0.0),
+                duration: AppGlassTheme.durMicro,
+                curve: AppGlassTheme.spring,
+                builder: (context, nudge, child) =>
+                    Transform.translate(offset: Offset(nudge, 0), child: child),
+                child: const Icon(
+                  CupertinoIcons.chevron_forward,
+                  size: 16,
+                  color: Colors.white38,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 'NOU' badge that breathes (alpha 0.6 → 1.0, 2 s, in its own
+/// RepaintBoundary). The loop never starts under the test binding
+/// (pumpAndSettle must settle — same gate as the timeline pulse dot) or when
+/// the user disabled animations.
+class _BreathingNouBadge extends StatefulWidget {
+  const _BreathingNouBadge();
+
+  static bool get _loopAllowed {
+    if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      return false;
+    }
+    return !WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+  }
+
+  @override
+  State<_BreathingNouBadge> createState() => _BreathingNouBadgeState();
+}
+
+class _BreathingNouBadgeState extends State<_BreathingNouBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _breath;
+
+  @override
+  void initState() {
+    super.initState();
+    _breath = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+      value: 1.0,
+    );
+    if (_BreathingNouBadge._loopAllowed) {
+      _breath.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _breath.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: Tween<double>(
+          begin: 0.6,
+          end: 1.0,
+        ).animate(CurvedAnimation(parent: _breath, curve: Curves.easeInOut)),
+        child: const Text(
+          'NOU',
+          style: TextStyle(
+            color: Color(0xFF52B6FF),
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // HELPER WIDGETS
 // ---------------------------------------------------------------------------
+
+/// Conditional inset-group rows (Predicció, Màscara, Satèl·lit/Municipis
+/// opacity sliders): children fade + slide in 8 px while [AnimatedSize]
+/// springs the layout height (320 ms) instead of popping. Reduced-motion
+/// users get instant mount/unmount.
+class _ConditionalReveal extends StatelessWidget {
+  final bool show;
+  final Widget child;
+
+  const _ConditionalReveal({required this.show, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return show
+          ? child
+          : const SizedBox(width: double.infinity, key: ValueKey('reveal-off'));
+    }
+    return AnimatedSize(
+      duration: AppGlassTheme.controlSpring,
+      curve: AppGlassTheme.spring,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: AppGlassTheme.controlSpring,
+        switchInCurve: AppGlassTheme.spring,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: AnimatedBuilder(
+            animation: animation,
+            builder: (context, slideChild) => Transform.translate(
+              offset: Offset(0, 8 * (1.0 - animation.value)),
+              child: slideChild,
+            ),
+            child: child,
+          ),
+        ),
+        child: show
+            ? KeyedSubtree(key: const ValueKey('reveal-on'), child: child)
+            : const SizedBox(
+                width: double.infinity,
+                key: ValueKey('reveal-off'),
+              ),
+      ),
+    );
+  }
+}
+
+/// Feeds [CupertinoLiquidSlider] a thumb value that GLIDES to externally
+/// driven changes — the per-slider reset gem or the global 'Restablir' chip —
+/// with the house spring (TweenAnimationBuilder, 320 ms), while user drags
+/// stay strictly 1:1: provider echoes of a value the user just pushed
+/// retarget with zero duration.
+class _GlidingSliderValue extends StatefulWidget {
+  final double value;
+  final ValueChanged<double> onChanged;
+  final Widget Function(
+    BuildContext context,
+    double thumbValue,
+    ValueChanged<double> onChanged,
+  )
+  builder;
+
+  const _GlidingSliderValue({
+    required this.value,
+    required this.onChanged,
+    required this.builder,
+  });
+
+  @override
+  State<_GlidingSliderValue> createState() => _GlidingSliderValueState();
+}
+
+class _GlidingSliderValueState extends State<_GlidingSliderValue> {
+  double? _lastPushed;
+
+  void _handleDrag(double v) {
+    _lastPushed = v;
+    widget.onChanged(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Epsilon compare: the text-size slider round-trips px → normalized, so
+    // exact double equality would misread echo frames as external changes.
+    final isDragEcho =
+        _lastPushed != null && (widget.value - _lastPushed!).abs() < 0.001;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: widget.value),
+      duration: isDragEcho ? Duration.zero : AppGlassTheme.controlSpring,
+      curve: AppGlassTheme.spring,
+      builder: (context, animatedValue, _) =>
+          widget.builder(context, animatedValue, _handleDrag),
+    );
+  }
+}
+
 class _CupertinoSectionTitle extends StatelessWidget {
   final String title;
 
@@ -824,8 +1079,11 @@ class _BasemapVisualCard extends StatelessWidget {
     return RepaintBoundary(
       child: BouncyPressable(
         scaleDown: 0.94,
+        // Basemap pick is a discrete selection: selectionClick, not the
+        // pressable's default tap haptic.
+        enableHaptic: false,
         onTap: () {
-          HapticFeedback.lightImpact();
+          AppGlassTheme.hapticSelect();
           onTap();
         },
         child: AnimatedContainer(
@@ -840,15 +1098,17 @@ class _BasemapVisualCard extends StatelessWidget {
                   : Colors.white.withValues(alpha: 0.16),
               width: isSelected ? 1.2 : 0.8,
             ),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: AppGlassTheme.accentBlue.withValues(alpha: 0.45),
-                      blurRadius: 12,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            // Glow always present so AnimatedContainer lerps the blur in/out
+            // instead of popping the shadow.
+            boxShadow: [
+              BoxShadow(
+                color: AppGlassTheme.accentBlue.withValues(
+                  alpha: isSelected ? 0.45 : 0.0,
+                ),
+                blurRadius: isSelected ? 12 : 0,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
@@ -863,27 +1123,66 @@ class _BasemapVisualCard extends StatelessWidget {
                 child: Column(
                   children: [
                     Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: previewGradient,
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Center(
-                          child: Icon(icon, size: 20, color: iconColor),
-                        ),
+                      child: Stack(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: previewGradient,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                          Center(child: Icon(icon, size: 20, color: iconColor)),
+                          // Selection checkmark: spring pop, opacity ride.
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: AnimatedScale(
+                              scale: isSelected ? 1.0 : 0.0,
+                              duration: AppGlassTheme.controlSpring,
+                              curve: AppGlassTheme.spring,
+                              child: AnimatedOpacity(
+                                opacity: isSelected ? 1.0 : 0.0,
+                                duration: AppGlassTheme.durMicro,
+                                child: Container(
+                                  width: 16,
+                                  height: 16,
+                                  decoration: BoxDecoration(
+                                    color: AppGlassTheme.accentBlue,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    CupertinoIcons.checkmark,
+                                    size: 9,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    AnimatedDefaultTextStyle(
+                      duration: AppGlassTheme.controlSpring,
+                      curve: AppGlassTheme.spring,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: isSelected
                             ? FontWeight.w700
                             : FontWeight.w500,
                         color: isSelected ? Colors.white : Colors.white70,
+                      ),
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -929,9 +1228,12 @@ class _LayerActionTile extends StatelessWidget {
     );
 
     return BouncyPressable(
-      scaleDown: 0.97,
+      scaleDown: 0.95,
+      // Layer toggles are discrete state changes: selectionClick, not the
+      // pressable's default tap haptic.
+      enableHaptic: false,
       onTap: () {
-        HapticFeedback.lightImpact();
+        AppGlassTheme.hapticSelect();
         onTap();
       },
       child: Padding(
@@ -989,8 +1291,9 @@ class _LayerActionTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
+                  AnimatedDefaultTextStyle(
+                    duration: AppGlassTheme.controlSpring,
+                    curve: AppGlassTheme.spring,
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
@@ -999,11 +1302,15 @@ class _LayerActionTile extends StatelessWidget {
                           : Colors.white.withValues(alpha: 0.8),
                       letterSpacing: -0.2,
                     ),
+                    child: Text(title),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 11.5, color: Colors.white38),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.white38,
+                    ),
                   ),
                 ],
               ),
@@ -1042,10 +1349,19 @@ class _LayerActionTile extends StatelessWidget {
                   useOwnLayer: false,
                   allowElevation: true,
                   child: Center(
-                    child: Icon(
-                      CupertinoIcons.checkmark,
-                      size: 13,
-                      color: isActive ? Colors.white : Colors.transparent,
+                    child: AnimatedScale(
+                      scale: isActive ? 1.0 : 0.4,
+                      duration: AppGlassTheme.controlSpring,
+                      curve: AppGlassTheme.spring,
+                      child: AnimatedOpacity(
+                        opacity: isActive ? 1.0 : 0.0,
+                        duration: AppGlassTheme.durMicro,
+                        child: const Icon(
+                          CupertinoIcons.checkmark,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ),
                 ),

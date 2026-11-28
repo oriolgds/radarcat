@@ -3,8 +3,9 @@ import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../core/theme/app_glass_theme.dart';
 import 'cupertino_glass.dart';
 
 /// Apple Liquid Crystal Speed-Dial / Floating Action Menu.
@@ -37,8 +38,7 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
   late final AnimationController _animController;
   late final Animation<double> _scaleAnimation;
   late final Animation<double> _fadeAnimation;
-  late final Animation<double> _item1SlideAnimation;
-  late final Animation<double> _item2SlideAnimation;
+  late final List<Animation<double>> _itemSlideAnimations;
   late final Animation<double> _rotationAnimation;
 
   @override
@@ -66,19 +66,38 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
       ),
     );
 
-    // Staggered spring slide-in animations for the two action pills
-    _item1SlideAnimation = Tween<double>(begin: -16.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.0, 0.85, curve: Cubic(0.16, 1.0, 0.3, 1.0)),
-      ),
-    );
-    _item2SlideAnimation = Tween<double>(begin: -22.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: const Interval(0.15, 1.0, curve: Cubic(0.16, 1.0, 0.3, 1.0)),
-      ),
-    );
+    // Uniform staggered spring slide-in for ALL four action tiles: every tile
+    // uses the same 16 px travel, offset by Interval(i * 0.07) — the old
+    // bespoke 2-of-4 stagger read as a bug. Reduced motion: tiles rest at
+    // offset 0 (instant states).
+    final reduceMotion = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+    _itemSlideAnimations = List<Animation<double>>.generate(4, (i) {
+      if (reduceMotion) {
+        return const AlwaysStoppedAnimation<double>(0.0);
+      }
+      return Tween<double>(begin: -16.0, end: 0.0).animate(
+        CurvedAnimation(
+          parent: _animController,
+          curve: Interval(
+            i * 0.07,
+            1.0,
+            curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+          ),
+        ),
+      );
+    });
+
+    // Full-open settle: one medium impact when the menu lands open — distinct
+    // from the FAB's built-in light press tap, and never in the same frame.
+    _animController.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        AppGlassTheme.hapticImpact();
+      }
+    });
 
     // 90-degree smooth rotation during toggle
     _rotationAnimation = Tween<double>(
@@ -94,8 +113,16 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
   }
 
   void _toggleMenu() {
-    HapticFeedback.lightImpact();
+    // Haptic note: the FAB BouncyPressable fires hapticTap itself; this
+    // handler adds nothing on press (the full-open settle impact comes from
+    // the status listener).
     if (_portalController.isShowing) {
+      if (_animController.status == AnimationStatus.reverse) {
+        // Mid-close re-tap: resume the open from the current value instead of
+        // restarting the animation from zero.
+        _animController.forward();
+        return;
+      }
       _closeMenu();
     } else {
       _openMenu();
@@ -104,7 +131,8 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
 
   void _openMenu() {
     _portalController.show();
-    _animController.forward(from: 0.0);
+    // No `from:` — a mid-close re-tap must continue forward, not restart.
+    _animController.forward();
   }
 
   void _closeMenu() {
@@ -152,8 +180,16 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
-                  onTap: _closeMenu,
-                  onPanDown: (_) => _closeMenu(),
+                  onTap: () {
+                    AppGlassTheme.hapticSelect();
+                    _closeMenu();
+                  },
+                  onPanDown: (_) {
+                    // Separate gesture path (drag started outside) — one
+                    // selection click per dismiss gesture, never two.
+                    AppGlassTheme.hapticSelect();
+                    _closeMenu();
+                  },
                   child: const SizedBox.expand(),
                 ),
               ),
@@ -180,169 +216,175 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
                     },
                     child: Container(
                       width: 234,
-                      decoration: BoxDecoration(
-                        color: const Color(0xE8141E2B),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.24),
-                          width: 1.0,
-                        ),
+                      // Ambient elevation lives on the host box; the surface
+                      // itself is real refractive crystal (V2): iOS 26
+                      // tactile optics over the live map, continuous
+                      // superellipse, directional specular rim.
+                      decoration: const BoxDecoration(
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.40),
+                            color: Color(0x66000000), // black 0.40
                             blurRadius: 28,
-                            offset: const Offset(0, 10),
+                            offset: Offset(0, 10),
                           ),
                           BoxShadow(
-                            color: const Color(0xFF007AFF)
-                                .withValues(alpha: 0.18),
+                            color: Color(0x2E007AFF), // 0.18 blue glow
                             blurRadius: 18,
-                            offset: const Offset(0, 4),
+                            offset: Offset(0, 4),
                           ),
                         ],
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Colors.white.withValues(alpha: 0.14),
-                                Colors.white.withValues(alpha: 0.02),
-                              ],
+                      child: AdaptiveGlass(
+                        shape: const LiquidRoundedSuperellipse(
+                          borderRadius: 20,
+                        ),
+                        settings: AppGlassTheme.crystalInteractive(),
+                        quality: AppGlassTheme.platformDefaultQuality,
+                        useOwnLayer: true,
+                        platformViewBackdrop: true,
+                        allowElevation: false,
+                        child: Stack(
+                          children: [
+                            // Directional specular rim (top-left 0.32 →
+                            // bottom-right 0.05), replacing the old solid
+                            // border slab.
+                            const Positioned.fill(
+                              child: IgnorePointer(
+                                child: CustomPaint(
+                                  painter: SpecularBorderPainter(
+                                    borderRadius: 20,
+                                    borderWidth: 1.0,
+                                    gradient: kAppleCardBorderGradient,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 8,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Item 0: General Forecast
-                              _LiquidMenuActionTile(
-                                icon: CupertinoIcons.map_fill,
-                                iconColor: const Color(0xFF38BDF8),
-                                iconGradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xFF38BDF8),
-                                    Color(0xFF0284C7),
-                                  ],
-                                ),
-                                title: 'Predicció General',
-                                subtitle: 'Catalunya a 3 dies',
-                                onTap: _handleGeneralForecast,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 8,
                               ),
-
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 10),
-                                child: Divider(
-                                  height: 9,
-                                  thickness: 0.6,
-                                  color: Colors.white12,
-                                ),
-                              ),
-
-                              // Item 0.5: Municipal Forecast
-                              _LiquidMenuActionTile(
-                                icon: CupertinoIcons.cloud_sun_fill,
-                                iconColor: const Color(0xFF34D399),
-                                iconGradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xFF34D399),
-                                    Color(0xFF059669),
-                                  ],
-                                ),
-                                title: 'Predicció Municipal',
-                                subtitle: '24h i 7 dies per poble',
-                                onTap: _handleMunicipalForecast,
-                              ),
-
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 10),
-                                child: Divider(
-                                  height: 9,
-                                  thickness: 0.6,
-                                  color: Colors.white12,
-                                ),
-                              ),
-
-                              // Item 1: Favorites
-                              AnimatedBuilder(
-                                animation: _item1SlideAnimation,
-                                builder: (context, child) {
-                                  return Transform.translate(
-                                    offset: Offset(
-                                      0,
-                                      _item1SlideAnimation.value,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Item 0: General Forecast
+                                  _MenuStagger(
+                                    animation: _itemSlideAnimations[0],
+                                    child: _LiquidMenuActionTile(
+                                      icon: CupertinoIcons.map_fill,
+                                      iconColor: const Color(0xFF38BDF8),
+                                      iconGradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0xFF38BDF8),
+                                          Color(0xFF0284C7),
+                                        ],
+                                      ),
+                                      title: 'Predicció General',
+                                      subtitle: 'Catalunya a 3 dies',
+                                      onTap: _handleGeneralForecast,
                                     ),
-                                    child: child,
-                                  );
-                                },
-                                child: _LiquidMenuActionTile(
-                                  icon: CupertinoIcons.star_fill,
-                                  iconColor: const Color(0xFFF5A623),
-                                  iconGradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFFFFB74D),
-                                      Color(0xFFF57C00),
-                                    ],
                                   ),
-                                  title: 'Punts Preferits',
-                                  subtitle: 'Municipis desats',
-                                  onTap: _handleFavorites,
-                                ),
-                              ),
 
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 10),
-                                child: Divider(
-                                  height: 9,
-                                  thickness: 0.6,
-                                  color: Colors.white12,
-                                ),
-                              ),
-
-                              // Item 2: Community & Social Networks
-                              AnimatedBuilder(
-                                animation: _item2SlideAnimation,
-                                builder: (context, child) {
-                                  return Transform.translate(
-                                    offset: Offset(
-                                      0,
-                                      _item2SlideAnimation.value,
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 10,
                                     ),
-                                    child: child,
-                                  );
-                                },
-                                child: _LiquidMenuActionTile(
-                                  icon: CupertinoIcons.paperplane_fill,
-                                  iconColor: const Color(0xFF2AABEE),
-                                  iconGradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0xFF2AABEE),
-                                      Color(0xFF007AFF),
-                                    ],
+                                    child: Divider(
+                                      height: 9,
+                                      thickness: 0.6,
+                                      color: Colors.white12,
+                                    ),
                                   ),
-                                  badgeText: 'NOU',
-                                  title: 'Comunitat & Xarxes',
-                                  subtitle: 'Bot Telegram i fotos',
-                                  onTap: _handleSocialMedia,
-                                ),
+
+                                  // Item 1: Municipal Forecast
+                                  _MenuStagger(
+                                    animation: _itemSlideAnimations[1],
+                                    child: _LiquidMenuActionTile(
+                                      icon: CupertinoIcons.cloud_sun_fill,
+                                      iconColor: const Color(0xFF34D399),
+                                      iconGradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0xFF34D399),
+                                          Color(0xFF059669),
+                                        ],
+                                      ),
+                                      title: 'Predicció Municipal',
+                                      subtitle: '24h i 7 dies per poble',
+                                      onTap: _handleMunicipalForecast,
+                                    ),
+                                  ),
+
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    child: Divider(
+                                      height: 9,
+                                      thickness: 0.6,
+                                      color: Colors.white12,
+                                    ),
+                                  ),
+
+                                  // Item 2: Favorites
+                                  _MenuStagger(
+                                    animation: _itemSlideAnimations[2],
+                                    child: _LiquidMenuActionTile(
+                                      icon: CupertinoIcons.star_fill,
+                                      iconColor: const Color(0xFFF5A623),
+                                      iconGradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0xFFFFB74D),
+                                          Color(0xFFF57C00),
+                                        ],
+                                      ),
+                                      title: 'Punts Preferits',
+                                      subtitle: 'Municipis desats',
+                                      onTap: _handleFavorites,
+                                    ),
+                                  ),
+
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    child: Divider(
+                                      height: 9,
+                                      thickness: 0.6,
+                                      color: Colors.white12,
+                                    ),
+                                  ),
+
+                                  // Item 3: Community & Social Networks
+                                  _MenuStagger(
+                                    animation: _itemSlideAnimations[3],
+                                    child: _LiquidMenuActionTile(
+                                      icon: CupertinoIcons.paperplane_fill,
+                                      iconColor: const Color(0xFF2AABEE),
+                                      iconGradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0xFF2AABEE),
+                                          Color(0xFF007AFF),
+                                        ],
+                                      ),
+                                      badgeText: 'NOU',
+                                      title: 'Comunitat & Xarxes',
+                                      subtitle: 'Bot Telegram i fotos',
+                                      onTap: _handleSocialMedia,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -430,8 +472,29 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
   }
 }
 
-/// Action tile inside the Liquid Speed-Dial Menu
-class _LiquidMenuActionTile extends StatelessWidget {
+/// Applies the uniform staggered slide for one menu tile (offset driven by
+/// the tile's Interval(i * 0.07) animation).
+class _MenuStagger extends StatelessWidget {
+  final Animation<double> animation;
+  final Widget child;
+
+  const _MenuStagger({required this.animation, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) =>
+          Transform.translate(offset: Offset(0, animation.value), child: child),
+      child: child,
+    );
+  }
+}
+
+/// Action tile inside the Liquid Speed-Dial Menu. iOS pressed tint
+/// (white 0.04 → 0.10 — no Material ripple) + 2 px chevron nudge on press;
+/// the BouncyPressable owns scale and the tap haptic.
+class _LiquidMenuActionTile extends StatefulWidget {
   final IconData icon;
   final Color iconColor;
   final Gradient iconGradient;
@@ -451,108 +514,136 @@ class _LiquidMenuActionTile extends StatelessWidget {
   });
 
   @override
+  State<_LiquidMenuActionTile> createState() => _LiquidMenuActionTileState();
+}
+
+class _LiquidMenuActionTileState extends State<_LiquidMenuActionTile> {
+  bool _pressed = false;
+
+  void _setPressed(bool pressed) {
+    if (_pressed != pressed) setState(() => _pressed = pressed);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BouncyPressable(
       scaleDown: 0.95,
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          color: Colors.white.withValues(alpha: 0.04),
-        ),
-        child: Row(
-          children: [
-            // Liquid crystal icon avatar
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(11),
-                gradient: iconGradient,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.35),
-                  width: 0.8,
+      onTap: widget.onTap,
+      child: Listener(
+        onPointerDown: (_) => _setPressed(true),
+        onPointerUp: (_) => _setPressed(false),
+        onPointerCancel: (_) => _setPressed(false),
+        child: AnimatedContainer(
+          duration: AppGlassTheme.durPress,
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: Colors.white.withValues(alpha: _pressed ? 0.10 : 0.04),
+          ),
+          child: Row(
+            children: [
+              // Liquid crystal icon avatar
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(11),
+                  gradient: widget.iconGradient,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                    width: 0.8,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: widget.iconColor.withValues(alpha: 0.35),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: iconColor.withValues(alpha: 0.35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+                child: Center(
+                  child: Icon(widget.icon, color: Colors.white, size: 18),
+                ),
               ),
-              child: Center(child: Icon(icon, color: Colors.white, size: 18)),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
 
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (badgeText != null) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF007AFF)
-                                .withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: const Color(0xFF60A5FA)
-                                  .withValues(alpha: 0.5),
-                              width: 0.6,
-                            ),
-                          ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
                           child: Text(
-                            badgeText!,
+                            widget.title,
                             style: const TextStyle(
-                              color: Color(0xFF60A5FA),
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
                             ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (widget.badgeText != null) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF007AFF)
+                                  .withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: const Color(0xFF60A5FA)
+                                    .withValues(alpha: 0.5),
+                                width: 0.6,
+                              ),
+                            ),
+                            child: Text(
+                              widget.badgeText!,
+                              style: const TextStyle(
+                                color: Color(0xFF60A5FA),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(color: Colors.white54, fontSize: 11),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      widget.subtitle,
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 11,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
-            ),
 
-            const Icon(
-              CupertinoIcons.chevron_forward,
-              color: Colors.white30,
-              size: 14,
-            ),
-          ],
+              // Chevron nudges 2 px while pressed.
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: _pressed ? 2.0 : 0.0),
+                duration: AppGlassTheme.durMicro,
+                curve: AppGlassTheme.spring,
+                builder: (context, nudge, child) =>
+                    Transform.translate(offset: Offset(nudge, 0), child: child),
+                child: const Icon(
+                  CupertinoIcons.chevron_forward,
+                  color: Colors.white30,
+                  size: 14,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

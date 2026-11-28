@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../presentation/widgets/cupertino_glass.dart';
+
+/// Base Material theme. The crystal UI lives in [AppGlassTheme]; this theme
+/// exists so any straggler Material widget (dialogs, menus, text selection)
+/// inherits Apple-consistent colors instead of M3 defaults. Surfaces are
+/// translucent crystal tints, never murky charcoal.
 class AppTheme {
   AppTheme._();
 
-  static const Color primaryBlue = Color(0xFF0084FF);
-  static const Color accentCyan = Color(0xFF00D4FF);
+  // Unified accents: one blue, one cyan, everywhere (iOS system blue).
+  static const Color primaryBlue = Color(0xFF007AFF);
+  static const Color accentCyan = Color(0xFF00C7FF);
   static const Color backgroundDark = Color(0xFF12161A);
   static const Color surfaceDark = Color(0xFF1E242B);
-  static const Color cardDark = Color(0xEB1E242B);
+  static const Color cardDark = Color(0x30182438);
   static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFF9EAAB7);
   static const Color borderLight = Color(0x33FFFFFF);
@@ -16,7 +23,7 @@ class AppTheme {
   static const Color cupertinoGlassFill = Color(0x40162232);
   static const Color cupertinoGlassBorder = Color(0x40FFFFFF);
   static const Color liquidBlueGlow = Color(0x55007AFF);
-  static const Color liquidCyanGlow = Color(0x5500D4FF);
+  static const Color liquidCyanGlow = Color(0x5500C7FF);
   static const Color liquidPurpleGlow = Color(0x55A855F7);
 
   static const LinearGradient liquidGlassBorderGradient = LinearGradient(
@@ -25,7 +32,9 @@ class AppTheme {
     colors: [Color(0x66FFFFFF), Color(0x14FFFFFF)],
   );
 
-  static ThemeData get darkTheme {
+  static final ThemeData darkTheme = _buildDarkTheme();
+
+  static ThemeData _buildDarkTheme() {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
@@ -37,37 +46,39 @@ class AppTheme {
         onSurface: textPrimary,
       ),
       cardTheme: CardThemeData(
-        color: surfaceDark,
-        elevation: 6,
+        color: cardDark,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: const BorderSide(color: borderLight, width: 0.8),
         ),
       ),
-      sliderTheme: SliderThemeData(
-        activeTrackColor: cupertinoBlue,
-        inactiveTrackColor: Colors.white24,
-        thumbColor: Colors.white,
-        overlayColor: cupertinoBlue.withAlpha(50),
-        trackHeight: 5,
-        thumbShape: const RoundSliderThumbShape(
-          enabledThumbRadius: 11,
-          pressedElevation: 4,
-        ),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 22),
-      ),
+      // Material sliders are replaced by CupertinoLiquidSlider everywhere;
+      // no theme styling to mask regressions.
       iconTheme: const IconThemeData(color: Colors.white70),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: LiquidPageTransitionsBuilder(),
+          TargetPlatform.iOS: LiquidPageTransitionsBuilder(),
+          TargetPlatform.macOS: LiquidPageTransitionsBuilder(),
+          TargetPlatform.linux: LiquidPageTransitionsBuilder(),
+          TargetPlatform.windows: LiquidPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: LiquidPageTransitionsBuilder(),
+        },
+      ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: const Color(0xF21E2530),
+        // Crystal fallback for any SnackBar that has not migrated to
+        // GlassToast yet: translucent glass, iOS blue action.
+        backgroundColor: const Color(0xCC182430),
         contentTextStyle: const TextStyle(
           color: Colors.white,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
         ),
-        actionTextColor: const Color(0xFF5BA7FF),
+        actionTextColor: primaryBlue,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Colors.white24, width: 0.8),
+          side: const BorderSide(color: Color(0x33FFFFFF), width: 0.8),
         ),
         behavior: SnackBarBehavior.floating,
       ),

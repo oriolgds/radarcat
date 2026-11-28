@@ -25,7 +25,31 @@ const kAppleCardBorderGradient = LinearGradient(
   ],
 );
 
+/// Crystal capsule styling for every Material [Tooltip] on map chrome —
+/// translucent tint + specular rim instead of the default opaque grey box.
+const kCrystalTooltipDecoration = BoxDecoration(
+  color: Color(0xCC182430),
+  borderRadius: BorderRadius.all(Radius.circular(10)),
+  border: Border.fromBorderSide(
+    BorderSide(color: Color(0x59FFFFFF), width: 0.8),
+  ),
+);
+
+const kCrystalTooltipTextStyle = TextStyle(
+  color: Colors.white,
+  fontSize: 12,
+  fontWeight: FontWeight.w600,
+  decoration: TextDecoration.none,
+);
+
+
 /// Interactive tactile pressable wrapper with Apple spring physics scale.
+///
+/// Press-in compresses with `easeOutCubic`; release returns through the house
+/// spring with a subtle jelly overshoot past the rest position. Haptics are
+/// built in (light impact on activation, medium on long-press) so call sites
+/// must NOT fire their own tap haptics — pass [enableHaptic] = false to opt
+/// out and fire a custom one.
 class BouncyPressable extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -34,14 +58,24 @@ class BouncyPressable extends StatefulWidget {
   final Duration duration;
   final HitTestBehavior behavior;
 
+  /// Fire the built-in haptic language on activation (light impact) and
+  /// long-press (medium impact). Disable when the call site needs a custom
+  /// haptic pattern (e.g. selectionClick for segmented snapping).
+  final bool enableHaptic;
+
+  /// Disabled state: dims to 40% and ignores pointers.
+  final bool enabled;
+
   const BouncyPressable({
     super.key,
     required this.child,
     this.onTap,
     this.onLongPress,
     this.scaleDown = 0.96,
-    this.duration = const Duration(milliseconds: 100),
+    this.duration = AppGlassTheme.durPress,
     this.behavior = HitTestBehavior.translucent,
+    this.enableHaptic = true,
+    this.enabled = true,
   });
 
   @override
@@ -51,7 +85,9 @@ class BouncyPressable extends StatefulWidget {
 class _BouncyPressableState extends State<BouncyPressable>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  late final Animation<double> _scaleAnimation;
+  bool _tapped = false;
+  bool _isReleasing = false;
+  double _releaseFrom = 0.0;
 
   @override
   void initState() {
@@ -59,14 +95,11 @@ class _BouncyPressableState extends State<BouncyPressable>
     _controller = AnimationController(
       vsync: this,
       duration: widget.duration,
-      reverseDuration: widget.duration,
+      // Jelly return: slower than the compress, with overshoot phase.
+      reverseDuration: const Duration(milliseconds: 280),
       lowerBound: 0.0,
       upperBound: 1.0,
     );
-    _scaleAnimation = Tween<double>(
-      begin: 1.0,
-      end: widget.scaleDown,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
   }
 
   @override
@@ -75,11 +108,34 @@ class _BouncyPressableState extends State<BouncyPressable>
     super.dispose();
   }
 
-  bool _tapped = false;
+  /// Press phase: 1.0 → scaleDown on easeOutCubic.
+  /// Release phase (t falling 1→0): scaleDown → slight overshoot → 1.0,
+  /// the Apple jelly settle.
+  double _scaleFor(double t) {
+    if (!_isReleasing) {
+      return lerpDouble(1.0, widget.scaleDown, Curves.easeOutCubic.transform(t))!;
+    }
+    final r = 1.0 - t;
+    const overshoot = 1.018;
+    if (r < 0.65) {
+      final p = Curves.easeOut.transform(r / 0.65);
+      return lerpDouble(_releaseFrom, overshoot, p)!;
+    }
+    final p = Curves.easeOutCubic.transform((r - 0.65) / 0.35);
+    return lerpDouble(overshoot, 1.0, p)!;
+  }
+
+  void _beginRelease() {
+    _releaseFrom =
+        lerpDouble(1.0, widget.scaleDown, Curves.easeOutCubic.transform(_controller.value))!;
+    _isReleasing = true;
+    _controller.reverse();
+  }
 
   void _onTapDown(TapDownDetails details) {
     _tapped = false;
-    if (widget.onTap != null || widget.onLongPress != null) {
+    _isReleasing = false;
+    if (widget.enabled && (widget.onTap != null || widget.onLongPress != null)) {
       _controller.forward();
     }
   }
@@ -95,43 +151,63 @@ class _BouncyPressableState extends State<BouncyPressable>
   void _handleTap() {
     if (_tapped) return;
     _tapped = true;
-    if (widget.onTap != null) {
-      _controller.reverse();
+    if (widget.enabled && widget.onTap != null) {
+      if (widget.enableHaptic) AppGlassTheme.hapticTap();
+      _beginRelease();
       widget.onTap!();
     }
   }
 
   void _onTapCancel() {
-    if (widget.onTap != null || widget.onLongPress != null) {
-      if (_controller.value < 0.25) {
-        _controller.reset();
+    if (widget.enabled && (widget.onTap != null || widget.onLongPress != null)) {
+      if (_controller.value > 0.02) {
+        _beginRelease();
       } else {
-        _controller.reverse();
+        _isReleasing = true;
+        _controller.value = 0.0;
       }
     }
   }
 
   void _onLongPress() {
-    if (widget.onLongPress != null) {
-      _controller.reverse();
+    if (widget.enabled && widget.onLongPress != null) {
+      if (widget.enableHaptic) AppGlassTheme.hapticImpact();
+      _beginRelease();
       widget.onLongPress!();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: widget.behavior,
-      onTap: widget.onTap != null ? _onTap : null,
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      onLongPress: widget.onLongPress != null ? _onLongPress : null,
-      child: AnimatedBuilder(
-        animation: _scaleAnimation,
-        builder: (context, child) =>
-            Transform.scale(scale: _scaleAnimation.value, child: child),
-        child: widget.child,
+    if (!widget.enabled) {
+      return IgnorePointer(
+        child: Opacity(opacity: 0.4, child: widget.child),
+      );
+    }
+
+    return Semantics(
+      button: widget.onTap != null,
+      enabled: true,
+      child: MouseRegion(
+        cursor: widget.onTap != null
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
+        child: GestureDetector(
+          behavior: widget.behavior,
+          onTap: widget.onTap != null ? _onTap : null,
+          onTapDown: _onTapDown,
+          onTapUp: _onTapUp,
+          onTapCancel: _onTapCancel,
+          onLongPress: widget.onLongPress != null ? _onLongPress : null,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) => Transform.scale(
+              scale: _scaleFor(_controller.value),
+              child: child,
+            ),
+            child: widget.child,
+          ),
+        ),
       ),
     );
   }
@@ -383,7 +459,9 @@ class CupertinoInsetGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveBg = backgroundColor ?? const Color(0x28182436);
-    final content = Container(
+    final content = AnimatedContainer(
+      duration: AppGlassTheme.durSwap,
+      curve: AppGlassTheme.spring,
       decoration: BoxDecoration(
         color: effectiveBg,
         borderRadius: BorderRadius.circular(borderRadius),
@@ -399,17 +477,19 @@ class CupertinoInsetGroup extends StatelessWidget {
         children: [
           Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: _SpecularBorderPainter(
-                  borderRadius: borderRadius,
-                  borderWidth: 0.8,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withValues(alpha: 0.28),
-                      Colors.white.withValues(alpha: 0.05),
-                    ],
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _SpecularBorderPainter(
+                    borderRadius: borderRadius,
+                    borderWidth: 0.8,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.36),
+                        Colors.white.withValues(alpha: 0.05),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -443,12 +523,24 @@ class CupertinoHairlineDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 0.6,
-      indent: indent,
-      endIndent: endIndent,
-      color: Colors.white.withValues(alpha: 0.1),
+    // Gradient hairline: fades out at the edges like iOS 26 separators
+    // instead of a hard flat line.
+    return Container(
+      margin: EdgeInsets.only(left: indent, right: endIndent),
+      height: 0.6,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Colors.transparent,
+            Colors.white.withValues(alpha: 0.14),
+            Colors.white.withValues(alpha: 0.14),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.08, 0.92, 1.0],
+        ),
+      ),
     );
   }
 }
@@ -659,27 +751,32 @@ class _CupertinoSlidingPillControlState<T>
                                   ),
                                 ),
 
-                                // Layer 2: Moving Specular Glint Sweep (refracts across crystal as it slides)
-                                if (_slideController.isAnimating)
+                                // Layer 2: Moving Specular Glint Sweep (refracts across crystal as it slides).
+                                // Alpha rides the jelly stretch so the glint is
+                                // born and dies with zero discontinuity.
+                                if (rawStretch > 0.01)
                                   Positioned.fill(
-                                    child: Transform.translate(
-                                      offset: Offset(
-                                        glintSweepX * itemWidth,
-                                        0,
-                                      ),
-                                      child: Transform.rotate(
-                                        angle: 0.45,
-                                        child: Container(
-                                          width: 30,
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: [
-                                                Colors.transparent,
-                                                Colors.white.withValues(
-                                                  alpha: 0.40,
-                                                ),
-                                                Colors.transparent,
-                                              ],
+                                    child: Opacity(
+                                      opacity: rawStretch.clamp(0.0, 1.0),
+                                      child: Transform.translate(
+                                        offset: Offset(
+                                          glintSweepX * itemWidth,
+                                          0,
+                                        ),
+                                        child: Transform.rotate(
+                                          angle: 0.45,
+                                          child: Container(
+                                            width: 30,
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                colors: [
+                                                  Colors.transparent,
+                                                  Colors.white.withValues(
+                                                    alpha: 0.40,
+                                                  ),
+                                                  Colors.transparent,
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -727,11 +824,14 @@ class _CupertinoSlidingPillControlState<T>
                           return Expanded(
                             child: BouncyPressable(
                               scaleDown: 0.94,
+                              // Segmented snapping speaks selectionClick, not
+                              // the generic tap impact.
+                              enableHaptic: false,
                               onTap: () {
                                 if (!isSelected) {
-                                  HapticFeedback.lightImpact();
+                                  AppGlassTheme.hapticSelect();
+                                  widget.onValueChanged(option.value);
                                 }
-                                widget.onValueChanged(option.value);
                               },
                               child: Center(
                                 child: AnimatedScale(
@@ -752,10 +852,9 @@ class _CupertinoSlidingPillControlState<T>
                                         const SizedBox(width: 7),
                                       ],
                                       Flexible(
-                                        child: Text(
-                                          option.label,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                        child: AnimatedDefaultTextStyle(
+                                          duration: AppGlassTheme.durSwap,
+                                          curve: AppGlassTheme.spring,
                                           style: TextStyle(
                                             color: isSelected
                                                 ? Colors.white
@@ -776,7 +875,12 @@ class _CupertinoSlidingPillControlState<T>
                                                       blurRadius: 6,
                                                     ),
                                                   ]
-                                                : null,
+                                                : const <Shadow>[],
+                                          ),
+                                          child: Text(
+                                            option.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
                                         ),
                                       ),
@@ -837,38 +941,41 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onChanged(!value);
-        },
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            child: Row(
-              children: [
-                if (icon != null) ...[
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
+    return BouncyPressable(
+      scaleDown: 0.985,
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onChanged(!value),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                AnimatedContainer(
+                  width: 32,
+                  height: 32,
+                  duration: AppGlassTheme.controlSpring,
+                  curve: AppGlassTheme.spring,
+                  decoration: BoxDecoration(
+                    color: value
+                        ? (activeColor ?? AppGlassTheme.accentBlue)
+                              .withValues(alpha: 0.20)
+                        : Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
                       color: value
-                          ? (activeColor ?? AppGlassTheme.accentBlue)
-                                .withValues(alpha: 0.20)
-                          : Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: value
-                            ? (activeColor ?? AppGlassTheme.accentBlueSoft)
-                                  .withValues(alpha: 0.5)
-                            : Colors.white.withValues(alpha: 0.14),
-                        width: 0.8,
-                      ),
+                          ? (activeColor ?? AppGlassTheme.accentBlueSoft)
+                                .withValues(alpha: 0.5)
+                          : Colors.white.withValues(alpha: 0.14),
+                      width: 0.8,
                     ),
-                    child: Center(
+                  ),
+                  child: Center(
+                    child: AnimatedScale(
+                      scale: value ? 1.06 : 1.0,
+                      duration: AppGlassTheme.controlSpring,
+                      curve: AppGlassTheme.spring,
                       child: Icon(
                         icon,
                         size: 17,
@@ -878,22 +985,25 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: value ? Colors.white : Colors.white70,
-                          fontSize: 15,
-                          fontWeight: value ? FontWeight.w600 : FontWeight.w400,
-                          letterSpacing: -0.2,
-                        ),
+                ),
+                const SizedBox(width: 14),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AnimatedDefaultTextStyle(
+                      duration: AppGlassTheme.durSwap,
+                      curve: AppGlassTheme.spring,
+                      style: TextStyle(
+                        color: value ? Colors.white : Colors.white70,
+                        fontSize: 15,
+                        fontWeight: value ? FontWeight.w600 : FontWeight.w400,
+                        letterSpacing: -0.2,
                       ),
+                      child: Text(label),
+                    ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 2),
                         Text(
@@ -922,7 +1032,6 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }
@@ -941,6 +1050,11 @@ class CupertinoLiquidSlider extends StatefulWidget {
   final VoidCallback? onReset;
   final Color? activeColor;
 
+  /// Optional detent count. When set, dragging clicks ([hapticSelect]) each
+  /// time the thumb crosses a detent and snaps to it on release — the Apple
+  /// opacity-control pattern.
+  final int? divisions;
+
   const CupertinoLiquidSlider({
     super.key,
     required this.value,
@@ -952,6 +1066,7 @@ class CupertinoLiquidSlider extends StatefulWidget {
     this.displayValueFormatter,
     this.onReset,
     this.activeColor,
+    this.divisions,
   });
 
   @override
@@ -974,6 +1089,11 @@ class _CupertinoLiquidSliderState extends State<CupertinoLiquidSlider> {
     if (!_isDragging && oldWidget.value != widget.value) {
       _dragValue = widget.value;
     }
+  }
+
+  void _handleDrag(double v) {
+    setState(() => _dragValue = v);
+    widget.onChanged(v);
   }
 
   @override
@@ -1012,40 +1132,78 @@ class _CupertinoLiquidSliderState extends State<CupertinoLiquidSlider> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (currentDisplay != null)
-                        Text(
-                          currentDisplay,
-                          style: TextStyle(
-                            color: AppGlassTheme.accentBlueSoft,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                        AnimatedSwitcher(
+                          duration: AppGlassTheme.durMicro,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0, 0.35),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                          child: Text(
+                            currentDisplay,
+                            key: ValueKey<String>(currentDisplay),
+                            style: TextStyle(
+                              color: AppGlassTheme.accentBlueSoft,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       if (showReset) ...[
                         const SizedBox(width: 8),
-                        BouncyPressable(
-                          scaleDown: 0.88,
-                          onTap: () {
-                            setState(() {
-                              _dragValue = widget.defaultValue!;
-                            });
-                            widget.onReset!();
-                          },
-                          child: Tooltip(
-                            message: 'Restablir valor',
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  width: 0.8,
+                        AnimatedSwitcher(
+                          duration: AppGlassTheme.durMicro,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(
+                                    begin: 0.6,
+                                    end: 1.0,
+                                  ).animate(
+                                    CurvedAnimation(
+                                      parent: animation,
+                                      curve: AppGlassTheme.spring,
+                                    ),
+                                  ),
+                                  child: child,
                                 ),
                               ),
-                              child: const Icon(
-                                CupertinoIcons.arrow_counterclockwise,
-                                size: 12,
-                                color: Colors.white70,
+                          child: BouncyPressable(
+                            key: const ValueKey('slider-reset'),
+                            scaleDown: 0.88,
+                            onTap: () {
+                              AppGlassTheme.hapticImpact();
+                              setState(() {
+                                _dragValue = widget.defaultValue!;
+                              });
+                              widget.onReset!();
+                            },
+                            child: Tooltip(
+                              message: 'Restablir valor',
+                              decoration: kCrystalTooltipDecoration,
+                              textStyle: kCrystalTooltipTextStyle,
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.1),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  CupertinoIcons.arrow_counterclockwise,
+                                  size: 12,
+                                  color: Colors.white70,
+                                ),
                               ),
                             ),
                           ),
@@ -1064,10 +1222,7 @@ class _CupertinoLiquidSliderState extends State<CupertinoLiquidSlider> {
               width: double.infinity,
               child: GlassSlider(
                 value: effectiveValue.clamp(0.0, 1.0),
-                onChanged: (v) {
-                  setState(() => _dragValue = v);
-                  widget.onChanged(v);
-                },
+                onChanged: _handleDrag,
                 onChangeStart: (v) {
                   setState(() {
                     _isDragging = true;
@@ -1079,8 +1234,15 @@ class _CupertinoLiquidSliderState extends State<CupertinoLiquidSlider> {
                     _isDragging = false;
                     _dragValue = v;
                   });
+                  // Division-less sliders are silent during the drag; give the
+                  // release a selection tick. Detented sliders already tick
+                  // inside the package on each detent.
+                  if (widget.divisions == null) {
+                    AppGlassTheme.hapticSelect();
+                  }
                   widget.onChangeEnd?.call(v);
                 },
+                divisions: widget.divisions,
                 activeColor: widget.activeColor ?? AppGlassTheme.accentBlue,
                 thumbColor: Colors.white,
                 trackHeight: 6,
@@ -1124,46 +1286,60 @@ class CupertinoGlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BouncyPressable(
-      scaleDown: 0.94,
-      onTap: () {
-        AppGlassTheme.hapticTap();
-        onPressed();
-      },
-      child: Tooltip(
-        message: tooltip,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppGlassTheme.radiusControl),
-            boxShadow: [
-              BoxShadow(
-                color: isActive
-                    ? AppGlassTheme.accentBlue.withValues(alpha: 0.40)
-                    : Colors.black.withValues(alpha: 0.28),
-                blurRadius: isActive ? 14 : 8,
-                offset: const Offset(0, 3),
+    // One animated value drives the whole active-state transition (shadow,
+    // gradient, rim, sheen, icon glow) so nothing pops.
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: isActive ? 1.0 : 0.0),
+      duration: const Duration(milliseconds: 260),
+      curve: AppGlassTheme.spring,
+      builder: (context, t, child) {
+        final shadowColor = Color.lerp(
+          Colors.black.withValues(alpha: 0.28),
+          AppGlassTheme.accentBlue.withValues(alpha: 0.40),
+          t,
+        )!;
+        final shadowBlur = lerpDouble(8, 14, t)!;
+        final rimTop = lerpDouble(0.28, 0.45, t)!;
+        final sheenTop = lerpDouble(0.18, 0.35, t)!;
+
+        return BouncyPressable(
+          scaleDown: 0.94,
+          onTap: onPressed,
+          child: Tooltip(
+            message: tooltip,
+            decoration: kCrystalTooltipDecoration,
+            textStyle: kCrystalTooltipTextStyle,
+            child: Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppGlassTheme.radiusControl),
+                boxShadow: [
+                  BoxShadow(
+                    color: shadowColor,
+                    blurRadius: shadowBlur,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppGlassTheme.radiusControl),
-            child: Stack(
-              children: [
-                // Layer 0: Real refractive crystal glass (iOS 26 tactile optics),
-                // sampling the live map behind it.
-                Positioned.fill(
-                  child: AdaptiveGlass(
-                    shape: LiquidRoundedSuperellipse(
-                      borderRadius: AppGlassTheme.radiusControl,
-                    ),
-                    settings: AppGlassTheme.crystalInteractive(),
-                    quality: AppGlassTheme.platformDefaultQuality,
-                    platformViewBackdrop: true,
-                    allowElevation: true,
-                    child: isActive
-                        ? DecoratedBox(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppGlassTheme.radiusControl),
+                child: Stack(
+                  children: [
+                    // Layer 0: Real refractive crystal glass (iOS 26 tactile optics),
+                    // sampling the live map behind it.
+                    Positioned.fill(
+                      child: AdaptiveGlass(
+                        shape: LiquidRoundedSuperellipse(
+                          borderRadius: AppGlassTheme.radiusControl,
+                        ),
+                        settings: AppGlassTheme.crystalInteractive(),
+                        quality: AppGlassTheme.platformDefaultQuality,
+                        platformViewBackdrop: true,
+                        allowElevation: true,
+                        child: Opacity(
+                          opacity: t,
+                          child: DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
@@ -1174,64 +1350,79 @@ class CupertinoGlassIconButton extends StatelessWidget {
                                 ],
                               ),
                             ),
-                          )
-                        : const SizedBox.expand(),
-                  ),
-                ),
-                // Layer 1: Directional specular bevel
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: CustomPaint(
-                      painter: SpecularBorderPainter(
-                        borderRadius: AppGlassTheme.radiusControl,
-                        borderWidth: 1.0,
-                        gradient: AppGlassTheme.specularRim(
-                          topAlpha: isActive ? 0.45 : 0.28,
-                          bottomAlpha: 0.05,
+                            child: const SizedBox.expand(),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                // Layer 2: Specular top sheen simulating physical rim light
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: size * 0.45,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(AppGlassTheme.radiusControl),
-                        ),
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.white.withValues(
-                              alpha: isActive ? 0.35 : 0.18,
+                    // Layer 1: Directional specular bevel
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: SpecularBorderPainter(
+                            borderRadius: AppGlassTheme.radiusControl,
+                            borderWidth: 1.0,
+                            gradient: AppGlassTheme.specularRim(
+                              topAlpha: rimTop,
+                              bottomAlpha: 0.05,
                             ),
-                            Colors.white.withValues(alpha: 0.02),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    // Layer 2: Specular top sheen simulating physical rim light
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: size * 0.45,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(AppGlassTheme.radiusControl),
+                            ),
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.white.withValues(alpha: sheenTop),
+                                Colors.white.withValues(alpha: 0.02),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: AnimatedScale(
+                        scale: 1.0 + 0.05 * t,
+                        duration: const Duration(milliseconds: 200),
+                        curve: AppGlassTheme.spring,
+                        child: Icon(
+                          icon,
+                          size: iconSize,
+                          color: iconColor ?? Colors.white,
+                          shadows: isActive
+                              ? [
+                                  BoxShadow(
+                                    color: AppGlassTheme.accentBlue.withValues(
+                                      alpha: 0.35,
+                                    ),
+                                    blurRadius: 8,
+                                  ),
+                                ]
+                              : const <Shadow>[],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                Center(
-                  child: Icon(
-                    icon,
-                    size: iconSize,
-                    color:
-                        iconColor ?? (isActive ? Colors.white : Colors.white),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -1247,6 +1438,7 @@ class CupertinoCrystalPill extends StatelessWidget {
   final double borderRadius;
   final VoidCallback? onTap;
   final bool enableBlur;
+  final bool enabled;
 
   const CupertinoCrystalPill({
     super.key,
@@ -1258,6 +1450,7 @@ class CupertinoCrystalPill extends StatelessWidget {
     this.borderRadius = 14.0,
     this.onTap,
     this.enableBlur = false,
+    this.enabled = true,
   });
 
   @override
@@ -1265,48 +1458,103 @@ class CupertinoCrystalPill extends StatelessWidget {
     final effectiveBg = backgroundColor ?? Colors.white.withValues(alpha: 0.10);
     final effectiveBorder = borderColor ?? Colors.white.withValues(alpha: 0.22);
 
-    final boxDecoration = BoxDecoration(
-      color: effectiveBg,
-      borderRadius: BorderRadius.circular(borderRadius),
-      border: Border.all(color: effectiveBorder, width: 0.8),
-      boxShadow: glowColor != null
-          ? [
-              BoxShadow(
-                color: glowColor!.withValues(alpha: 0.40),
-                blurRadius: 10,
-                spreadRadius: 1,
-                offset: const Offset(0, 1),
-              ),
-            ]
-          : null,
+    // Directional specular rim (AGENTS.md §2.2): never a solid single-color
+    // border stroke.
+    final rimGradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        effectiveBorder,
+        effectiveBorder.withValues(alpha: 0.05),
+      ],
     );
 
-    Widget pill = enableBlur
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(borderRadius),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                padding: padding,
-                decoration: boxDecoration,
-                child: child,
+    final content = enableBlur
+        ? AdaptiveGlass(
+            shape: LiquidRoundedSuperellipse(borderRadius: borderRadius),
+            settings: AppGlassTheme.luminousSurface(
+              blur: 22,
+              tint: effectiveBg,
+            ),
+            quality: GlassQuality.minimal,
+            child: Padding(padding: padding, child: child),
+          )
+        : Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              color: effectiveBg,
+              borderRadius: BorderRadius.circular(borderRadius),
+            ),
+            child: child,
+          );
+
+    Widget pill = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(borderRadius),
+        boxShadow: glowColor != null
+            ? [
+                BoxShadow(
+                  color: glowColor!.withValues(alpha: 0.40),
+                  blurRadius: 10,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 1),
+                ),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: Stack(
+          children: [
+            content,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: SpecularBorderPainter(
+                    borderRadius: borderRadius,
+                    borderWidth: 0.8,
+                    gradient: rimGradient,
+                  ),
+                ),
               ),
             ),
-          )
-        : Container(padding: padding, decoration: boxDecoration, child: child);
+          ],
+        ),
+      ),
+    );
 
     if (onTap != null) {
       pill = BouncyPressable(
         scaleDown: 0.92,
-        onTap: () {
-          AppGlassTheme.hapticTap();
-          onTap!();
-        },
+        enabled: enabled,
+        onTap: onTap,
         child: pill,
       );
+    } else if (!enabled) {
+      pill = IgnorePointer(child: Opacity(opacity: 0.4, child: pill));
     }
 
     return pill;
+  }
+}
+
+/// Foreground dim used by route exit choreography (page covered by a push
+/// dims slightly, reading as depth).
+class DimOverlay extends StatelessWidget {
+  final double dim;
+  final Widget child;
+
+  const DimOverlay({super.key, required this.dim, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (dim <= 0.0) return child;
+    return Container(
+      foregroundDecoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: dim),
+      ),
+      child: child,
+    );
   }
 }
 
@@ -1372,12 +1620,104 @@ class LiquidPageRoute<T> extends PageRouteBuilder<T> {
              end: 1.0,
            ).animate(forwardCurve);
 
+           // Outgoing choreography: when THIS page is covered by the next
+           // push, it parallax-slides aside with a depth scale and dim —
+           // the iOS push hierarchy.
+           final exitCurve = CurvedAnimation(
+             parent: secondaryAnimation,
+             curve: AppGlassTheme.spring,
+             reverseCurve: AppGlassTheme.spring.flipped,
+           );
+
            return SlideTransition(
              position: slideAnimation,
-             child: ScaleTransition(scale: scaleAnimation, child: child),
+             child: ScaleTransition(
+               scale: scaleAnimation,
+               child: AnimatedBuilder(
+                 animation: exitCurve,
+                 builder: (context, child) {
+                   final exit = exitCurve.value;
+                   if (exit == 0.0) return child!;
+                   return FractionalTranslation(
+                     translation: Offset(-0.25 * exit, 0.0),
+                     child: Transform.scale(
+                       scale: 1.0 - (0.04 * exit),
+                       child: DimOverlay(dim: 0.20 * exit, child: child!),
+                     ),
+                   );
+                 },
+                 child: child,
+               ),
+             ),
            );
          },
        );
+}
+
+/// [PageTransitionsBuilder] that applies the LiquidPageRoute incoming
+/// slide+scale and outgoing parallax choreography to every MaterialPageRoute
+/// via ThemeData.pageTransitionsTheme.
+class LiquidPageTransitionsBuilder extends PageTransitionsBuilder {
+  const LiquidPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final isReducedMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (isReducedMotion) {
+      return FadeTransition(opacity: animation, child: child);
+    }
+
+    final forwardCurve = CurvedAnimation(
+      parent: animation,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+      reverseCurve: const Cubic(0.16, 1.0, 0.3, 1.0).flipped,
+    );
+
+    final slideAnimation = Tween<Offset>(
+      begin: const Offset(1.0, 0.0),
+      end: Offset.zero,
+    ).animate(forwardCurve);
+
+    final scaleAnimation = Tween<double>(
+      begin: 0.985,
+      end: 1.0,
+    ).animate(forwardCurve);
+
+    final exitCurve = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: AppGlassTheme.spring,
+      reverseCurve: AppGlassTheme.spring.flipped,
+    );
+
+    return SlideTransition(
+      position: slideAnimation,
+      child: ScaleTransition(
+        scale: scaleAnimation,
+        child: AnimatedBuilder(
+          animation: exitCurve,
+          builder: (context, child) {
+            final exit = exitCurve.value;
+            if (exit == 0.0) return child!;
+            return FractionalTranslation(
+              translation: Offset(-0.25 * exit, 0.0),
+              child: Transform.scale(
+                scale: 1.0 - (0.04 * exit),
+                child: DimOverlay(dim: 0.20 * exit, child: child!),
+              ),
+            );
+          },
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 /// Apple Liquid Crystal Morph Page Route that expands smoothly from a bottom modal
@@ -1471,7 +1811,11 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
             : const Cubic(0.16, 1.0, 0.3, 1.0).transform(val);
         final currentRect = Rect.lerp(startRect, targetRect, t)!;
         final currentRadius = lerpDouble(24.0, 0.0, t) ?? 0.0;
-        final fade = (t * 3.5).clamp(0.25, 1.0);
+        // Smooth ramp across the whole spring — a hard clamp at t≈0.29 pops
+        // the page content in mid-morph.
+        final fade = Curves.easeOut.transform((t * 2.2).clamp(0.0, 1.0));
+        // Zoom-from-card: the content itself grows from the source rect.
+        final contentScale = lerpDouble(0.6, 1.0, t) ?? 1.0;
 
         return Stack(
           children: [
@@ -1488,7 +1832,14 @@ class LiquidMorphPageRoute<T> extends PageRoute<T> {
                     maxWidth: screenSize.width,
                     minHeight: screenSize.height,
                     maxHeight: screenSize.height,
-                    child: Opacity(opacity: fade, child: child),
+                    child: Opacity(
+                      opacity: fade,
+                      child: Transform.scale(
+                        scale: contentScale,
+                        alignment: Alignment.topCenter,
+                        child: child,
+                      ),
+                    ),
                   ),
                 ),
               ),

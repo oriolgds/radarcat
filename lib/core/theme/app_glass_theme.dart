@@ -189,6 +189,24 @@ abstract final class AppGlassTheme {
   static const Duration routeTransition = Duration(milliseconds: 440);
   static const Duration morphTransition = Duration(milliseconds: 380);
 
+  /// Press-in duration for [BouncyPressable] compress.
+  static const Duration durPress = Duration(milliseconds: 100);
+
+  /// Micro-transition duration (spinners, tick swaps, small fades).
+  static const Duration durMicro = Duration(milliseconds: 150);
+
+  /// Standard state-swap duration (icon/color/label changes).
+  static const Duration durSwap = Duration(milliseconds: 220);
+
+  /// Press scale for large surfaces (cards, rows): subtle compression.
+  static const double pressScaleCard = 0.965;
+
+  /// Press scale for standard controls (buttons, tiles).
+  static const double pressScaleControl = 0.94;
+
+  /// Press scale for small chips and pills.
+  static const double pressScaleChip = 0.92;
+
   // ── Radii (continuous squircles, AGENTS.md §2.3) ──────────────────────────
 
   static const double radiusCard = 22.0;
@@ -221,6 +239,12 @@ abstract final class AppGlassTheme {
     };
   }
 
+  /// Premium quality for hero surfaces only (AGENTS.md §4.4): the timeline
+  /// play gem, sheet backdrops, and focal CTAs. Falls back to
+  /// [GlassQuality.standard] on unsupported pipelines.
+  static GlassQuality get heroQuality =>
+      supportsPremiumOptics ? GlassQuality.premium : GlassQuality.standard;
+
   // ── Global LiquidGlassWidgets theme ───────────────────────────────────────
 
   /// Theme passed to [LiquidGlassWidgets.wrap] in `main.dart`.
@@ -237,10 +261,31 @@ abstract final class AppGlassTheme {
   }
 
   // ── Haptic language ───────────────────────────────────────────────────────
+  //
+  // One vocabulary for the whole app. Every interaction answers; nothing
+  // double-fires; never two haptics in the same frame. Fire on tap-down for
+  // presses (via BouncyPressable), on threshold crossing for drags, and on
+  // completion for async successes.
 
   /// Light impact for glass control taps (switches, buttons, pills).
   static void hapticTap() => HapticFeedback.lightImpact();
 
-  /// Selection click for segmented control snapping and slider detents.
+  /// Selection click for segmented control snapping, slider detents, and
+  /// sheet snap points.
   static void hapticSelect() => HapticFeedback.selectionClick();
+
+  /// Medium impact for confirmations: favorite add, jump-to-now, refresh
+  /// trigger, long-press engage.
+  static void hapticImpact() => HapticFeedback.mediumImpact();
+
+  /// Heavy impact for errors and severe-weather warnings.
+  static void hapticError() => HapticFeedback.heavyImpact();
+
+  /// Success pattern: two selection clicks in quick succession (completion
+  /// feedback for async successes).
+  static Future<void> hapticSuccess() async {
+    HapticFeedback.selectionClick();
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    HapticFeedback.selectionClick();
+  }
 }

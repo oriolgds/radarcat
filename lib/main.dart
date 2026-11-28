@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:ui';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
@@ -23,12 +23,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: '.env');
 
-  // Set immersive dark UI overlay style
+  // Set immersive dark UI overlay style; true edge-to-edge so crystal
+  // surfaces extend beneath the status and navigation bars.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: Color(0xFF12161A),
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
@@ -40,9 +43,12 @@ Future<void> main() async {
     } catch (_) {}
   }
 
-  // Pre-warm Liquid Glass shader pipeline
+  // Pre-warm Liquid Glass shader pipeline; the performance monitor helps
+  // catch glass-related jank during development.
   try {
-    await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
+    await LiquidGlassWidgets.initialize(
+      enablePerformanceMonitor: kDebugMode,
+    );
   } catch (_) {}
 
   // Prune expired tile cache in the background on startup
@@ -72,12 +78,21 @@ Future<void> main() async {
 class RadarCatApp extends StatelessWidget {
   const RadarCatApp({super.key});
 
+  static final _scrollBehavior = MaterialScrollBehavior().copyWith(
+    scrollbars: false,
+    physics: const BouncingScrollPhysics(
+      decelerationRate: ScrollDecelerationRate.fast,
+    ),
+    overscroll: false,
+  );
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'RadarCAT',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
+      scrollBehavior: _scrollBehavior,
       home: const RadarScreen(),
     );
   }

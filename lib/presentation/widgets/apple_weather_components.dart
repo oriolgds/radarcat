@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'package:latlong2/latlong.dart';
 
+import '../../core/theme/app_glass_theme.dart';
 import '../../core/utils/geo_math.dart';
 import '../../core/utils/weather_symbol_helper.dart';
 import '../../data/datasources/database/app_database.dart';
@@ -17,6 +18,7 @@ import '../providers/xema_providers.dart';
 import '../screens/station_detail_screen.dart';
 import 'apple_weather_icon.dart';
 import 'cupertino_glass.dart';
+import 'glass_feedback.dart';
 
 export 'apple_weather_icon.dart';
 
@@ -1045,9 +1047,12 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
           // Apple-style tactile action button
           BouncyPressable(
             onTap: () {
-              HapticFeedback.lightImpact();
+              // V6: the app's last default route transition — LiquidPageRoute
+              // push (spring slide, reduced-motion fallback). No manual
+              // haptic: the pressable already fires hapticTap.
               Navigator.of(context).push(
-                CupertinoPageRoute(
+                LiquidPageRoute(
+                  direction: AxisDirection.left,
                   builder: (_) => StationDetailScreen(
                     station: nearest.station,
                     distanceKm: nearest.distanceKm,
@@ -1278,6 +1283,39 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
   String _query = '';
   List<MeteocatMunicipality> _results = [];
 
+  // DraggableScrollableSheet detents (V3): peek 0.45, rest 0.82, expanded
+  // 0.92. Dragging the list down to the min extent closes the sheet — the
+  // modal host's BottomSheet pops on DraggableScrollableNotification at
+  // minExtent — so the list drag finally dismisses instead of bouncing.
+  static const double _kSheetMinSize = 0.45;
+  static const double _kSheetInitialSize = 0.82;
+  static const double _kSheetMaxSize = 0.92;
+  static const List<double> _kSheetDetents = [
+    _kSheetMinSize,
+    _kSheetInitialSize,
+    _kSheetMaxSize,
+  ];
+
+  double _lastHapticDetent = _kSheetInitialSize;
+
+  /// One selectionClick when the finger-driven extent settles onto a
+  /// different snap detent (sheet-dock voice; never fires per frame).
+  bool _onSheetExtent(DraggableScrollableNotification notification) {
+    var nearest = _kSheetDetents.first;
+    for (final detent in _kSheetDetents) {
+      if ((notification.extent - detent).abs() <
+          (notification.extent - nearest).abs()) {
+        nearest = detent;
+      }
+    }
+    if ((notification.extent - nearest).abs() <= 0.004 &&
+        nearest != _lastHapticDetent) {
+      _lastHapticDetent = nearest;
+      AppGlassTheme.hapticSelect();
+    }
+    return false;
+  }
+
   @override
   void dispose() {
     _searchCtrl.dispose();
@@ -1295,10 +1333,6 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final isLandscape = media.orientation == Orientation.landscape;
-    final sheetHeight = media.size.height * (isLandscape ? 0.94 : 0.82);
-
     final favList = ref.watch(favoritesStreamProvider).value ?? const [];
     final userPos = ref.watch(userPositionStreamProvider).value;
 
@@ -1308,158 +1342,170 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
       return n == tgt || f.displayName.toLowerCase().contains(tgt);
     });
 
-    return Container(
-      height: sheetHeight,
-      decoration: BoxDecoration(
-        color: const Color(0xF2101826),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.18),
-          width: 0.8,
-        ),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black87,
-            blurRadius: 40,
-            offset: Offset(0, -6),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            // Grab Handle
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 10, bottom: 8),
-                width: 36,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(2.25),
-                ),
+    return DraggableScrollableActuator(
+      child: NotificationListener<DraggableScrollableNotification>(
+        onNotification: _onSheetExtent,
+        child: DraggableScrollableSheet(
+          initialChildSize: _kSheetInitialSize,
+          minChildSize: _kSheetMinSize,
+          maxChildSize: _kSheetMaxSize,
+          snap: true,
+          snapSizes: const [_kSheetInitialSize],
+          // Reduced motion: detent changes land instantly.
+          snapAnimationDuration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : null,
+          builder: (context, scrollController) {
+            // Crystal backdrop (V3): real blur (sigma 24) + tint + specular
+            // rim instead of the opaque 0xF2101826 slab.
+            return CupertinoGlassContainer(
+              borderRadius: 28.0,
+              customBorderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
               ),
-            ),
-
-            // Sheet Top Bar
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
-              child: Row(
-                children: [
-                  const Text(
-                    'Municipis de Catalunya',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const Spacer(),
-                  BouncyPressable(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.xmark,
-                        color: Colors.white70,
-                        size: 14,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Apple Cupertino Search Bar
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Container(
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    width: 0.8,
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
+              blurSigma: 24,
+              backgroundGradient: kAppleCardBackgroundGradient,
+              borderGradient: kAppleCardBorderGradient,
+              child: SafeArea(
+                top: false,
+                child: Column(
                   children: [
-                    Icon(
-                      CupertinoIcons.search,
-                      color: Colors.white.withValues(alpha: 0.45),
-                      size: 16,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        onChanged: _onSearchChanged,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w500,
+                    // Standard crystal drag handle (40x5); tap collapses an
+                    // expanded sheet back to its rest detent.
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 8),
+                      child: Center(
+                        child: GlassDragHandle(
+                          onToggle: () =>
+                              DraggableScrollableActuator.reset(context),
                         ),
-                        cursorColor: _kAppleBlue,
-                        decoration: InputDecoration(
-                          hintText: 'Cerca municipi (ex. Vic, Puigcerdà)...',
-                          hintStyle: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.35),
-                            fontSize: 14,
+                      ),
+                    ),
+
+                    // Sheet Top Bar
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 16, 12),
+                      child: Row(
+                        children: [
+                          const Text(
+                            'Municipis de Catalunya',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.4,
+                            ),
                           ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
+                          const Spacer(),
+                          BouncyPressable(
+                            onTap: () => Navigator.of(context).pop(),
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.10),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.18),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: const Icon(
+                                CupertinoIcons.xmark,
+                                color: Colors.white70,
+                                size: 14,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Apple Cupertino Search Bar
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Container(
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            width: 0.8,
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          children: [
+                            Icon(
+                              CupertinoIcons.search,
+                              color: Colors.white.withValues(alpha: 0.45),
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _searchCtrl,
+                                onChanged: _onSearchChanged,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                cursorColor: _kAppleBlue,
+                                decoration: InputDecoration(
+                                  hintText:
+                                      'Cerca municipi (ex. Vic, Puigcerdà)...',
+                                  hintStyle: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.35),
+                                    fontSize: 14,
+                                  ),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
+                            ),
+                            if (_query.isNotEmpty)
+                              GestureDetector(
+                                onTap: () {
+                                  _searchCtrl.clear();
+                                  _onSearchChanged('');
+                                },
+                                child: Icon(
+                                  CupertinoIcons.clear_circled_solid,
+                                  color: Colors.white.withValues(alpha: 0.40),
+                                  size: 16,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                    if (_query.isNotEmpty)
-                      GestureDetector(
-                        onTap: () {
-                          _searchCtrl.clear();
-                          _onSearchChanged('');
-                        },
-                        child: Icon(
-                          CupertinoIcons.clear_circled_solid,
-                          color: Colors.white.withValues(alpha: 0.40),
-                          size: 16,
-                        ),
-                      ),
+                    const SizedBox(height: 12),
+
+                    // Content: Search Results OR Favorites & GPS Shortcut
+                    Expanded(
+                      child: _query.isNotEmpty
+                          ? _buildSearchResults(scrollController)
+                          : _buildDefaultOverview(
+                              scrollController: scrollController,
+                              favList: favList,
+                              userPos: userPos,
+                              isFavorited: isFavorited,
+                            ),
+                    ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-
-            // Content: Search Results OR Favorites & GPS Shortcut
-            Expanded(
-              child: _query.isNotEmpty
-                  ? _buildSearchResults()
-                  : _buildDefaultOverview(
-                      favList: favList,
-                      userPos: userPos,
-                      isFavorited: isFavorited,
-                    ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildSearchResults() {
+  Widget _buildSearchResults(ScrollController scrollController) {
     if (_results.isEmpty) {
       return Center(
         child: Text(
@@ -1473,6 +1519,7 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
     }
 
     return ListView.builder(
+      controller: scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       physics: const BouncingScrollPhysics(),
       itemCount: _results.length,
@@ -1481,8 +1528,9 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
         return Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: BouncyPressable(
+            enableHaptic: false,
             onTap: () {
-              HapticFeedback.selectionClick();
+              AppGlassTheme.hapticSelect();
               widget.onSelectMunicipality(mun);
             },
             child: Container(
@@ -1535,18 +1583,21 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
   }
 
   Widget _buildDefaultOverview({
+    required ScrollController scrollController,
     required List<FavoriteLocation> favList,
     required Position? userPos,
     required bool isFavorited,
   }) {
     return ListView(
+      controller: scrollController,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       physics: const BouncingScrollPhysics(),
       children: [
         // 1. Current GPS Location Shortcut
         BouncyPressable(
+          enableHaptic: false,
           onTap: () {
-            HapticFeedback.selectionClick();
+            AppGlassTheme.hapticSelect();
             if (userPos != null) {
               final nearest = MeteocatMunicipalitiesStaticData.findNearest(
                 userPos.latitude,
@@ -1615,8 +1666,10 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
         // 2. Favorite toggle for currently viewed municipality
         if (!isFavorited)
           BouncyPressable(
+            enableHaptic: false,
             onTap: () async {
-              HapticFeedback.lightImpact();
+              // Favorite add: medium impact on press, success tick on save.
+              AppGlassTheme.hapticImpact();
               await ref
                   .read(favoritesControllerProvider)
                   .addFavorite(
@@ -1627,6 +1680,7 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
                     latitude: widget.currentLat,
                     longitude: widget.currentLon,
                   );
+              AppGlassTheme.hapticSuccess();
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1707,7 +1761,6 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
                 isActive:
                     fav.name.toLowerCase() == widget.currentName.toLowerCase(),
                 onSelect: () {
-                  HapticFeedback.selectionClick();
                   final mun = MeteocatMunicipalitiesStaticData.findNearest(
                     fav.latitude,
                     fav.longitude,
@@ -1715,6 +1768,8 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
                   widget.onSelectMunicipality(mun);
                 },
                 onDelete: () {
+                  // Plain-GestureDetector tap wins over the card pressable, so
+                  // this fires exactly once.
                   HapticFeedback.lightImpact();
                   ref.read(favoritesControllerProvider).removeFavorite(fav.id);
                 },
@@ -1741,7 +1796,11 @@ class _AppleFavoriteCityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BouncyPressable(
-      onTap: onSelect,
+      enableHaptic: false,
+      onTap: () {
+        AppGlassTheme.hapticSelect();
+        onSelect();
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
@@ -1908,8 +1967,9 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
                 // Radar Button (inactive, taps to pop back to radar)
                 BouncyPressable(
                   scaleDown: 0.94,
+                  enableHaptic: false,
                   onTap: () {
-                    HapticFeedback.lightImpact();
+                    AppGlassTheme.hapticSelect();
                     onTapRadar();
                   },
                   child: Container(
@@ -1946,7 +2006,8 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
                 // Predicció Button (active, concentric R = 24 - 4 = 20)
                 BouncyPressable(
                   scaleDown: 0.96,
-                  onTap: onTapPrediction,
+                  enableHaptic: false,
+                  onTap: () => AppGlassTheme.hapticSelect(),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,

@@ -5,7 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' hide GlassToast;
 
 import '../../core/theme/app_glass_theme.dart';
 import '../../data/models/radar_frame.dart';
@@ -17,7 +17,8 @@ import '../providers/search_providers.dart';
 import '../screens/municipal_forecast_screen.dart';
 import '../screens/station_detail_screen.dart';
 import 'cupertino_glass.dart';
-import 'precip_bottom_sheet.dart';
+import 'glass_feedback.dart';
+import 'precip_line_chart.dart';
 
 /// Chrono-Scrubber track painter that renders a precision meteorological
 /// rule of rounded vertical ticks, contrasting past observations with future nowcasting.
@@ -26,10 +27,22 @@ class _RadarChronoTrackPainter extends CustomPainter {
   final int currentIndex;
   final int lastObservationIndex;
 
+  /// Lerped playhead position (140 ms spring) for the liquid lens sweep.
+  final double animatedIndex;
+
+  /// Lens grabbed by the finger: grows 24→30 px and its glow 7→11.
+  final bool isPlayheadGrabbed;
+
+  /// Rubber-band offset (±24 px) when scrubbing past the track ends.
+  final double playheadOvershoot;
+
   _RadarChronoTrackPainter({
     required this.frames,
     required this.currentIndex,
     required this.lastObservationIndex,
+    required this.animatedIndex,
+    this.isPlayheadGrabbed = false,
+    this.playheadOvershoot = 0.0,
   });
 
   @override
@@ -189,34 +202,37 @@ class _RadarChronoTrackPainter extends CustomPainter {
           2.0,
           size.width - tp.width - 2.0,
         );
-        tp.paint(canvas, Offset(xPos, 34.0));
+        // Anchored to the bottom edge so landscape (40 px) never clips.
+        tp.paint(canvas, Offset(xPos, size.height - 12.0));
       }
     }
 
-    // Playhead Cursor (Lens Pill)
+    // Playhead Cursor (Lens Pill) — sweeps on the lerped animatedIndex and
+    // rubber-bands (alpha 0.5) when scrubbed past the track ends.
     if (currentIndex >= 0 && currentIndex < n) {
-      final playheadX = (horizontalPadding + currentIndex * spacing).clamp(
-        horizontalPadding,
-        size.width - horizontalPadding,
+      final animatedX =
+          horizontalPadding + animatedIndex.clamp(0.0, (n - 1).toDouble()) * spacing;
+      final playheadX = (animatedX + playheadOvershoot).clamp(
+        horizontalPadding - 24.0,
+        size.width - horizontalPadding + 24.0,
       );
       final isPrediction =
           lastObservationIndex != -1 && currentIndex > lastObservationIndex;
       final lensColor = isPrediction
           ? const Color(0xFFA855F7)
           : const Color(0xFF38BDF8);
-
-      const lensWidth = 6.0;
-      const lensHeight = 24.0;
+      final bandAlpha = playheadOvershoot == 0.0 ? 1.0 : 0.5;
+      final lensHeight = isPlayheadGrabbed ? 30.0 : 24.0;
       final lensRect = Rect.fromCenter(
         center: Offset(playheadX, yCenter),
-        width: lensWidth,
+        width: 6.0,
         height: lensHeight,
       );
 
       // Ambient glow shadow
       final glowPaint = Paint()
-        ..color = lensColor.withValues(alpha: 0.80)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7.0);
+        ..color = lensColor.withValues(alpha: 0.80 * bandAlpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, isPlayheadGrabbed ? 11.0 : 7.0);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           lensRect.inflate(1.5),
@@ -226,7 +242,7 @@ class _RadarChronoTrackPainter extends CustomPainter {
       );
 
       // Pure white lens body
-      final bodyPaint = Paint()..color = Colors.white;
+      final bodyPaint = Paint()..color = Colors.white.withValues(alpha: bandAlpha);
       canvas.drawRRect(
         RRect.fromRectAndRadius(lensRect, const Radius.circular(3.0)),
         bodyPaint,
@@ -234,7 +250,7 @@ class _RadarChronoTrackPainter extends CustomPainter {
 
       // Specular rim
       final rimPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.95)
+        ..color = Colors.white.withValues(alpha: 0.95 * bandAlpha)
         ..strokeWidth = 0.8
         ..style = PaintingStyle.stroke;
       canvas.drawRRect(
@@ -249,7 +265,10 @@ class _RadarChronoTrackPainter extends CustomPainter {
     return oldDelegate.currentIndex != currentIndex ||
         oldDelegate.lastObservationIndex != lastObservationIndex ||
         oldDelegate.frames.length != frames.length ||
-        oldDelegate.frames != frames;
+        oldDelegate.frames != frames ||
+        oldDelegate.animatedIndex != animatedIndex ||
+        oldDelegate.isPlayheadGrabbed != isPlayheadGrabbed ||
+        oldDelegate.playheadOvershoot != playheadOvershoot;
   }
 }
 
@@ -269,8 +288,57 @@ class RadarChronoScrubber extends ConsumerStatefulWidget {
       _RadarChronoScrubberState();
 }
 
-class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber> {
-  int? _lastHapticIndex;
+class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _lensLerp;
+  late final CurvedAnimation _lensCurved;
+  Tween<double>? _lensTween;
+  double _displayIndex = 0.0;
+  bool _isPlayheadGrabbed = false;
+  double _playheadOvershoot = 0.0;
+
+  /// Long-press fine-scrub: haptic detents at half-frame resolution.
+  bool _isFineScrub = false;
+  double _lastHapticPos = -99.0;
+
+  /// Fling decimation: never more than one scrub tick every 40 ms.
+  final Stopwatch _scrubHapticClock = Stopwatch();
+
+  @override
+  void initState() {
+    super.initState();
+    final reduced =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+            .disableAnimations;
+    _lensLerp = AnimationController(
+      vsync: this,
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 140),
+    );
+    _lensCurved = CurvedAnimation(parent: _lensLerp, curve: AppGlassTheme.spring);
+  }
+
+  @override
+  void dispose() {
+    _lensLerp.dispose();
+    super.dispose();
+  }
+
+  bool _scrubHapticAllowed() {
+    if (_scrubHapticClock.isRunning &&
+        _scrubHapticClock.elapsedMilliseconds < 40) {
+      return false;
+    }
+    _scrubHapticClock
+      ..reset()
+      ..start();
+    return true;
+  }
+
+  void _setPlayheadGrabbed(bool grabbed) {
+    if (_isPlayheadGrabbed == grabbed) return;
+    setState(() => _isPlayheadGrabbed = grabbed);
+    if (grabbed) AppGlassTheme.hapticTap();
+  }
 
   void _handleScrub(
     double localX,
@@ -283,20 +351,34 @@ class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber> {
     final usableWidth = totalWidth - 2 * horizontalPadding;
     if (usableWidth <= 0) return;
 
+    // Rubber-band overshoot past the track ends (clamped to ±24 px).
+    double overshoot = 0.0;
+    if (localX < horizontalPadding) {
+      overshoot = (localX - horizontalPadding).clamp(-24.0, 0.0);
+    } else if (localX > totalWidth - horizontalPadding) {
+      overshoot = (localX - (totalWidth - horizontalPadding)).clamp(0.0, 24.0);
+    }
+    if (overshoot != _playheadOvershoot) {
+      setState(() => _playheadOvershoot = overshoot);
+    }
+
     final fraction = ((localX - horizontalPadding) / usableWidth).clamp(
       0.0,
       1.0,
     );
-    final newIndex = (fraction * (frameCount - 1)).round().clamp(
-      0,
-      frameCount - 1,
-    );
+    final targetPos = fraction * (frameCount - 1);
 
+    // Detent haptics: one tick per frame crossed (half-frame in fine-scrub),
+    // decimated to >= 40 ms so fast flings never become a buzz-storm.
+    final detentStep = _isFineScrub ? 0.5 : 1.0;
+    if ((targetPos - _lastHapticPos).abs() >= detentStep &&
+        _scrubHapticAllowed()) {
+      _lastHapticPos = targetPos;
+      AppGlassTheme.hapticSelect();
+    }
+
+    final newIndex = targetPos.round().clamp(0, frameCount - 1);
     if (newIndex != currentIndex) {
-      if (_lastHapticIndex != newIndex) {
-        _lastHapticIndex = newIndex;
-        HapticFeedback.selectionClick();
-      }
       final notifier = ref.read(timelineProvider.notifier);
       final isPlaying = ref.read(timelineProvider).isPlaying;
       if (isPlaying) {
@@ -306,6 +388,17 @@ class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber> {
     }
   }
 
+  void _jumpToNow() {
+    final state = ref.read(timelineProvider);
+    if (state.frames.isEmpty || state.lastObservationIndex < 0) return;
+    AppGlassTheme.hapticImpact();
+    final notifier = ref.read(timelineProvider.notifier);
+    if (state.isPlaying) {
+      notifier.togglePlay(false);
+    }
+    notifier.setIndex(state.lastObservationIndex);
+  }
+
   @override
   Widget build(BuildContext context) {
     final timelineState = ref.watch(timelineProvider);
@@ -313,46 +406,135 @@ class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber> {
     final currentIndex = timelineState.currentIndex;
     final lastObsIdx = timelineState.lastObservationIndex;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (details) {
-            _handleScrub(
-              details.localPosition.dx,
-              constraints.maxWidth,
-              frames.length,
-              currentIndex,
-            );
-          },
-          onHorizontalDragUpdate: (details) {
-            _handleScrub(
-              details.localPosition.dx,
-              constraints.maxWidth,
-              frames.length,
-              currentIndex,
-            );
-          },
-          onTapDown: (details) {
-            _handleScrub(
-              details.localPosition.dx,
-              constraints.maxWidth,
-              frames.length,
-              currentIndex,
-            );
-          },
-          child: RepaintBoundary(
-            child: CustomPaint(
-              size: Size(constraints.maxWidth, widget.height),
-              painter: _RadarChronoTrackPainter(
-                frames: frames,
-                currentIndex: currentIndex,
-                lastObservationIndex: lastObsIdx,
-              ),
-            ),
-          ),
-        );
-      },
+    // Liquid lens sweep: tween the painted playhead position toward the new
+    // index on the house spring whenever the timeline index changes.
+    ref.listen<TimelineState>(timelineProvider, (prev, next) {
+      if (prev == null) return;
+      if (prev.currentIndex == next.currentIndex &&
+          prev.frames.length == next.frames.length) {
+        return;
+      }
+      final target = next.frames.isEmpty ? 0.0 : next.currentIndex.toDouble();
+      _lensTween = Tween<double>(begin: _displayIndex, end: target);
+      _lensLerp.forward(from: 0.0);
+    });
+
+    final currentFrame = timelineState.currentFrame;
+    String valueLabel = 'Sense dades';
+    if (currentFrame != null) {
+      final local = currentFrame.dateUtc.toLocal();
+      valueLabel =
+          '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+    }
+
+    return Semantics(
+      slider: true,
+      label: 'Línia de temps del radar',
+      value: valueLabel,
+      increasedValue: 'Endavant un fotograma',
+      decreasedValue: 'Enrere un fotograma',
+      onIncrease: frames.isEmpty
+          ? null
+          : () => ref
+              .read(timelineProvider.notifier)
+              .setIndex((currentIndex + 1).clamp(0, frames.length - 1)),
+      onDecrease: frames.isEmpty
+          ? null
+          : () => ref
+              .read(timelineProvider.notifier)
+              .setIndex((currentIndex - 1).clamp(0, frames.length - 1)),
+      child: AnimatedBuilder(
+        animation: _lensCurved,
+        builder: (context, _) {
+          if (_lensTween != null) {
+            _displayIndex = _lensTween!.transform(_lensCurved.value);
+          }
+          final animatedIndex = _lensLerp.isAnimating && _lensTween != null
+              ? _displayIndex
+              : (frames.isEmpty ? 0.0 : currentIndex.toDouble());
+
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (details) {
+                  _setPlayheadGrabbed(true);
+                  _handleScrub(
+                    details.localPosition.dx,
+                    constraints.maxWidth,
+                    frames.length,
+                    currentIndex,
+                  );
+                },
+                onHorizontalDragUpdate: (details) {
+                  _handleScrub(
+                    details.localPosition.dx,
+                    constraints.maxWidth,
+                    frames.length,
+                    currentIndex,
+                  );
+                },
+                onHorizontalDragEnd: (_) => _setPlayheadGrabbed(false),
+                onHorizontalDragCancel: () => _setPlayheadGrabbed(false),
+                onTapDown: (details) {
+                  _handleScrub(
+                    details.localPosition.dx,
+                    constraints.maxWidth,
+                    frames.length,
+                    currentIndex,
+                  );
+                },
+                // Long-press fine-scrub: 2x detent resolution after the
+                // medium-impact mode-shift engage.
+                onLongPressStart: (details) {
+                  _isFineScrub = true;
+                  _setPlayheadGrabbed(true);
+                  AppGlassTheme.hapticImpact();
+                  _handleScrub(
+                    details.localPosition.dx,
+                    constraints.maxWidth,
+                    frames.length,
+                    currentIndex,
+                  );
+                },
+                onLongPressMoveUpdate: (details) {
+                  _handleScrub(
+                    details.localPosition.dx,
+                    constraints.maxWidth,
+                    frames.length,
+                    currentIndex,
+                  );
+                },
+                onLongPressEnd: (_) {
+                  _isFineScrub = false;
+                  _setPlayheadGrabbed(false);
+                },
+                onLongPressCancel: () {
+                  _isFineScrub = false;
+                  _setPlayheadGrabbed(false);
+                },
+                // Double-tap jumps back to now (last observation frame).
+                onDoubleTap: (frames.isNotEmpty && lastObsIdx >= 0)
+                    ? _jumpToNow
+                    : null,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    size: Size(constraints.maxWidth, widget.height),
+                    painter: _RadarChronoTrackPainter(
+                      frames: frames,
+                      currentIndex: currentIndex,
+                      lastObservationIndex: lastObsIdx,
+                      animatedIndex: animatedIndex,
+                      isPlayheadGrabbed: _isPlayheadGrabbed,
+                      playheadOvershoot: _playheadOvershoot,
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
     );
   }
 }
@@ -413,6 +595,59 @@ class TimelinePlayerControls extends ConsumerWidget {
           : (state.errorMessage ?? 'Sense dades');
     }
 
+    // Context row: one liquid swap for the four states (CARREGANT /
+    // EN DIRECTE / Previsió / Observació) instead of four hard swaps.
+    final Widget contextChild;
+    if (state.isWaitingToPlay) {
+      contextChild = Text(
+        'CARREGANT ${(state.preloadProgress * 100).round()}%',
+        style: const TextStyle(
+          color: Color(0xFF90CAF9),
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.3,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      );
+    } else if (isAtNow) {
+      contextChild = const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _PulsingLiveDot(animate: true),
+          SizedBox(width: 5),
+          Text(
+            'EN DIRECTE',
+            style: TextStyle(
+              color: Color(0xFF90CAF9),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
+      );
+    } else if (isPrediction) {
+      contextChild = Text(
+        'En +${predictionOffsetMinutes ?? 0} min · Previsió',
+        style: const TextStyle(
+          color: Color(0xFFD8B4FE),
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      );
+    } else {
+      contextChild = Text(
+        'Fa ${pastOffsetMinutes ?? 0} min · Observació',
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.60),
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      );
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -422,69 +657,23 @@ class TimelinePlayerControls extends ConsumerWidget {
           children: [
             // Liquid crystal circular Play/Pause gem (38x38): deep refraction
             // index, tight specular and chromatic dispersion at the bevel.
-            BouncyPressable(
-              scaleDown: 0.90,
-              onTap: hasFrames ? () => notifier.togglePlay() : null,
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(shape: BoxShape.circle),
-                child: ClipOval(
-                  child: AdaptiveGlass(
-                    shape: const LiquidOval(),
-                    settings: AppGlassTheme.crystalGem(),
-                    quality: AppGlassTheme.platformDefaultQuality,
-                    platformViewBackdrop: true,
-                    allowElevation: true,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: state.isPlaying
-                            ? const LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xFF2997FF), Color(0xFF0071E3)],
-                              )
-                            : LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.10),
-                                  Colors.white.withValues(alpha: 0.02),
-                                ],
-                              ),
-                      ),
-                      child: state.isWaitingToPlay
-                          ? const Center(
-                              child: SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.0,
-                                  color: Color(0xFF60A5FA),
-                                ),
-                              ),
-                            )
-                          : Center(
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 200),
-                                transitionBuilder: (child, anim) =>
-                                    ScaleTransition(scale: anim, child: child),
-                                child: Icon(
-                                  state.isPlaying
-                                      ? CupertinoIcons.pause_fill
-                                      : CupertinoIcons.play_fill,
-                                  key: ValueKey(state.isPlaying),
-                                  color: hasFrames
-                                      ? Colors.white
-                                      : Colors.white30,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
-              ),
+            // Play speaks with mediumImpact, pause with a light tap — the
+            // built-in BouncyPressable haptic is opted out to avoid doubles.
+            _PlayGem(
+              hasFrames: hasFrames,
+              isPlaying: state.isPlaying,
+              isWaitingToPlay: state.isWaitingToPlay,
+              preloadProgress: state.preloadProgress,
+              onToggle: hasFrames
+                  ? () {
+                      if (state.isPlaying) {
+                        AppGlassTheme.hapticTap();
+                      } else {
+                        AppGlassTheme.hapticImpact();
+                      }
+                      notifier.togglePlay();
+                    }
+                  : null,
             ),
             const SizedBox(width: 10),
 
@@ -494,116 +683,180 @@ class TimelinePlayerControls extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    timeText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  // Timestamp: 180 ms clock-roll (new digits rise from below,
+                  // old exit upward), isolated repaints, live for a11y.
+                  RepaintBoundary(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      transitionBuilder: (child, animation) {
+                        final slide = Tween<Offset>(
+                          begin:
+                              animation.status == AnimationStatus.reverse
+                              ? const Offset(0, -0.25)
+                              : const Offset(0, 0.25),
+                          end: Offset.zero,
+                        ).animate(animation);
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(
+                            position: slide,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          timeText,
+                          key: ValueKey<String>(timeText),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 1),
-                  if (state.isWaitingToPlay)
-                    Text(
-                      'CARREGANT ${(state.preloadProgress * 100).round()}%',
-                      style: const TextStyle(
-                        color: Color(0xFF90CAF9),
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.3,
-                      ),
-                    )
-                  else if (isAtNow)
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _PulsingLiveDot(),
-                        SizedBox(width: 5),
-                        Text(
-                          'EN DIRECTE',
-                          style: TextStyle(
-                            color: Color(0xFF90CAF9),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    )
-                  else if (isPrediction)
-                    Text(
-                      'En +${predictionOffsetMinutes ?? 0} min · Previsió',
-                      style: const TextStyle(
-                        color: Color(0xFFD8B4FE),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    )
-                  else
-                    Text(
-                      'Fa ${pastOffsetMinutes ?? 0} min · Observació',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.60),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
+                  // Context row: single 200 ms fade + 0.2 slide swap.
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.2),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
                       ),
                     ),
+                    child: KeyedSubtree(
+                      key: ValueKey<String>(
+                        state.isWaitingToPlay
+                            ? 'waiting'
+                            : (isAtNow
+                                  ? 'live'
+                                  : (isPrediction ? 'prediction' : 'observation')),
+                      ),
+                      child: contextChild,
+                    ),
+                  ),
                 ],
               ),
             ),
 
-            // Right side: Compact "Tornar a Ara" jump button when moved to past/future
-            if (hasFrames && !isAtNow && lastObsIdx != -1)
-              BouncyPressable(
-                scaleDown: 0.94,
-                onTap: () {
-                  if (state.isPlaying) notifier.togglePlay(false);
-                  notifier.setIndex(lastObsIdx);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
+            // Right side: fixed-width "Tornar a Ara" slot so mounting the
+            // jump pill never reflows the timestamp (180/120 ms liquid swap).
+            if (hasFrames && lastObsIdx != -1)
+              SizedBox(
+                width: 112,
+                height: 26,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  reverseDuration: const Duration(milliseconds: 120),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(scale: animation, child: child),
                   ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    color: const Color(0xFF007AFF).withValues(alpha: 0.20),
-                    border: Border.all(
-                      color: const Color(0xFF007AFF).withValues(alpha: 0.65),
-                      width: 0.8,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF007AFF).withValues(alpha: 0.35),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        CupertinoIcons.arrow_counterclockwise,
-                        size: 12,
-                        color: Color(0xFF60A5FA),
-                      ),
-                      SizedBox(width: 4),
-                      Text(
-                        'Tornar a Ara',
-                        style: TextStyle(
-                          color: Color(0xFF90CAF9),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
+                  child: isAtNow
+                      ? const SizedBox.shrink(key: ValueKey('jump-empty'))
+                      : KeyedSubtree(
+                          key: const ValueKey('jump-pill'),
+                          child: BouncyPressable(
+                            scaleDown: 0.94,
+                            // Jump-to-now speaks with mediumImpact (plan §5);
+                            // the built-in press haptic is opted out.
+                            enableHaptic: false,
+                            onTap: () {
+                              AppGlassTheme.hapticImpact();
+                              if (state.isPlaying) notifier.togglePlay(false);
+                              notifier.setIndex(lastObsIdx);
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF007AFF).withValues(
+                                      alpha: 0.35,
+                                    ),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: const BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Color(0x47007AFF),
+                                            Color(0x2E007AFF),
+                                          ],
+                                        ),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            CupertinoIcons
+                                                .arrow_counterclockwise,
+                                            size: 12,
+                                            color: Color(0xFF60A5FA),
+                                          ),
+                                          SizedBox(width: 4),
+                                          Flexible(
+                                            child: Text(
+                                              'Tornar a Ara',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Color(0xFF90CAF9),
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 0.2,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    // Specular gradient rim (AGENTS.md §2.2)
+                                    Positioned.fill(
+                                      child: IgnorePointer(
+                                        child: CustomPaint(
+                                          painter: SpecularBorderPainter(
+                                            borderRadius: 14,
+                                            borderWidth: 1.0,
+                                            gradient: AppGlassTheme.specularRim(
+                                              topAlpha: 0.45,
+                                              bottomAlpha: 0.12,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
           ],
@@ -617,6 +870,163 @@ class TimelinePlayerControls extends ConsumerWidget {
           isLandscape: isLandscape,
         ),
       ],
+    );
+  }
+}
+
+/// The timeline play/pause gem: one crystal button unifying the idle /
+/// playing / waiting states behind a single AnimatedSwitcher (LiquidProgressRing
+/// shows the live preload progress while frames buffer). The playing gradient
+/// morphs on the 220 ms house spring and a 0x732997FF glow breathes at the
+/// 1,400 ms live rhythm while playing — isolated in its own RepaintBoundary
+/// so the glass core never re-renders per glow frame. Gated on
+/// disableAnimations (reduced motion gets a static glow).
+class _PlayGem extends StatefulWidget {
+  final bool hasFrames;
+  final bool isPlaying;
+  final bool isWaitingToPlay;
+  final double preloadProgress;
+  final VoidCallback? onToggle;
+
+  const _PlayGem({
+    required this.hasFrames,
+    required this.isPlaying,
+    required this.isWaitingToPlay,
+    required this.preloadProgress,
+    this.onToggle,
+  });
+
+  @override
+  State<_PlayGem> createState() => _PlayGemState();
+}
+
+class _PlayGemState extends State<_PlayGem> with SingleTickerProviderStateMixin {
+  late final AnimationController _breathe;
+
+  bool get _reducedMotion =>
+      WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+          .disableAnimations;
+
+  @override
+  void initState() {
+    super.initState();
+    _breathe = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+      value: 0.5,
+    );
+    if (widget.isPlaying && !_reducedMotion) {
+      _breathe.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_PlayGem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isPlaying == oldWidget.isPlaying) return;
+    if (widget.isPlaying && !_reducedMotion) {
+      _breathe.repeat(reverse: true);
+    } else {
+      _breathe.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _breathe.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gemCore = AnimatedContainer(
+      duration: AppGlassTheme.durSwap,
+      curve: AppGlassTheme.spring,
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: widget.isPlaying
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF2997FF), Color(0xFF0071E3)],
+              )
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: 0.10),
+                  Colors.white.withValues(alpha: 0.02),
+                ],
+              ),
+      ),
+      child: ClipOval(
+        child: AdaptiveGlass(
+          shape: const LiquidOval(),
+          settings: AppGlassTheme.crystalGem(),
+          quality: AppGlassTheme.platformDefaultQuality,
+          platformViewBackdrop: true,
+          allowElevation: true,
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              transitionBuilder: (child, anim) =>
+                  ScaleTransition(scale: anim, child: child),
+              child: widget.isWaitingToPlay
+                  ? LiquidProgressRing(
+                      key: const ValueKey('gem-waiting'),
+                      size: 16,
+                      strokeWidth: 2.0,
+                      progress: widget.preloadProgress.clamp(0.0, 1.0),
+                    )
+                  : Icon(
+                      widget.isPlaying
+                          ? CupertinoIcons.pause_fill
+                          : CupertinoIcons.play_fill,
+                      key: ValueKey<bool>(widget.isPlaying),
+                      color: widget.hasFrames ? Colors.white : Colors.white30,
+                      size: 18,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return BouncyPressable(
+      scaleDown: 0.90,
+      enableHaptic: false,
+      onTap: widget.onToggle,
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _breathe,
+          builder: (context, child) {
+            // 0..1 breathing amplitude; frozen at rest when paused or when
+            // the platform disables animations.
+            final breathe =
+                (widget.isPlaying && !_reducedMotion)
+                ? math.sin(_breathe.value * math.pi)
+                : 0.0;
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0x732997FF).withValues(
+                      alpha: 0.20 + 0.25 * breathe,
+                    ),
+                    blurRadius: 12 + 8 * breathe,
+                    spreadRadius: 1 + 1.5 * breathe,
+                  ),
+                ],
+              ),
+              child: child,
+            );
+          },
+          child: gemCore,
+        ),
+      ),
     );
   }
 }
@@ -1117,8 +1527,14 @@ class _RadarPredictionSwitcherState
   }
 }
 
+/// Breathing live indicator dot: math.sin half-sine breathe at the 1,400 ms
+/// live rhythm, isolated in its own RepaintBoundary (the header row must not
+/// repaint at 60 fps), gated on disableAnimations, with an injectable
+/// [animate] flag for tests.
 class _PulsingLiveDot extends StatefulWidget {
-  const _PulsingLiveDot();
+  final bool animate;
+
+  const _PulsingLiveDot({this.animate = true});
 
   @override
   State<_PulsingLiveDot> createState() => _PulsingLiveDotState();
@@ -1135,8 +1551,13 @@ class _PulsingLiveDotState extends State<_PulsingLiveDot>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
-    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+    final reduced =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+            .disableAnimations;
+    if (widget.animate && !reduced) {
       _anim.repeat(reverse: true);
+    } else {
+      _anim.value = 0.5;
     }
   }
 
@@ -1148,27 +1569,141 @@ class _PulsingLiveDotState extends State<_PulsingLiveDot>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (context, _) {
-        final val = _anim.value;
-        return Container(
-          width: 7,
-          height: 7,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _anim,
+        builder: (context, _) {
+          final breathe = math.sin(_anim.value * math.pi);
+          return Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF007AFF),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF007AFF)
+                      .withValues(alpha: 0.4 + breathe * 0.5),
+                  blurRadius: 3 + breathe * 5,
+                  spreadRadius: breathe * 1.5,
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Crystal error card for the timeline preview: shakes ±8 px twice over
+/// 320 ms on appearance (skipped when animations are disabled), speaks a
+/// heavy hapticError, and offers a "Reintenta" pill when a retry is possible.
+class _ErrorShakeCard extends StatefulWidget {
+  final String message;
+  final VoidCallback? onRetry;
+
+  const _ErrorShakeCard({required this.message, this.onRetry});
+
+  @override
+  State<_ErrorShakeCard> createState() => _ErrorShakeCardState();
+}
+
+class _ErrorShakeCardState extends State<_ErrorShakeCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shake;
+
+  @override
+  void initState() {
+    super.initState();
+    _shake = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+    AppGlassTheme.hapticError();
+    final reduced =
+        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+            .disableAnimations;
+    if (reduced) {
+      _shake.value = 1.0;
+    } else {
+      _shake.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: AnimatedBuilder(
+        animation: _shake,
+        builder: (context, child) {
+          // ±8 px, two decayed oscillations across the 320 ms window.
+          final t = _shake.value;
+          final dx = math.sin(t * 2 * math.pi * 2) * 8 * (1 - t);
+          return Transform.translate(offset: Offset(dx, 0), child: child);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xFF007AFF),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF007AFF)
-                    .withValues(alpha: 0.4 + val * 0.5),
-                blurRadius: 3 + val * 5,
-                spreadRadius: val * 1.5,
+            color: const Color(0xFFFF453A).withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: const Color(0xFFFF453A).withValues(alpha: 0.35),
+              width: 0.8,
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                CupertinoIcons.exclamationmark_triangle_fill,
+                size: 14,
+                color: Color(0xFFFF6961),
               ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.message,
+                  style: const TextStyle(
+                    color: Color(0xFFFFB4AB),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (widget.onRetry != null) ...[
+                const SizedBox(width: 8),
+                CupertinoCrystalPill(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  borderRadius: 9,
+                  backgroundColor: const Color(0xFFFF453A).withValues(
+                    alpha: 0.16,
+                  ),
+                  borderColor: const Color(0xFFFF453A).withValues(alpha: 0.45),
+                  onTap: widget.onRetry,
+                  child: const Text(
+                    'Reintenta',
+                    style: TextStyle(
+                      color: Color(0xFFFFB4AB),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -1202,9 +1737,18 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   PointPrecipitationState? _lastKnownPrecipState;
   bool _isClosing = false;
   double _dragStartY = 0.0;
-  bool _dragActionTriggered = false;
   double _dragStartValue = 0.0;
+  double _dragStartEntrance = 1.0;
+  double _dragNetDelta = 0.0;
+  bool _isDragging = false;
+  bool _detentSpoken = false;
   bool _isCollapsing = false;
+  double _modalTargetHeight = 135.0;
+
+  // Favorite pill: optimistic toggle with an in-flight guard.
+  bool _favoriteInFlight = false;
+  bool? _optimisticFavorite;
+
   final GlobalKey _timelineDockKey = GlobalKey();
   double _measuredTimelineDockHeight = 138.0;
   bool? _measuredHasPredictionFrames;
@@ -1304,13 +1848,84 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     _isClosing = false;
   }
 
-  void _animateToExpanded() {
-    if (_isCollapsing ||
-        _expandController.value >= 0.99 ||
-        _expandController.status == AnimationStatus.forward) {
+  /// Optimistic favorite toggle with an in-flight guard. Haptics per plan §5:
+  /// add = mediumImpact + hapticSuccess (the success toast speaks the
+  /// pattern); remove = the light tap already spoken by BouncyPressable at
+  /// press-down.
+  Future<void> _toggleFavorite(PointPrecipitationState state) async {
+    final point = state.tappedPoint;
+    if (point == null || _favoriteInFlight) return;
+    final favoritesAsync = ref.read(favoritesStreamProvider);
+    final wasFavorite =
+        _optimisticFavorite ??
+        favoritesAsync.value?.any(
+              (f) =>
+                  (f.latitude - point.latitude).abs() < 0.005 &&
+                  (f.longitude - point.longitude).abs() < 0.005,
+            ) ==
+            true;
+
+    _favoriteInFlight = true;
+    setState(() => _optimisticFavorite = !wasFavorite);
+    try {
+      String name;
+      String displayName;
+      if (state.locationName != null && state.locationName!.isNotEmpty) {
+        name = state.locationName!;
+        displayName = state.locationName!;
+      } else {
+        final searchUseCase = ref.read(searchLocationUseCaseProvider);
+        final resolved = await searchUseCase.reverseGeocode(
+          point.latitude,
+          point.longitude,
+        );
+        name = resolved.name;
+        displayName = resolved.displayName;
+      }
+      final added = await ref
+          .read(favoritesControllerProvider)
+          .toggleFavorite(
+            name: name,
+            displayName: displayName,
+            latitude: point.latitude,
+            longitude: point.longitude,
+          );
+      if (!mounted) return;
+      setState(() => _optimisticFavorite = null);
+      if (added) {
+        AppGlassTheme.hapticImpact();
+        GlassToast.show(
+          context,
+          message: 'Afegit "$name" als preferits',
+          variant: GlassToastVariant.success,
+        );
+      } else {
+        GlassToast.show(
+          context,
+          message: 'Eliminat "$name" dels preferits',
+          variant: GlassToastVariant.info,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _optimisticFavorite = null);
+      GlassToast.show(
+        context,
+        message: "No s'ha pogut actualitzar els preferits",
+        variant: GlassToastVariant.error,
+      );
+    } finally {
+      _favoriteInFlight = false;
+    }
+  }
+
+  void _animateToExpanded({bool force = false}) {
+    if (!force &&
+        (_isCollapsing ||
+            _expandController.value >= 0.99 ||
+            _expandController.status == AnimationStatus.forward)) {
       return;
     }
-    HapticFeedback.lightImpact();
     _expandController.animateTo(
       1.0,
       duration: const Duration(milliseconds: 320),
@@ -1318,14 +1933,14 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     );
   }
 
-  void _animateToCollapsed() {
-    if (_isCollapsing ||
-        _expandController.value <= 0.01 ||
-        _expandController.status == AnimationStatus.reverse) {
+  void _animateToCollapsed({bool force = false}) {
+    if (!force &&
+        (_isCollapsing ||
+            _expandController.value <= 0.01 ||
+            _expandController.status == AnimationStatus.reverse)) {
       return;
     }
     _isCollapsing = true;
-    HapticFeedback.lightImpact();
     _expandController.animateTo(
       0.0,
       duration: const Duration(milliseconds: 280),
@@ -1336,60 +1951,108 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
   void _onDragStart(DragStartDetails details) {
     _dragStartY = details.globalPosition.dy;
     _dragStartValue = _expandController.value;
-    _dragActionTriggered = false;
+    _dragStartEntrance = _entranceController.value;
+    _dragNetDelta = 0.0;
+    _detentSpoken = false;
+    _isCollapsing = false;
+    _isDragging = true;
   }
 
   void _onDragUpdate(DragUpdateDetails details, double travelDistance) {
-    if (_dragActionTriggered) return;
-    final deltaY = _dragStartY - details.globalPosition.dy;
-    // When dragging from expanded/details state, only allow collapsing down
-    if (_dragStartValue > 0.80) {
-      if (deltaY < -15.0) {
-        _dragActionTriggered = true;
-        _animateToCollapsed();
-      }
-    } else if (_dragStartValue < 0.20) {
-      // When dragging from collapsed modal preview: swipe up expands, swipe down dismisses
-      if (deltaY > 10.0) {
-        _dragActionTriggered = true;
-        _animateToExpanded();
-      } else if (deltaY < -15.0) {
-        _dragActionTriggered = true;
-        _dismissSheet();
+    if (!_isDragging || _isClosing) return;
+    final dy = details.globalPosition.dy - _dragStartY; // + = downward
+    _dragNetDelta += details.delta.dy;
+
+    if (_dragStartValue <= 0.20 &&
+        dy > 0 &&
+        _expandController.value <= 0.001) {
+      // 1:1 dismiss tracking: the collapsed preview shrinks under the
+      // finger (the entrance controller drives the same envelope the
+      // dismissal animation uses).
+      final travel = _modalTargetHeight > 0 ? _modalTargetHeight : 1.0;
+      _entranceController.value =
+          (_dragStartEntrance - dy / travel).clamp(0.0, 1.0);
+    } else {
+      // 1:1 expand tracking: the envelope follows the finger continuously.
+      _expandController.value =
+          (_dragStartValue - dy / travelDistance).clamp(0.0, 1.0);
+    }
+
+    // Detent haptic: one selectionClick when the drag crosses the 50%
+    // expand boundary (plan §5 "sheet dock").
+    if (!_detentSpoken) {
+      final wasAbove = _dragStartValue >= 0.5;
+      final isAbove = _expandController.value >= 0.5;
+      if (wasAbove != isAbove) {
+        _detentSpoken = true;
+        AppGlassTheme.hapticSelect();
       }
     }
   }
 
   void _onDragEnd(DragEndDetails details) {
-    if (!_dragActionTriggered) {
-      final velocity = details.primaryVelocity ?? 0.0;
-      if (_dragStartValue > 0.80) {
-        if (velocity > 60) {
-          _dragActionTriggered = true;
-          _animateToCollapsed();
-        }
-      } else if (_dragStartValue < 0.20) {
-        if (velocity < -30) {
-          _dragActionTriggered = true;
-          _animateToExpanded();
-        } else if (velocity > 60) {
-          _dragActionTriggered = true;
-          _dismissSheet();
-        }
+    if (!_isDragging) return;
+    _isDragging = false;
+    final velocity = details.primaryVelocity ?? 0.0; // + = downward
+
+    if (_dragStartValue <= 0.20 &&
+        _dragNetDelta > 0 &&
+        _expandController.value <= 0.001) {
+      // Downward gesture from the collapsed preview: dismiss or snap back.
+      final entrance = _entranceController.value;
+      if (velocity > 500 || entrance <= 0.35 || _dragNetDelta >= 80) {
+        _dismissSheet(); // the dismissal speaks its own haptic
+      } else {
+        AppGlassTheme.hapticSelect(); // cancel outcome speaks
+        _entranceController.animateTo(
+          1.0,
+          duration: const Duration(milliseconds: 280),
+          curve: AppGlassTheme.spring,
+        );
       }
+      return;
     }
-    _dragActionTriggered = false;
+
+    // Settle: a velocity fling above 500 px/s wins over position; otherwise
+    // the net displacement direction decides; micro-drags take the nearest
+    // detent.
+    bool expand;
+    if (velocity.abs() > 500) {
+      expand = velocity < 0;
+    } else if (_dragNetDelta.abs() >= 24) {
+      expand = _dragNetDelta < 0;
+    } else {
+      expand = _expandController.value >= 0.5;
+    }
+
+    if (expand) {
+      _animateToExpanded(force: true);
+    } else {
+      _animateToCollapsed(force: true);
+    }
+    if (!_detentSpoken) {
+      _detentSpoken = true;
+      AppGlassTheme.hapticSelect(); // commit outcome speaks
+    }
   }
 
   void _onDragCancel() {
-    if (!_isCollapsing) {
-      if (_expandController.value >= 0.5) {
-        _animateToExpanded();
-      } else {
-        _animateToCollapsed();
-      }
+    if (!_isDragging) return;
+    _isDragging = false;
+    AppGlassTheme.hapticSelect(); // cancel outcome speaks (was silent)
+    if (_dragStartValue <= 0.20 &&
+        _dragNetDelta > 0 &&
+        _entranceController.value < _dragStartEntrance) {
+      _entranceController.animateTo(
+        1.0,
+        duration: const Duration(milliseconds: 280),
+        curve: AppGlassTheme.spring,
+      );
+    } else if (_expandController.value >= 0.5) {
+      _animateToExpanded(force: true);
+    } else {
+      _animateToCollapsed(force: true);
     }
-    _dragActionTriggered = false;
   }
 
   Widget _buildLoadingIndicator() {
@@ -1422,13 +2085,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.2,
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00D4FF)),
-            ),
+          LiquidProgressRing(
+            size: 14,
+            strokeWidth: 2.2,
+            color: Color(0xFF00D4FF),
           ),
           SizedBox(width: 10),
           Flexible(
@@ -1449,39 +2109,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     );
   }
 
-  Widget _buildErrorIndicator(String message) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFF453A).withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFFF453A).withValues(alpha: 0.35),
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            CupertinoIcons.exclamationmark_triangle_fill,
-            size: 14,
-            color: Color(0xFFFF6961),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: Color(0xFFFFB4AB),
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  Widget _buildErrorIndicator(String message, {VoidCallback? onRetry}) {
+    return _ErrorShakeCard(message: message, onRetry: onRetry);
   }
 
   Widget _buildCompactCardBody(
@@ -1518,7 +2147,17 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                     if (isLoading && !hasResult)
                       _buildLoadingIndicator()
                     else if (hasError && !hasResult)
-                      _buildErrorIndicator(state.errorMessage!)
+                      _buildErrorIndicator(
+                        state.errorMessage!,
+                        onRetry: state.tappedPoint != null
+                            ? () => ref
+                                  .read(pointPrecipitationProvider.notifier)
+                                  .calculateForPoint(
+                                    state.tappedPoint!,
+                                    locationName: state.locationName,
+                                  )
+                            : null,
+                      )
                     else if (hasResult) ...[
                       _buildSummaryRow(state),
                       const SizedBox(height: 4),
@@ -1621,6 +2260,11 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
       prev,
       next,
     ) {
+      // A different tapped point invalidates the optimistic favorite flip.
+      if (prev != null && prev.tappedPoint != next.tappedPoint) {
+        _optimisticFavorite = null;
+        _favoriteInFlight = false;
+      }
       final hadPrecip =
           prev != null &&
           (prev.isLoading || prev.result != null || prev.errorMessage != null);
@@ -1714,6 +2358,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
               targetLoadedHeight,
               heightT,
             )!;
+            // Captured for the 1:1 dismiss tracking in _onDragUpdate.
+            _modalTargetHeight = targetHeight;
             final modalHeight = isModalVisible
                 ? lerpDouble(0.0, targetHeight, entranceT)!
                 : 0.0;
@@ -1751,11 +2397,20 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                 // 1. Scrim backdrop when pulling up or expanded
                 if (isModalVisible && t > 0.01)
                   Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
+                    child: Semantics(
+                      label: 'Tanca els detalls',
+                      button: true,
+                      excludeSemantics: true,
                       onTap: _animateToCollapsed,
-                      child: Container(
-                        color: Colors.black.withValues(alpha: 0.45 * t),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          AppGlassTheme.hapticSelect();
+                          _animateToCollapsed();
+                        },
+                        child: Container(
+                          color: Colors.black.withValues(alpha: 0.45 * t),
+                        ),
                       ),
                     ),
                   ),
@@ -1780,7 +2435,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                           top: Radius.circular(currentTopRadius),
                           bottom: Radius.circular(currentBottomRadius),
                         ),
-                        blurSigma: lerpDouble(12.0, 0.0, t)!,
+                        // Quantized morph-envelope blur (plan §6.3): never
+                        // lerp LiquidGlassSettings.blur per frame — step it
+                        // σ12 → σ6 → 0.
+                        blurSigma: t < 0.4 ? 12.0 : (t < 0.8 ? 6.0 : 0.0),
                         backgroundColor: t < 0.5
                             ? Color.lerp(
                                 const Color(0x60141E2B),
@@ -1843,7 +2501,9 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                               child: Opacity(
                                 opacity: (1.0 - t * 2.8).clamp(0.0, 1.0),
                                 child: IgnorePointer(
-                                  ignoring: t > 0.05,
+                                  // Dead zone tightened to t > 0.12 so the
+                                  // dock stays live while still mostly visible.
+                                  ignoring: t > 0.12,
                                   child: Container(
                                     key: _timelineDockKey,
                                     padding: EdgeInsets.fromLTRB(
@@ -1999,6 +2659,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                             notification
                                                                     .overscroll <
                                                                 -45) {
+                                                          HapticFeedback
+                                                              .lightImpact();
                                                           _animateToCollapsed();
                                                         } else if (notification
                                                                 is ScrollUpdateNotification &&
@@ -2006,6 +2668,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                                     .metrics
                                                                     .pixels <
                                                                 -70) {
+                                                          HapticFeedback
+                                                              .lightImpact();
                                                           _animateToCollapsed();
                                                         }
                                                         return false;
@@ -2054,7 +2718,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                     child: Opacity(
                       opacity: (1.0 - t * 3.0).clamp(0.0, 1.0),
                       child: IgnorePointer(
-                        ignoring: t > 0.05,
+                        ignoring: t > 0.12,
                         child: const Center(child: RadarPredictionSwitcher()),
                       ),
                     ),
@@ -2073,7 +2737,6 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     double t,
   ) {
     final favoritesAsync = ref.watch(favoritesStreamProvider);
-    final favoritesController = ref.read(favoritesControllerProvider);
 
     final point = state.tappedPoint;
     final isFavorite =
@@ -2084,6 +2747,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                   (f.longitude - point.longitude).abs() < 0.005,
             ) ==
             true;
+    // Optimistic flip while the toggle is in flight.
+    final effectiveFavorite = _optimisticFavorite ?? isFavorite;
 
     final locationName =
         (state.locationName != null && state.locationName!.isNotEmpty)
@@ -2136,6 +2801,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
             behavior: HitTestBehavior.opaque,
             onTap: () {
               if (state.nearestStation != null) {
+                HapticFeedback.lightImpact();
                 if (t > 0.05) {
                   _animateToCollapsed();
                 } else {
@@ -2186,74 +2852,47 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
               CupertinoCrystalPill(
                 padding: const EdgeInsets.all(6),
                 borderRadius: 10,
-                backgroundColor: isFavorite
+                backgroundColor: effectiveFavorite
                     ? const Color(0xFFF5A623).withValues(alpha: 0.22)
                     : Colors.white.withValues(alpha: 0.08),
-                borderColor: isFavorite
+                borderColor: effectiveFavorite
                     ? const Color(0xFFF5A623).withValues(alpha: 0.5)
                     : Colors.white.withValues(alpha: 0.16),
-                glowColor: isFavorite ? const Color(0xFFF5A623) : null,
-                onTap: () async {
-                  HapticFeedback.lightImpact();
-                  String name;
-                  String displayName;
-                  if (state.locationName != null &&
-                      state.locationName!.isNotEmpty) {
-                    name = state.locationName!;
-                    displayName = state.locationName!;
-                  } else {
-                    final searchUseCase = ref.read(
-                      searchLocationUseCaseProvider,
-                    );
-                    final resolved = await searchUseCase.reverseGeocode(
-                      point.latitude,
-                      point.longitude,
-                    );
-                    name = resolved.name;
-                    displayName = resolved.displayName;
-                  }
-                  final added = await favoritesController.toggleFavorite(
-                    name: name,
-                    displayName: displayName,
-                    latitude: point.latitude,
-                    longitude: point.longitude,
-                  );
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: const Color(0xF218202A),
-                        content: Text(
-                          added
-                              ? 'Afegit "$name" als preferits'
-                              : 'Eliminat "$name" dels preferits',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        duration: const Duration(seconds: 2),
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: const BorderSide(
-                            color: Colors.white24,
-                            width: 0.8,
-                          ),
-                        ),
+                glowColor: effectiveFavorite ? const Color(0xFFF5A623) : null,
+                // In-flight guard: taps during the toggle are ignored; the
+                // star flips optimistically. No tap-down haptic here — the
+                // built-in BouncyPressable one already speaks.
+                onTap: () => _toggleFavorite(state),
+                child: Semantics(
+                  label: effectiveFavorite
+                      ? 'Elimina dels preferits'
+                      : 'Afegeix als preferits',
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    transitionBuilder: (child, animation) => ScaleTransition(
+                      scale: CurvedAnimation(
+                        parent: animation,
+                        curve: AppGlassTheme.spring,
                       ),
-                    );
-                  }
-                },
-                child: Icon(
-                  isFavorite ? CupertinoIcons.star_fill : CupertinoIcons.star,
-                  size: 15,
-                  color: isFavorite ? const Color(0xFFF5A623) : Colors.white70,
+                      child: child,
+                    ),
+                    child: Icon(
+                      effectiveFavorite
+                          ? CupertinoIcons.star_fill
+                          : CupertinoIcons.star,
+                      key: ValueKey<bool>(effectiveFavorite),
+                      size: 15,
+                      color: effectiveFavorite
+                          ? const Color(0xFFF5A623)
+                          : Colors.white70,
+                    ),
+                  ),
                 ),
               ),
             const SizedBox(width: 6),
 
-            // Chevron Button: expands if collapsed, collapses if expanded
+            // Chevron Button: expands if collapsed, collapses if expanded —
+            // a single chevron rotating on the house spring.
             if (state.nearestStation != null) ...[
               CupertinoCrystalPill(
                 padding: const EdgeInsets.all(6),
@@ -2267,12 +2906,18 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                     _animateToExpanded();
                   }
                 },
-                child: Icon(
-                  t > 0.5
-                      ? CupertinoIcons.chevron_down
-                      : CupertinoIcons.chevron_up,
-                  size: 15,
-                  color: Colors.white70,
+                child: Semantics(
+                  label: t > 0.5 ? 'Redueix els detalls' : 'Amplia els detalls',
+                  child: AnimatedRotation(
+                    turns: t > 0.5 ? 0.5 : 0.0,
+                    duration: const Duration(milliseconds: 260),
+                    curve: AppGlassTheme.spring,
+                    child: const Icon(
+                      CupertinoIcons.chevron_up,
+                      size: 15,
+                      color: Colors.white70,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -2287,10 +2932,13 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
               backgroundColor: Colors.white.withValues(alpha: 0.08),
               borderColor: Colors.white.withValues(alpha: 0.16),
               onTap: _dismissSheet,
-              child: const Icon(
-                CupertinoIcons.xmark,
-                size: 15,
-                color: Colors.white70,
+              child: Semantics(
+                label: 'Tanca',
+                child: const Icon(
+                  CupertinoIcons.xmark,
+                  size: 15,
+                  color: Colors.white70,
+                ),
               ),
             ),
           ],
@@ -2311,13 +2959,31 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(
-              totalMm.toStringAsFixed(1),
-              style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                color: Color(0xFF00D4FF),
+            // mm readout: 220 ms fade + rise on reload, isolated repaints.
+            RepaintBoundary(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.2),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  totalMm.toStringAsFixed(1),
+                  key: ValueKey<String>(totalMm.toStringAsFixed(1)),
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: Color(0xFF00D4FF),
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 3),

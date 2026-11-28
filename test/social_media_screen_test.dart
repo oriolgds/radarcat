@@ -67,9 +67,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    // SnackBar notification is triggered
-    expect(find.byType(SnackBar), findsOneWidget);
+    // Glass toast notification is triggered (the Material SnackBar was
+    // replaced by GlassToast in the liquid-crystal polish).
+    expect(find.byType(SnackBar), findsNothing);
     expect(find.textContaining('copiat al porta-retalls'), findsOneWidget);
+
+    // Let the toast hold + auto-dismiss so no timer is left pending.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('LiquidPageRoute pushes SocialMediaScreen smoothly', (tester) async {

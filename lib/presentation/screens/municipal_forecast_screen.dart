@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_glass_theme.dart';
 import '../../core/utils/weather_symbol_helper.dart';
 import '../../data/datasources/database/app_database.dart';
 import '../../data/datasources/meteocat_municipalities_static_data.dart';
@@ -18,11 +21,20 @@ import '../providers/location_providers.dart';
 import '../widgets/apple_weather_components.dart';
 import '../widgets/timeline_slider.dart';
 import '../widgets/cupertino_glass.dart';
+import '../widgets/glass_feedback.dart';
 
 // ─── Semantic Apple Weather Color Tokens ──────────────────────────────────────
 const _kAppleBlue = Color(0xFF007AFF);
 const _kAppleSky = Color(0xFF38BDF8);
 const _kAppleYellow = Color(0xFFFFCC00);
+
+/// Motion gate shared by every new loop/entrance on this screen: honor the
+/// OS reduced-motion setting, and stay static under the test binding so
+/// `pumpAndSettle` remains deterministic.
+bool get _motionAllowed =>
+    !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+        .disableAnimations &&
+    !WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
 /// Authentic Apple Liquid Glass Prediction Screen for RadarCAT.
 /// Unifies local municipal forecast (24h hourly + 7-day outlook + 2x2 modular grid + live XEMA)
@@ -60,6 +72,8 @@ class _MunicipalForecastScreenState
   late double _activeLon;
 
   late int _selectedTab;
+  int _tabSwitchDirection = 1;
+  String? _tappedKeyCity;
   final MapController _miniMapController = MapController();
 
   @override
@@ -177,8 +191,25 @@ class _MunicipalForecastScreenState
     });
   }
 
+  void _switchTab(int tab) {
+    if (tab == _selectedTab) return;
+    setState(() {
+      _tabSwitchDirection = tab > _selectedTab ? 1 : -1;
+      _selectedTab = tab;
+    });
+  }
+
+  void _showToast(
+    String msg, {
+    GlassToastVariant variant = GlassToastVariant.info,
+    IconData? icon,
+  }) {
+    if (!mounted) return;
+    GlassToast.show(context, message: msg, variant: variant, icon: icon);
+  }
+
   void _openCityManagerSheet() {
-    HapticFeedback.selectionClick();
+    AppGlassTheme.hapticSelect();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -239,12 +270,36 @@ class _MunicipalForecastScreenState
                     // Forecast View Content
                     Expanded(
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 240),
-                        switchInCurve: Curves.easeOutCubic,
+                        duration: _motionAllowed
+                            ? const Duration(milliseconds: 320)
+                            : Duration.zero,
+                        switchInCurve: AppGlassTheme.spring,
                         switchOutCurve: Curves.easeInCubic,
-                        child: _selectedTab == 0
-                            ? _buildMunicipalTab()
-                            : _buildCatalunyaGeneralTab(),
+                        transitionBuilder: (child, animation) {
+                          // Directional slide synced to the pill travel: the
+                          // incoming tab slides in from the travel side while
+                          // the outgoing one fades out the opposite way.
+                          final incoming =
+                              child.key == ValueKey<int>(_selectedTab);
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: incoming
+                                    ? Offset(_tabSwitchDirection * 0.05, 0)
+                                    : Offset(-_tabSwitchDirection * 0.02, 0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey<int>(_selectedTab),
+                          child: _selectedTab == 0
+                              ? _buildMunicipalTab()
+                              : _buildCatalunyaGeneralTab(),
+                        ),
                       ),
                     ),
                   ],
@@ -260,12 +315,8 @@ class _MunicipalForecastScreenState
                   child: RadarPredictionSwitcher(
                     isPredictionActive: true,
                     onTapRadar: () => Navigator.of(context).maybePop(),
-                    onTapPrediction: () {
-                      // Toggle between municipal & Catalunya general if already on prediction
-                      setState(() {
-                        _selectedTab = _selectedTab == 0 ? 1 : 0;
-                      });
-                    },
+                    onTapPrediction: () =>
+                        _switchTab(_selectedTab == 0 ? 1 : 0),
                   ),
                 ),
               ),
@@ -299,10 +350,7 @@ class _MunicipalForecastScreenState
           Expanded(
             child: CupertinoSlidingPillControl<int>(
               selectedValue: _selectedTab,
-              onValueChanged: (tab) {
-                HapticFeedback.selectionClick();
-                setState(() => _selectedTab = tab);
-              },
+              onValueChanged: _switchTab,
               options: const [
                 CupertinoPillOption<int>(
                   value: 0,
@@ -321,34 +369,31 @@ class _MunicipalForecastScreenState
           ),
           const SizedBox(width: 8),
 
-          // Favorite Star Toggle
-          CupertinoGlassIconButton(
-            icon: isFavorited ? CupertinoIcons.star_fill : CupertinoIcons.star,
-            tooltip: isFavorited
-                ? 'Eliminar dels preferits'
-                : 'Desar als preferits',
-            size: 40,
-            iconSize: 18,
-            isActive: isFavorited,
-            iconColor: isFavorited ? _kAppleYellow : Colors.white,
-            onPressed: () async {
-              HapticFeedback.selectionClick();
-              final favController = ref.read(favoritesControllerProvider);
-              if (isFavorited) {
-                final match = favListMatching();
-                if (match != null) {
-                  await favController.removeFavorite(match.id);
-                }
-              } else {
-                await favController.addFavorite(
-                  name: _displayName,
-                  displayName: _displayComarca != null
-                      ? '$_displayName ($_displayComarca)'
-                      : _displayName,
-                  latitude: _activeLat,
-                  longitude: _activeLon,
-                );
+          // Favorite Star Toggle (adds burst 1.0→1.28→1.0 spring 360 ms)
+          _StarBurstButton(
+            isFavorited: isFavorited,
+            onRemove: () async {
+              final match = favListMatching();
+              if (match != null) {
+                await ref
+                    .read(favoritesControllerProvider)
+                    .removeFavorite(match.id);
               }
+            },
+            onAdd: () async {
+              await ref.read(favoritesControllerProvider).addFavorite(
+                    name: _displayName,
+                    displayName: _displayComarca != null
+                        ? '$_displayName ($_displayComarca)'
+                        : _displayName,
+                    latitude: _activeLat,
+                    longitude: _activeLon,
+                  );
+              AppGlassTheme.hapticImpact();
+              _showToast(
+                'Afegit "$_displayName" als preferits',
+                icon: CupertinoIcons.star_fill,
+              );
             },
           ),
           const SizedBox(width: 6),
@@ -393,21 +438,29 @@ class _MunicipalForecastScreenState
       }
     }
 
-    return forecastAsync.when(
-      data: (forecast) => RefreshIndicator(
-        color: _kAppleBlue,
-        backgroundColor: const Color(0xFF141F30),
-        onRefresh: () async {
-          return ref.refresh(municipalForecastProvider(_activeCode).future);
-        },
-        child: _buildMunicipalContent(forecast, activeAlerts),
-      ),
-      loading: () => const Center(
-        child: CupertinoActivityIndicator(color: _kAppleBlue, radius: 14),
-      ),
-      error: (err, _) => _buildErrorCard(
-        title: 'No s\'ha pogut carregar la predicció',
-        onRetry: () => ref.refresh(municipalForecastProvider(_activeCode)),
+    return AnimatedSwitcher(
+      duration: _motionAllowed
+          ? const Duration(milliseconds: 300)
+          : Duration.zero,
+      switchInCurve: AppGlassTheme.spring,
+      switchOutCurve: Curves.easeInCubic,
+      child: forecastAsync.when(
+        data: (forecast) => KeyedSubtree(
+          key: const ValueKey('muni-data'),
+          child: _buildMunicipalContent(forecast, activeAlerts),
+        ),
+        loading: () => const KeyedSubtree(
+          key: ValueKey('muni-loading'),
+          child: _MunicipalSkeleton(),
+        ),
+        error: (err, _) => KeyedSubtree(
+          key: const ValueKey('muni-error'),
+          child: _MuniErrorCard(
+            title: "No s'ha pogut carregar la predicció",
+            onRetry: () async =>
+                ref.refresh(municipalForecastProvider(_activeCode).future),
+          ),
+        ),
       ),
     );
   }
@@ -448,27 +501,61 @@ class _MunicipalForecastScreenState
         ? futureHourly
         : forecast.hourly.take(24).toList();
 
-    return ListView(
-      key: const ValueKey('municipal_list'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+    // V4: pull-to-refresh via CupertinoSliverRefreshControl inside a
+    // CustomScrollView (no Material RefreshIndicator spinners).
+    return CustomScrollView(
+      key: const PageStorageKey('municipal_list'),
       physics: const BouncingScrollPhysics(),
-      children: [
+      slivers: [
+        CupertinoSliverRefreshControl(
+          onRefresh: () {
+            AppGlassTheme.hapticSelect();
+            return ref.refresh(municipalForecastProvider(_activeCode).future);
+          },
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
         // 1. Severe Weather SMP Warning Banner (if active)
         if (activeAlerts.isNotEmpty) ...[
           AppleSmpWarningBanner(alerts: activeAlerts),
           const SizedBox(height: 10),
         ],
 
-        // 2. Apple Weather Hero Header
-        AppleWeatherHeroDisplay(
-          locationName: _displayName,
-          comarca: _displayComarca,
-          currentTemp: currentTemp,
-          condition: condition,
-          minTemp: todayDaily?.minTemp,
-          maxTemp: todayDaily?.maxTemp,
-          feelsLike: feelsLike,
-          skyCode: currentHour?.skyIconUrl ?? todayDaily?.skyIconUrl,
+        // 2. Apple Weather Hero Header — fades + slides up ~6 px on
+        //    municipality switch (keyed on code); temperature counts up
+        //    over 450 ms.
+        AnimatedSwitcher(
+          duration: _motionAllowed
+              ? const Duration(milliseconds: 300)
+              : Duration.zero,
+          switchInCurve: AppGlassTheme.spring,
+          switchOutCurve: Curves.easeOut,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.04),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: _TempCountUp(
+            key: ValueKey('hero-$_activeCode'),
+            target: currentTemp,
+            builder: (t) => AppleWeatherHeroDisplay(
+              locationName: _displayName,
+              comarca: _displayComarca,
+              currentTemp: t,
+              condition: condition,
+              minTemp: todayDaily?.minTemp,
+              maxTemp: todayDaily?.maxTemp,
+              feelsLike: feelsLike,
+              skyCode: currentHour?.skyIconUrl ?? todayDaily?.skyIconUrl,
+            ),
+          ),
         ),
         const SizedBox(height: 20),
 
@@ -502,6 +589,9 @@ class _MunicipalForecastScreenState
 
         // 6. Nearest Live XEMA Automatic Weather Station Card
         AppleLiveXemaStationCard(lat: _activeLat, lon: _activeLon),
+            ]),
+          ),
+        ),
       ],
     );
   }
@@ -515,60 +605,79 @@ class _MunicipalForecastScreenState
     final selectedDayIdx = ref.watch(selectedGeneralDayIndexProvider);
     final selectedPeriod = ref.watch(selectedGeneralPeriodProvider);
 
-    return generalAsync.when(
-      data: (forecasts) {
-        if (forecasts.isEmpty) {
-          return const Center(
-            child: Text(
-              'No hi ha dades de predicció general disponibles.',
-              style: TextStyle(color: Colors.white70),
+    return AnimatedSwitcher(
+      duration: _motionAllowed
+          ? const Duration(milliseconds: 300)
+          : Duration.zero,
+      switchInCurve: AppGlassTheme.spring,
+      switchOutCurve: Curves.easeInCubic,
+      child: generalAsync.when(
+        data: (forecasts) {
+          if (forecasts.isEmpty) {
+            return const KeyedSubtree(
+              key: ValueKey('cat-empty'),
+              child: _GeneralEmptyCard(),
+            );
+          }
+
+          final safeDayIdx = selectedDayIdx.clamp(0, forecasts.length - 1);
+          final currentDay = forecasts[safeDayIdx];
+
+          return KeyedSubtree(
+            key: const ValueKey('cat-data'),
+            child: CustomScrollView(
+              key: const PageStorageKey('catalunya_list'),
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                CupertinoSliverRefreshControl(
+                  onRefresh: () {
+                    AppGlassTheme.hapticSelect();
+                    return ref.refresh(generalForecastProvider.future);
+                  },
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      // 1. Day Selector Pills
+                      _buildDaySelector(forecasts, safeDayIdx),
+                      const SizedBox(height: 14),
+
+                      // 2. Active SMP Alerts Banner across Catalonia
+                      if (currentDay.alerts.isNotEmpty) ...[
+                        AppleSmpWarningBanner(alerts: currentDay.alerts),
+                        const SizedBox(height: 10),
+                      ],
+
+                      // 3. Official Symbols Mini-Map of Catalonia
+                      _buildCataloniaSymbolsMapCard(currentDay, selectedPeriod),
+                      const SizedBox(height: 14),
+
+                      // 4. Official Synoptic Variable Cards
+                      _buildVariablesCards(currentDay.variables),
+                      const SizedBox(height: 14),
+
+                      // 5. Quick Jump to Key Catalonia Cities
+                      _buildKeyCitiesSection(),
+                    ]),
+                  ),
+                ),
+              ],
             ),
           );
-        }
-
-        final safeDayIdx = selectedDayIdx.clamp(0, forecasts.length - 1);
-        final currentDay = forecasts[safeDayIdx];
-
-        return RefreshIndicator(
-          color: _kAppleBlue,
-          backgroundColor: const Color(0xFF141F30),
-          onRefresh: () async => ref.refresh(generalForecastProvider.future),
-          child: ListView(
-            key: const ValueKey('catalunya_list'),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
-            physics: const BouncingScrollPhysics(),
-            children: [
-              // 1. Day Selector Pills
-              _buildDaySelector(forecasts, safeDayIdx),
-              const SizedBox(height: 14),
-
-              // 2. Active SMP Alerts Banner across Catalonia
-              if (currentDay.alerts.isNotEmpty) ...[
-                AppleSmpWarningBanner(alerts: currentDay.alerts),
-                const SizedBox(height: 10),
-              ],
-
-              // 3. Official Symbols Mini-Map of Catalonia
-              _buildCataloniaSymbolsMapCard(currentDay, selectedPeriod),
-              const SizedBox(height: 14),
-
-              // 4. Official Synoptic Variable Cards
-              _buildVariablesCards(currentDay.variables),
-              const SizedBox(height: 14),
-
-              // 5. Quick Jump to Key Catalonia Cities
-              _buildKeyCitiesSection(),
-            ],
-          ),
-        );
       },
-      loading: () => const Center(
-        child: CupertinoActivityIndicator(color: _kAppleBlue, radius: 14),
+      loading: () => const KeyedSubtree(
+        key: ValueKey('cat-loading'),
+        child: _MunicipalSkeleton(),
       ),
-      error: (err, _) => _buildErrorCard(
-        title: 'Error en carregar la predicció general',
-        onRetry: () => ref.refresh(generalForecastProvider),
+      error: (err, _) => KeyedSubtree(
+        key: const ValueKey('cat-error'),
+        child: _MuniErrorCard(
+          title: 'Error en carregar la predicció general',
+          onRetry: () async => ref.refresh(generalForecastProvider.future),
+        ),
       ),
+    ),
     );
   }
 
@@ -593,7 +702,6 @@ class _MunicipalForecastScreenState
     return CupertinoSlidingPillControl<int>(
       selectedValue: selectedIdx,
       onValueChanged: (idx) {
-        HapticFeedback.selectionClick();
         ref.read(selectedGeneralDayIndexProvider.notifier).state = idx;
       },
       options: options,
@@ -608,10 +716,13 @@ class _MunicipalForecastScreenState
     final periodData = isMati ? forecast.morning : forecast.afternoon;
     final skyMarkers = periodData.sky;
 
+    // enableBlur: false — the live map inside must never sit under another
+    // BackdropFilter (no nested blurs); a stronger opaque-ish tint + rim
+    // carries the crystal look instead.
     return CupertinoGlassContainer(
       borderRadius: 22,
-      blurSigma: 18,
-      backgroundColor: const Color(0x2E18253A),
+      enableBlur: false,
+      backgroundColor: const Color(0x3C18253A),
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -641,17 +752,18 @@ class _MunicipalForecastScreenState
                 icon: CupertinoIcons.arrow_counterclockwise,
                 tooltip: 'Centrar mapa',
                 onPressed: () {
-                  HapticFeedback.lightImpact();
-                  _miniMapController.fitCamera(
-                    CameraFit.bounds(
-                      bounds: LatLngBounds(
-                        const LatLng(40.48, 0.12),
-                        const LatLng(42.90, 3.35),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
+                  // CupertinoGlassIconButton already fires its own tap
+                  // haptic — do not add another one here.
+                  CameraFlyTo.animateToBounds(
+                    mapController: _miniMapController,
+                    bounds: LatLngBounds(
+                      const LatLng(40.48, 0.12),
+                      const LatLng(42.90, 3.35),
+                    ),
+                    maxZoom: 9.5,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
                     ),
                   );
                 },
@@ -664,7 +776,6 @@ class _MunicipalForecastScreenState
           CupertinoSlidingPillControl<int>(
             selectedValue: periodIdx,
             onValueChanged: (newIdx) {
-              HapticFeedback.selectionClick();
               ref.read(selectedGeneralPeriodProvider.notifier).state = newIdx;
             },
             options: const [
@@ -682,63 +793,84 @@ class _MunicipalForecastScreenState
           ),
           const SizedBox(height: 14),
 
-          // Mini Map
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              height: 290,
-              child: FlutterMap(
-                mapController: _miniMapController,
-                options: MapOptions(
-                  initialCameraFit: CameraFit.bounds(
-                    bounds: LatLngBounds(
-                      const LatLng(40.48, 0.12),
-                      const LatLng(42.90, 3.35),
+          // Mini Map (isolated in a RepaintBoundary: tile/marker repaints
+          // must not invalidate the rest of the sheet)
+          RepaintBoundary(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(
+                height: 290,
+                child: FlutterMap(
+                  mapController: _miniMapController,
+                  options: MapOptions(
+                    initialCameraFit: CameraFit.bounds(
+                      bounds: LatLngBounds(
+                        const LatLng(40.48, 0.12),
+                        const LatLng(42.90, 3.35),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
+                    minZoom: 5.8,
+                    maxZoom: 9.5,
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
                     ),
+                    onMapEvent: (event) {
+                      // Kill any running camera flight the instant the user
+                      // grabs the map (controller-driven moves keep flying).
+                      if (event.source != MapEventSource.mapController) {
+                        CameraFlyTo.cancel();
+                      }
+                    },
                   ),
-                  minZoom: 5.8,
-                  maxZoom: 9.5,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
-                  ),
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate: AppConstants.cartoLightUrl,
-                    subdomains: AppConstants.cartoSubdomains,
-                    userAgentPackageName: 'cat.meteo.radarcat',
-                  ),
-                  MarkerLayer(
-                    markers: [
-                      for (final pt in skyMarkers)
-                        Marker(
-                          point: LatLng(pt.lat, pt.lon),
-                          width: 32,
-                          height: 32,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: const Color(0xCC0E1724),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                width: 0.8,
+                  children: [
+                    TileLayer(
+                      urlTemplate: AppConstants.cartoLightUrl,
+                      subdomains: AppConstants.cartoSubdomains,
+                      userAgentPackageName: 'cat.meteo.radarcat',
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        for (var i = 0; i < skyMarkers.length; i++)
+                          Marker(
+                            point: LatLng(skyMarkers[i].lat, skyMarkers[i].lon),
+                            width: 32,
+                            height: 32,
+                            child: _MapMarkerEntrance(
+                              index: i,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xCC0E1724),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(
+                                      alpha: 0.25,
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Colors.black45,
+                                      blurRadius: 6,
+                                    ),
+                                  ],
+                                ),
+                                child: Center(
+                                  child: AppleWeatherIcon(
+                                    code: skyMarkers[i].code,
+                                    size: 20,
+                                  ),
+                                ),
                               ),
-                              boxShadow: const [
-                                BoxShadow(color: Colors.black45, blurRadius: 6),
-                              ],
-                            ),
-                            child: Center(
-                              child: AppleWeatherIcon(code: pt.code, size: 20),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -877,9 +1009,16 @@ class _MunicipalForecastScreenState
             spacing: 8,
             runSpacing: 8,
             children: keyNames.map((name) {
+              final glowing = _tappedKeyCity == name;
               return BouncyPressable(
                 onTap: () {
-                  HapticFeedback.selectionClick();
+                  AppGlassTheme.hapticSelect();
+                  setState(() => _tappedKeyCity = name);
+                  Future<void>.delayed(const Duration(milliseconds: 600), () {
+                    if (mounted && _tappedKeyCity == name) {
+                      setState(() => _tappedKeyCity = null);
+                    }
+                  });
                   final matches = MeteocatMunicipalitiesStaticData.search(
                     name,
                     limit: 1,
@@ -888,18 +1027,33 @@ class _MunicipalForecastScreenState
                     _switchMunicipality(matches.first);
                   }
                 },
-                child: Container(
+                child: AnimatedContainer(
+                  duration: _motionAllowed
+                      ? const Duration(milliseconds: 280)
+                      : Duration.zero,
+                  curve: AppGlassTheme.spring,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: _kAppleBlue.withValues(alpha: 0.14),
+                    color: _kAppleBlue.withValues(alpha: glowing ? 0.28 : 0.14),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _kAppleBlue.withValues(alpha: 0.35),
+                      color: _kAppleBlue.withValues(
+                        alpha: glowing ? 0.70 : 0.35,
+                      ),
                       width: 0.8,
                     ),
+                    boxShadow: glowing
+                        ? [
+                            BoxShadow(
+                              color: _kAppleBlue.withValues(alpha: 0.45),
+                              blurRadius: 12,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : const [],
                   ),
                   child: Text(
                     name,
@@ -919,66 +1073,477 @@ class _MunicipalForecastScreenState
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  //  ERROR STATE CARD
+  //  ERROR STATE → _MuniErrorCard (see bottom of file)
   // ═══════════════════════════════════════════════════════════════════════════
+}
 
-  Widget _buildErrorCard({
-    required String title,
-    required VoidCallback onRetry,
-  }) {
+// ─── Screen-local micro-widgets (municipal screen) ───────────────────────────
+
+/// Favorite star toggle: burst 1.0→1.28→1.0 spring (360 ms) + white→yellow
+/// color tween when a favorite lands. The button's built-in BouncyPressable
+/// owns tap haptics; the add flow fires the single medium impact itself.
+class _StarBurstButton extends StatefulWidget {
+  final bool isFavorited;
+  final Future<void> Function() onAdd;
+  final Future<void> Function() onRemove;
+
+  const _StarBurstButton({
+    required this.isFavorited,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  @override
+  State<_StarBurstButton> createState() => _StarBurstButtonState();
+}
+
+class _StarBurstButtonState extends State<_StarBurstButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _burst;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _burst = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 360),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _StarBurstButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isFavorited && !oldWidget.isFavorited) {
+      if (_motionAllowed) _burst.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _burst.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleToggle() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      if (widget.isFavorited) {
+        await widget.onRemove();
+      } else {
+        await widget.onAdd();
+      }
+    } catch (_) {
+      if (mounted) {
+        // GlassToast(error) fires its own error haptic — no extra one here.
+        GlassToast.show(
+          context,
+          message: "No s'ha pogut actualitzar els preferits",
+          variant: GlassToastVariant.error,
+        );
+      }
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _burst,
+        builder: (context, _) {
+          final t = _burst.value;
+          final scale = 1.0 + 0.28 * math.sin(math.pi * t);
+          final Color color;
+          if (widget.isFavorited && t > 0 && t < 1) {
+            color = Color.lerp(
+              Colors.white,
+              _kAppleYellow,
+              math.min(1.0, t * 2),
+            )!;
+          } else {
+            color = widget.isFavorited ? _kAppleYellow : Colors.white;
+          }
+          return Transform.scale(
+            scale: _motionAllowed ? scale : 1.0,
+            child: CupertinoGlassIconButton(
+              icon: widget.isFavorited
+                  ? CupertinoIcons.star_fill
+                  : CupertinoIcons.star,
+              tooltip: widget.isFavorited
+                  ? 'Eliminar dels preferits'
+                  : 'Desar als preferits',
+              size: 40,
+              iconSize: 18,
+              isActive: widget.isFavorited,
+              iconColor: color,
+              onPressed: _handleToggle,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Temperature count-up (450 ms easeOutCubic). First mount lands directly on
+/// the target; subsequent target changes (same municipality) count from the
+/// current displayed value.
+class _TempCountUp extends StatelessWidget {
+  final double target;
+  final Widget Function(double animatedTemp) builder;
+
+  const _TempCountUp({
+    super.key,
+    required this.target,
+    required this.builder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: target, end: target),
+      duration: _motionAllowed
+          ? const Duration(milliseconds: 450)
+          : Duration.zero,
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) => builder(value),
+    );
+  }
+}
+
+/// Loading state: hero-shaped crystal skeleton with an 1,100 ms breathing
+/// tint, faded in over 300 ms. Replaces the bare activity indicators (V7).
+class _MunicipalSkeleton extends StatefulWidget {
+  const _MunicipalSkeleton();
+
+  @override
+  State<_MunicipalSkeleton> createState() => _MunicipalSkeletonState();
+}
+
+class _MunicipalSkeletonState extends State<_MunicipalSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _breathe;
+
+  @override
+  void initState() {
+    super.initState();
+    _breathe = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    if (_motionAllowed) {
+      _breathe.repeat(reverse: true);
+    } else {
+      _breathe.value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _breathe.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: _motionAllowed
+          ? const Duration(milliseconds: 300)
+          : Duration.zero,
+      curve: Curves.easeOut,
+      builder: (context, fadeIn, child) => Opacity(opacity: fadeIn, child: child),
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _breathe,
+          builder: (context, _) {
+            final b = _breathe.value;
+            final barTint = Colors.white.withValues(alpha: 0.06 + 0.05 * b);
+            final orbTint = _kAppleBlue.withValues(alpha: 0.10 + 0.08 * b);
+            final orbRim = _kAppleBlue.withValues(alpha: 0.30 + 0.20 * b);
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 150,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: barTint,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Container(
+                    width: 116,
+                    height: 116,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: orbTint,
+                      border: Border.all(color: orbRim, width: 1),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    width: 190,
+                    height: 13,
+                    decoration: BoxDecoration(
+                      color: barTint,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  const LiquidProgressRing(
+                    size: 18,
+                    strokeWidth: 2,
+                    color: _kAppleBlue,
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Error card: glass chip, medium-impact haptic + ±6 px ×3 icon shake
+/// (300 ms, damped) on appear, and "Reintentar" label↔ring swap while
+/// refetching.
+class _MuniErrorCard extends StatefulWidget {
+  final String title;
+  final Future<void> Function() onRetry;
+
+  const _MuniErrorCard({required this.title, required this.onRetry});
+
+  @override
+  State<_MuniErrorCard> createState() => _MuniErrorCardState();
+}
+
+class _MuniErrorCardState extends State<_MuniErrorCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _shake;
+  bool _isRetrying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shake = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    AppGlassTheme.hapticImpact();
+    if (_motionAllowed) _shake.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleRetry() async {
+    if (_isRetrying) return;
+    setState(() => _isRetrying = true);
+    try {
+      await widget.onRetry();
+    } catch (_) {
+      // Still failing: the card stays; no stacked haptic here.
+    }
+    if (mounted) setState(() => _isRetrying = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              CupertinoIcons.exclamationmark_triangle_fill,
-              color: Color(0xFFFF9500),
-              size: 40,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 16),
-            BouncyPressable(
-              onTap: onRetry,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 11,
-                ),
-                decoration: BoxDecoration(
-                  color: _kAppleBlue,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _kAppleBlue.withValues(alpha: 0.45),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: const Text(
-                  'Reintentar',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+        child: CupertinoGlassContainer(
+          borderRadius: 24,
+          enableBlur: false,
+          backgroundColor: const Color(0x3C18253A),
+          borderColor: Colors.white.withValues(alpha: 0.16),
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: _shake,
+                  builder: (context, child) {
+                    final t = _shake.value;
+                    final dx = _motionAllowed
+                        ? 6 * math.sin(3 * 2 * math.pi * t) * (1 - t)
+                        : 0.0;
+                    return Transform.translate(
+                      offset: Offset(dx, 0),
+                      child: child,
+                    );
+                  },
+                  child: const Icon(
+                    CupertinoIcons.exclamationmark_triangle_fill,
+                    color: Color(0xFFFF9500),
+                    size: 40,
                   ),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 14),
+              Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 16),
+              BouncyPressable(
+                enableHaptic: false,
+                onTap: _handleRetry,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _kAppleBlue,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _kAppleBlue.withValues(alpha: 0.45),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: SizedBox(
+                    height: 18,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      child: _isRetrying
+                          ? const LiquidProgressRing(
+                              key: ValueKey('muni-retry-busy'),
+                              size: 14,
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            )
+                          : const Text(
+                              key: ValueKey('muni-retry-idle'),
+                              'Reintentar',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// General-tab empty state as a crystal card instead of a bare Text.
+class _GeneralEmptyCard extends StatelessWidget {
+  const _GeneralEmptyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: CupertinoGlassContainer(
+          borderRadius: 24,
+          enableBlur: false,
+          backgroundColor: const Color(0x3C18253A),
+          borderColor: Colors.white.withValues(alpha: 0.14),
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 28),
+          child: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.map, color: _kAppleSky, size: 36),
+              SizedBox(height: 14),
+              Text(
+                'No hi ha dades de predicció general disponibles.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13.5,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Symbols-map markers pop in 0.4→1.0 (300 ms easeOutBack), staggered 25 ms
+/// per marker (cap 240 ms). Instant under reduced motion / test binding.
+class _MapMarkerEntrance extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const _MapMarkerEntrance({required this.index, required this.child});
+
+  @override
+  State<_MapMarkerEntrance> createState() => _MapMarkerEntranceState();
+}
+
+class _MapMarkerEntranceState extends State<_MapMarkerEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    if (!_motionAllowed) {
+      _controller.value = 1.0;
+      return;
+    }
+    final delay = Duration(
+      milliseconds: math.min(widget.index * 25, 240),
+    );
+    if (delay == Duration.zero) {
+      _controller.forward();
+    } else {
+      Future<void>.delayed(delay, () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = Curves.easeOutBack.transform(_controller.value);
+        return Transform.scale(scale: 0.4 + 0.6 * t, child: child);
+      },
+      child: widget.child,
     );
   }
 }

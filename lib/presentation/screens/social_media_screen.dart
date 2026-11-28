@@ -1,11 +1,22 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme/app_glass_theme.dart';
 import '../widgets/cupertino_glass.dart';
+import '../widgets/glass_feedback.dart';
+
+/// Motion gate shared by every new loop/entrance on this screen: honor the
+/// OS reduced-motion setting, and stay static under the test binding so
+/// `pumpAndSettle` remains deterministic.
+bool get _motionAllowed =>
+    !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+        .disableAnimations &&
+    !WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
 /// Screen dedicated to RadarCAT's community channels, spotters, and social media networks.
 /// Highlights the Telegram photo submission bot as the primary hero feature,
@@ -45,7 +56,8 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
   }
 
   Future<void> _openUrl(String url) async {
-    HapticFeedback.lightImpact();
+    // Tap haptic is owned by the BouncyPressable that invokes this —
+    // never double-fire.
     try {
       final uri = Uri.parse(url);
       final launched = await launchUrl(
@@ -62,9 +74,9 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
   }
 
   Future<void> _copyToClipboard(String text, String key, String label) async {
-    HapticFeedback.lightImpact();
     try {
       await Clipboard.setData(ClipboardData(text: text));
+      if (!mounted) return;
       setState(() => _copiedKey = key);
       _copyResetTimer?.cancel();
       _copyResetTimer = Timer(const Duration(seconds: 2), () {
@@ -72,43 +84,25 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
           setState(() => _copiedKey = null);
         }
       });
-    } catch (_) {}
-    if (!mounted) return;
-    _showToast('$label copiat al porta-retalls');
+      // GlassToast(success) fires the single hapticSuccess for us.
+      _showToast(
+        '$label copiat al porta-retalls',
+        variant: GlassToastVariant.success,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      _showToast(
+        "No s'ha pogut copiar l'enllaç",
+        variant: GlassToastVariant.error,
+      );
+    }
   }
 
-  void _showToast(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: const Color(0xF218202A),
-        content: Row(
-          children: [
-            const Icon(
-              CupertinoIcons.checkmark_alt_circle_fill,
-              color: Color(0xFF34C759),
-              size: 18,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                message,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: Colors.white24, width: 0.8),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  void _showToast(
+    String message, {
+    GlassToastVariant variant = GlassToastVariant.info,
+  }) {
+    GlassToast.show(context, message: message, variant: variant);
   }
 
   @override
@@ -119,23 +113,19 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
       backgroundColor: const Color(0xFF0E1520),
       body: Stack(
         children: [
-          // 1. High performance GPU ambient lighting gradients (Zero blur pass overhead)
+          // 1. High performance GPU ambient lighting gradients (Zero blur pass
+          //    overhead). Each drifts/breathes over 8 s inside its own
+          //    RepaintBoundary (gated on reduced motion), desynchronised by
+          //    phase offsets.
           Positioned(
             top: -100,
             right: -80,
             child: IgnorePointer(
-              child: Container(
+              child: _AmbientGlow(
                 width: 360,
                 height: 360,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF2AABEE).withValues(alpha: 0.20),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
+                color: const Color(0xFF2AABEE).withValues(alpha: 0.20),
+                phase: 0.0,
               ),
             ),
           ),
@@ -143,18 +133,11 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
             top: 300,
             left: -100,
             child: IgnorePointer(
-              child: Container(
+              child: _AmbientGlow(
                 width: 320,
                 height: 320,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFFE1306C).withValues(alpha: 0.12),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
+                color: const Color(0xFFE1306C).withValues(alpha: 0.12),
+                phase: 0.33,
               ),
             ),
           ),
@@ -162,18 +145,11 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
             bottom: -60,
             right: 40,
             child: IgnorePointer(
-              child: Container(
+              child: _AmbientGlow(
                 width: 280,
                 height: 280,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF007AFF).withValues(alpha: 0.15),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
+                color: const Color(0xFF007AFF).withValues(alpha: 0.15),
+                phase: 0.66,
               ),
             ),
           ),
@@ -250,9 +226,13 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                             'top_bot',
                             'Enllaç del Bot',
                           ),
-                          child: Container(
+                          child: AnimatedContainer(
                             width: 38,
                             height: 38,
+                            duration: _motionAllowed
+                                ? const Duration(milliseconds: 220)
+                                : Duration.zero,
+                            curve: AppGlassTheme.spring,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: _copiedKey == 'top_bot'
@@ -267,14 +247,11 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                               ),
                             ),
                             child: Center(
-                              child: Icon(
-                                _copiedKey == 'top_bot'
-                                    ? CupertinoIcons.checkmark
-                                    : CupertinoIcons.link,
+                              child: _CopyFeedbackIcon(
+                                copied: _copiedKey == 'top_bot',
                                 size: 17,
-                                color: _copiedKey == 'top_bot'
-                                    ? const Color(0xFF4CD964)
-                                    : Colors.white70,
+                                idleIcon: CupertinoIcons.link,
+                                copiedIcon: CupertinoIcons.checkmark,
                               ),
                             ),
                           ),
@@ -303,28 +280,44 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // HERO: TELEGRAM PHOTO BOT CARD
-                            _buildTelegramHeroCard(context),
+                            _EntranceStagger(
+                              index: 0,
+                              child: _buildTelegramHeroCard(context),
+                            ),
 
                             const SizedBox(height: 24),
 
                             // OFFICIAL SOCIAL NETWORKS (INSTAGRAM & X)
-                            _buildSectionHeader(
-                              title: 'XARXES SOCIALS OFICIALS',
-                              subtitle: 'Segueix el seguiment meteorològic i les fotos publicades',
+                            _EntranceStagger(
+                              index: 1,
+                              child: _buildSectionHeader(
+                                title: 'XARXES SOCIALS OFICIALS',
+                                subtitle:
+                                    'Segueix el seguiment meteorològic i les fotos publicades',
+                              ),
                             ),
                             const SizedBox(height: 10),
 
-                            _buildSocialNetworksCards(context),
+                            _EntranceStagger(
+                              index: 2,
+                              child: _buildSocialNetworksCards(context),
+                            ),
 
                             const SizedBox(height: 24),
 
                             // PHOTO SUBMISSION GUIDELINES
-                            _buildCollaborationSection(),
+                            _EntranceStagger(
+                              index: 3,
+                              child: _buildCollaborationSection(),
+                            ),
 
                             const SizedBox(height: 28),
 
                             // FOOTER BRANDING
-                            _buildFooter(),
+                            _EntranceStagger(
+                              index: 4,
+                              child: _buildFooter(),
+                            ),
                           ],
                         ),
                       ),
@@ -341,6 +334,8 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
 
   /// The Hero Card for the Telegram Bot.
   Widget _buildTelegramHeroCard(BuildContext context) {
+    final isHeroCopied = _copiedKey == 'hero_bot';
+
     return Container(
       decoration: BoxDecoration(
         color: const Color(0x32162638),
@@ -564,92 +559,15 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                 const SizedBox(height: 18),
 
                 // High-refraction Primary CTA Button: Open Telegram Bot
-                BouncyPressable(
-                  scaleDown: 0.95,
-                  onTap: () => _openUrl(SocialMediaScreen.telegramBotUrl),
-                  child: Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFF2AABEE),
-                          Color(0xFF0088CC),
-                          Color(0xFF0071BC),
-                        ],
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF2AABEE)
-                              .withValues(alpha: 0.45),
-                          blurRadius: 18,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.40),
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        // Bevel highlight sheen
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: 24,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(15),
-                              ),
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.40),
-                                  Colors.white.withValues(alpha: 0.0),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        const Center(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _TelegramVectorGlyph(size: 20),
-                              SizedBox(width: 10),
-                              Text(
-                                'Obrir Bot a Telegram',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                              SizedBox(width: 8),
-                              Icon(
-                                CupertinoIcons.arrow_right,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                // (press glow 0.45→0.70 + arrow slides +4 px)
+                _TelegramCta(
+                  onOpen: () => _openUrl(SocialMediaScreen.telegramBotUrl),
                 ),
 
                 const SizedBox(height: 10),
 
-                // Secondary CTA: Copy Link
+                // Secondary CTA: Copy Link (AnimatedSize width morph + icon
+                // swap + checkmark pop)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -660,49 +578,74 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                         'hero_bot',
                         'Enllaç del Bot',
                       ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _copiedKey == 'hero_bot'
-                              ? const Color(0xFF34C759).withValues(alpha: 0.20)
-                              : Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: _copiedKey == 'hero_bot'
-                                ? const Color(0xFF34C759)
-                                : Colors.white.withValues(alpha: 0.16),
-                            width: 0.8,
+                      child: AnimatedSize(
+                        duration: _motionAllowed
+                            ? const Duration(milliseconds: 220)
+                            : Duration.zero,
+                        curve: AppGlassTheme.spring,
+                        child: AnimatedContainer(
+                          duration: _motionAllowed
+                              ? const Duration(milliseconds: 220)
+                              : Duration.zero,
+                          curve: AppGlassTheme.spring,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 7,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              _copiedKey == 'hero_bot'
-                                  ? CupertinoIcons.checkmark_alt
-                                  : CupertinoIcons.doc_on_doc,
-                              size: 13,
-                              color: _copiedKey == 'hero_bot'
-                                  ? const Color(0xFF4CD964)
-                                  : Colors.white70,
+                          decoration: BoxDecoration(
+                            color: isHeroCopied
+                                ? const Color(0xFF34C759)
+                                      .withValues(alpha: 0.20)
+                                : Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isHeroCopied
+                                  ? const Color(0xFF34C759)
+                                  : Colors.white.withValues(alpha: 0.16),
+                              width: 0.8,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              _copiedKey == 'hero_bot'
-                                  ? 'Enllaç copiat!'
-                                  : SocialMediaScreen.telegramBotShortUrl,
-                              style: TextStyle(
-                                color: _copiedKey == 'hero_bot'
-                                    ? const Color(0xFF4CD964)
-                                    : Colors.white70,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _CopyFeedbackIcon(
+                                copied: isHeroCopied,
+                                size: 13,
+                                idleIcon: CupertinoIcons.doc_on_doc,
+                                copiedIcon: CupertinoIcons.checkmark_alt,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              AnimatedSwitcher(
+                                duration: _motionAllowed
+                                    ? const Duration(milliseconds: 180)
+                                    : Duration.zero,
+                                transitionBuilder: (child, animation) =>
+                                    ScaleTransition(
+                                      scale: Tween<double>(
+                                        begin: 0.6,
+                                        end: 1.0,
+                                      ).animate(animation),
+                                      child: FadeTransition(
+                                        opacity: animation,
+                                        child: child,
+                                      ),
+                                    ),
+                                child: Text(
+                                  key: ValueKey(isHeroCopied),
+                                  isHeroCopied
+                                      ? 'Enllaç copiat!'
+                                      : SocialMediaScreen.telegramBotShortUrl,
+                                  style: TextStyle(
+                                    color: isHeroCopied
+                                        ? const Color(0xFF4CD964)
+                                        : Colors.white70,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -980,9 +923,13 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
               BouncyPressable(
                 scaleDown: 0.92,
                 onTap: onTapCopy,
-                child: Container(
+                child: AnimatedContainer(
                   height: 40,
                   width: 44,
+                  duration: _motionAllowed
+                      ? const Duration(milliseconds: 220)
+                      : Duration.zero,
+                  curve: AppGlassTheme.spring,
                   decoration: BoxDecoration(
                     color: isCopied
                         ? const Color(0xFF34C759).withValues(alpha: 0.20)
@@ -996,14 +943,11 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                     ),
                   ),
                   child: Center(
-                    child: Icon(
-                      isCopied
-                          ? CupertinoIcons.checkmark
-                          : CupertinoIcons.doc_on_doc,
+                    child: _CopyFeedbackIcon(
+                      copied: isCopied,
                       size: 15,
-                      color: isCopied
-                          ? const Color(0xFF4CD964)
-                          : Colors.white70,
+                      idleIcon: CupertinoIcons.doc_on_doc,
+                      copiedIcon: CupertinoIcons.checkmark,
                     ),
                   ),
                 ),
@@ -1029,7 +973,12 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
             ),
             BouncyPressable(
               scaleDown: 0.90,
-              onTap: () => setState(() => _isTipsExpanded = !_isTipsExpanded),
+              // Discrete toggle → the selection tick speaks alone.
+              enableHaptic: false,
+              onTap: () {
+                AppGlassTheme.hapticSelect();
+                setState(() => _isTipsExpanded = !_isTipsExpanded);
+              },
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -1046,21 +995,32 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      _isTipsExpanded ? 'Ocultar' : 'Veure consells',
-                      style: const TextStyle(
-                        color: Color(0xFF60A5FA),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                    AnimatedSwitcher(
+                      duration: _motionAllowed
+                          ? const Duration(milliseconds: 180)
+                          : Duration.zero,
+                      child: Text(
+                        key: ValueKey(_isTipsExpanded),
+                        _isTipsExpanded ? 'Ocultar' : 'Veure consells',
+                        style: const TextStyle(
+                          color: Color(0xFF60A5FA),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(
-                      _isTipsExpanded
-                          ? CupertinoIcons.chevron_up
-                          : CupertinoIcons.chevron_down,
-                      size: 12,
-                      color: const Color(0xFF60A5FA),
+                    AnimatedRotation(
+                      turns: _isTipsExpanded ? 0.5 : 0.0,
+                      duration: _motionAllowed
+                          ? const Duration(milliseconds: 240)
+                          : Duration.zero,
+                      curve: AppGlassTheme.spring,
+                      child: const Icon(
+                        CupertinoIcons.chevron_down,
+                        size: 12,
+                        color: Color(0xFF60A5FA),
+                      ),
                     ),
                   ],
                 ),
@@ -1421,7 +1381,7 @@ class _Active247PulseBadgeState extends State<_Active247PulseBadge>
       vsync: this,
       duration: const Duration(milliseconds: 2000),
     );
-    if (!WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+    if (_motionAllowed) {
       _pulseController.repeat(reverse: true);
     }
 
@@ -1438,25 +1398,28 @@ class _Active247PulseBadgeState extends State<_Active247PulseBadge>
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF34C759).withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: const Color(0xFF34C759).withValues(alpha: 0.45),
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          RepaintBoundary(
-            child: AnimatedBuilder(
-              animation: _pulseGlow,
-              builder: (context, _) {
-                return Opacity(
-                  opacity: _pulseGlow.value,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _pulseGlow,
+        builder: (context, child) {
+          final g = _pulseGlow.value;
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF34C759).withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+              // Border alpha breathes in phase with the dot pulse.
+              border: Border.all(
+                color: const Color(0xFF34C759)
+                    .withValues(alpha: 0.30 + 0.40 * g),
+                width: 0.8,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Opacity(
+                  opacity: g,
                   child: Container(
                     width: 7,
                     height: 7,
@@ -1472,20 +1435,361 @@ class _Active247PulseBadgeState extends State<_Active247PulseBadge>
                       ],
                     ),
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 6),
+                child!,
+              ],
+            ),
+          );
+        },
+        child: const Text(
+          'Actiu 24/7',
+          style: TextStyle(
+            color: Color(0xFF4CD964),
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Screen-local micro-widgets (social screen) ──────────────────────────────
+
+/// Ambient background glow: 8 s drift (±12 px) + alpha breathe inside its own
+/// RepaintBoundary. Instant static state under reduced motion / test binding.
+class _AmbientGlow extends StatefulWidget {
+  final double width;
+  final double height;
+  final Color color;
+
+  /// 0.0–1.0 desync offset so the three glows don't pulse in unison.
+  final double phase;
+
+  const _AmbientGlow({
+    required this.width,
+    required this.height,
+    required this.color,
+    this.phase = 0.0,
+  });
+
+  @override
+  State<_AmbientGlow> createState() => _AmbientGlowState();
+}
+
+class _AmbientGlowState extends State<_AmbientGlow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _drift;
+
+  @override
+  void initState() {
+    super.initState();
+    _drift = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 8000),
+    );
+    if (_motionAllowed) {
+      _drift.value = widget.phase;
+      _drift.repeat(reverse: true);
+    } else {
+      _drift.value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _drift.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _drift,
+        builder: (context, child) {
+          final t = _drift.value;
+          final dx = _motionAllowed ? 12 * math.sin(2 * math.pi * t) : 0.0;
+          return Transform.translate(
+            offset: Offset(dx, -0.6 * dx),
+            child: Opacity(opacity: 0.75 + 0.25 * t, child: child),
+          );
+        },
+        child: Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(
+              colors: [widget.color, Colors.transparent],
             ),
           ),
-          const SizedBox(width: 6),
-          const Text(
-            'Actiu 24/7',
-            style: TextStyle(
-              color: Color(0xFF4CD964),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+/// Screen entrance: fade + slide-up, delayed by `index * 60 ms` capped at
+/// 300 ms. Fires once; instant under reduced motion / test binding.
+class _EntranceStagger extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const _EntranceStagger({required this.index, required this.child});
+
+  @override
+  State<_EntranceStagger> createState() => _EntranceStaggerState();
+}
+
+class _EntranceStaggerState extends State<_EntranceStagger>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    if (!_motionAllowed) {
+      _controller.value = 1.0;
+      return;
+    }
+    final delay = Duration(
+      milliseconds: math.min(widget.index * 60, 300),
+    );
+    if (delay == Duration.zero) {
+      _controller.forward();
+    } else {
+      Future<void>.delayed(delay, () {
+        if (mounted) _controller.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.02),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(parent: _controller, curve: AppGlassTheme.spring),
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Copy-button glyph: AnimatedSwitcher (180 ms, scale 0.6→1.0) between the
+/// idle and copied icons, plus a one-shot 1.0→1.12→1.0 pop when the copy
+/// lands.
+class _CopyFeedbackIcon extends StatefulWidget {
+  final bool copied;
+  final double size;
+  final IconData idleIcon;
+  final IconData copiedIcon;
+
+  const _CopyFeedbackIcon({
+    required this.copied,
+    required this.size,
+    required this.idleIcon,
+    required this.copiedIcon,
+  });
+
+  @override
+  State<_CopyFeedbackIcon> createState() => _CopyFeedbackIconState();
+}
+
+class _CopyFeedbackIconState extends State<_CopyFeedbackIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pop;
+
+  @override
+  void initState() {
+    super.initState();
+    _pop = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _CopyFeedbackIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.copied && !oldWidget.copied && _motionAllowed) {
+      _pop.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _pop,
+      builder: (context, child) {
+        final t = _pop.value;
+        final popScale = 1.0 + 0.12 * math.sin(math.pi * t);
+        return Transform.scale(
+          scale: _motionAllowed ? popScale : 1.0,
+          child: child,
+        );
+      },
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        switchInCurve: Curves.easeOutBack,
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: Tween<double>(begin: 0.6, end: 1.0).animate(animation),
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: Icon(
+          key: ValueKey<bool>(widget.copied),
+          widget.copied ? widget.copiedIcon : widget.idleIcon,
+          size: widget.size,
+          color: widget.copied ? const Color(0xFF4CD964) : Colors.white70,
+        ),
+      ),
+    );
+  }
+}
+
+/// Telegram primary CTA: press glow 0.45→0.70 alpha + arrow sliding +4 px
+/// while pressed. Tap haptic owned by the built-in BouncyPressable.
+class _TelegramCta extends StatefulWidget {
+  final VoidCallback onOpen;
+
+  const _TelegramCta({required this.onOpen});
+
+  @override
+  State<_TelegramCta> createState() => _TelegramCtaState();
+}
+
+class _TelegramCtaState extends State<_TelegramCta> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => setState(() => _pressed = true),
+      onPointerUp: (_) => setState(() => _pressed = false),
+      onPointerCancel: (_) => setState(() => _pressed = false),
+      child: BouncyPressable(
+        scaleDown: 0.95,
+        onTap: widget.onOpen,
+        child: AnimatedContainer(
+          height: 52,
+          duration: _motionAllowed
+              ? const Duration(milliseconds: 180)
+              : Duration.zero,
+          curve: AppGlassTheme.spring,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF2AABEE),
+                Color(0xFF0088CC),
+                Color(0xFF0071BC),
+              ],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2AABEE)
+                    .withValues(alpha: _pressed ? 0.70 : 0.45),
+                blurRadius: _pressed ? 26 : 18,
+                offset: const Offset(0, 4),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
+              ),
+            ],
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.40),
+              width: 1.0,
             ),
           ),
-        ],
+          child: Stack(
+            children: [
+              // Bevel highlight sheen
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 24,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(15),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.40),
+                        Colors.white.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _TelegramVectorGlyph(size: 20),
+                    const SizedBox(width: 10),
+                    const Text(
+                      'Obrir Bot a Telegram',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    AnimatedSlide(
+                      // +4 px on a 16 px glyph = 0.25 of its size.
+                      offset: _pressed
+                          ? const Offset(0.25, 0)
+                          : Offset.zero,
+                      duration: _motionAllowed
+                          ? const Duration(milliseconds: 180)
+                          : Duration.zero,
+                      curve: AppGlassTheme.spring,
+                      child: const Icon(
+                        CupertinoIcons.arrow_right,
+                        size: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1,14 +1,15 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../core/theme/app_glass_theme.dart';
 import '../../domain/entities/app_entities.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/search_providers.dart';
 import 'cupertino_glass.dart';
+import 'glass_feedback.dart';
 
 class SearchBarWidget extends ConsumerStatefulWidget {
   final MapController mapController;
@@ -45,7 +46,7 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
   }
 
   void _onSelectLocation(SearchLocation location) {
-    HapticFeedback.lightImpact();
+    AppGlassTheme.hapticSelect();
     _textController.text = location.shortName;
     ref.read(searchProvider.notifier).selectSuggestion(location);
     _focusNode.unfocus();
@@ -53,15 +54,18 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
     if (location.boundingBox != null && location.boundingBox!.length == 4) {
       final b = location.boundingBox!;
       final bounds = LatLngBounds(LatLng(b[0], b[2]), LatLng(b[1], b[3]));
-      widget.mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: bounds,
-          padding: const EdgeInsets.all(50),
-          maxZoom: 14,
-        ),
+      CameraFlyTo.animateToBounds(
+        mapController: widget.mapController,
+        bounds: bounds,
+        maxZoom: 14,
+        padding: const EdgeInsets.all(50),
       );
     } else {
-      widget.mapController.move(LatLng(location.lat, location.lon), 13.0);
+      CameraFlyTo.animate(
+        mapController: widget.mapController,
+        target: LatLng(location.lat, location.lon),
+        zoom: 13.0,
+      );
     }
 
     // Automatically calculate live precipitation analysis for the searched city
