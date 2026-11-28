@@ -62,6 +62,19 @@ class RainAlertNotificationService {
     }
   }
 
+  /// Whether notifications are currently enabled for the app.
+  Future<bool> areNotificationsEnabled() async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    if (android == null) return true;
+    try {
+      return await android.areNotificationsEnabled() ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Opens the system exact-alarm consent dialog (Android 14+). Returns the
   /// grant state, or null when the platform does not expose it.
   Future<bool?> requestExactAlarmsPermission() async {

@@ -929,6 +929,11 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
   final IconData? icon;
   final Color? activeColor;
 
+  /// When set, tapping anywhere on the row invokes this callback instead of
+  /// toggling the switch (the switch itself keeps toggling). Use for list
+  /// rows that open a detail page. A chevron is shown as a navigation hint.
+  final VoidCallback? onTap;
+
   const CupertinoGlassSwitchRow({
     super.key,
     required this.label,
@@ -937,6 +942,7 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
     required this.onChanged,
     this.icon,
     this.activeColor,
+    this.onTap,
   });
 
   @override
@@ -944,7 +950,7 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
     return BouncyPressable(
       scaleDown: 0.985,
       behavior: HitTestBehavior.opaque,
-      onTap: () => onChanged(!value),
+      onTap: onTap ?? () => onChanged(!value),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
@@ -1018,6 +1024,15 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
+                if (onTap != null)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 6),
+                    child: Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 14,
+                      color: Colors.white30,
+                    ),
+                  ),
                 GlassSwitch(
                   value: value,
                   onChanged: onChanged,

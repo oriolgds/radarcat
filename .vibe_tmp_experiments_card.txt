@@ -1,0 +1,39 @@
+  // ---------------------------------------------------------------------------
+  // Experiments list: one simple switch tile per experiment, then the config
+  // sections below. New experiments just add a tile here.
+  // ---------------------------------------------------------------------------
+
+  Widget _buildExperimentsListCard(RainAlertConfig config) {
+    return _glassCard(
+      child: Column(
+        children: [
+          CupertinoGlassSwitchRow(
+            label: 'Actualitzacions en temps real',
+            subtitle: 'Avís local de pluja imminent amb el radar de MeteoCat',
+            icon: CupertinoIcons.cloud_bolt_rain_fill,
+            value: config.enabled,
+            onChanged: (value) async {
+              if (value) {
+                final ok = await _onEnableRainAlert();
+                if (!ok) return;
+              }
+              await ref
+                  .read(rainAlertConfigProvider.notifier)
+                  .update((c) => c.copyWith(enabled: value));
+              await _refreshPermissionStatus();
+            },
+          ),
+          const _CardDivider(),
+          CupertinoGlassSwitchRow(
+            label: 'Més experiments aviat',
+            subtitle: 'Els propers experiments apareixeran aquí, desactivats',
+            icon: CupertinoIcons.hammer_fill,
+            value: false,
+            onChanged: (_) {
+              _toast('Aquest experiment encara no està disponible.');
+            },
+          ),
+        ],
+      ),
+    );
+  }

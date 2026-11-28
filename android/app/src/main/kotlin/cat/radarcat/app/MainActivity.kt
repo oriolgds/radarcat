@@ -25,6 +25,9 @@ class MainActivity : FlutterActivity() {
                             pm.isIgnoringBatteryOptimizations(packageName)
                         )
                     }
+                    "canScheduleExactAlarms" -> {
+                        result.success(canScheduleExactAlarms())
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -41,6 +44,16 @@ class MainActivity : FlutterActivity() {
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /** Android 12+: whether exact alarms are currently allowed. */
+    private fun canScheduleExactAlarms(): Boolean {
+        return if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val am = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
+            am.canScheduleExactAlarms()
+        } else {
+            true
         }
     }
 }

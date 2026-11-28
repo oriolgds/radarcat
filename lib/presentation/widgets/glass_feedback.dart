@@ -177,49 +177,55 @@ class _GlassToastViewState extends State<_GlassToastView>
                 ),
               );
             },
-            child: CupertinoGlassContainer(
-              borderRadius: 16,
-              blurSigma: 18,
-              platformViewBackdrop: true,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(iconData, size: 18, color: iconColor),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      widget.message,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  if (widget.actionLabel != null) ...[
-                    const SizedBox(width: 10),
-                    CupertinoCrystalPill(
-                      backgroundColor: Colors.white.withValues(alpha: 0.12),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      onTap: () {
-                        widget.onAction?.call();
-                        _dismiss();
-                      },
+            child: Material(
+              // The toast lives in the root overlay, outside any Material
+              // ancestor: without this, text inherits the framework's
+              // yellow-underline "missing Material" default style.
+              type: MaterialType.transparency,
+              child: CupertinoGlassContainer(
+                borderRadius: 16,
+                blurSigma: 18,
+                platformViewBackdrop: true,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(iconData, size: 18, color: iconColor),
+                    const SizedBox(width: 8),
+                    Flexible(
                       child: Text(
-                        widget.actionLabel!,
+                        widget.message,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
+                    if (widget.actionLabel != null) ...[
+                      const SizedBox(width: 10),
+                      CupertinoCrystalPill(
+                        backgroundColor: Colors.white.withValues(alpha: 0.12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        onTap: () {
+                          widget.onAction?.call();
+                          _dismiss();
+                        },
+                        child: Text(
+                          widget.actionLabel!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
