@@ -597,7 +597,8 @@ class RainAlertService {
 
   /// Shows the ongoing Live Update notification with test content (both the
   /// cyan "watching" and blue "imminent" semantic colors can be checked).
-  Future<void> showTestLiveUpdate({required bool imminent}) {
+  /// Returns whether the notification was accepted by the platform.
+  Future<bool> showTestLiveUpdate({required bool imminent}) {
     return _notifier.showLiveUpdate(
       text: imminent
           ? 'Prova: pluja imminent a Prova — arribada ~15 min'

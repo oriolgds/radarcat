@@ -98,6 +98,38 @@ class _RainAlertExperimentScreenState
     }
   }
 
+  /// The test Live Update can only appear when notifications are enabled for
+  /// the app; Android drops the call silently otherwise, so gate on it first.
+  Future<bool> _ensureNotificationsEnabledForTest() async {
+    final enabled = await _notifier.areNotificationsEnabled();
+    if (enabled || !mounted) return enabled;
+    var openSettings = false;
+    await showCupertinoDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: const Text('Notificacions desactivades'),
+        content: const Text(
+          'RadarCAT no té permís de notificacions, així que el Live Update '
+          "no es pot mostrar. Activa'l als ajustos del sistema.",
+        ),
+        actions: [
+          CupertinoDialogAction(
+            child: const Text('Ara no'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            child: const Text('Obre ajustos'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ],
+      ),
+    ).then((v) => openSettings = v ?? false);
+    if (openSettings) await Geolocator.openAppSettings();
+    return false;
+  }
+
   // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
@@ -427,10 +459,18 @@ class _RainAlertExperimentScreenState
                   label: 'Vigilant',
                   icon: CupertinoIcons.eye_fill,
                   onTap: () async {
-                    await RainAlertService.instance.showTestLiveUpdate(
-                      imminent: false,
+                    if (!await _ensureNotificationsEnabledForTest()) return;
+                    final ok = await RainAlertService.instance
+                        .showTestLiveUpdate(imminent: false);
+                    _toast(
+                      ok
+                          ? 'Live Update "vigilant" publicat (cian).'
+                          : 'No s\'ha pogut publicar. Revisa el permís de '
+                                'notificacions.',
+                      variant: ok
+                          ? GlassToastVariant.info
+                          : GlassToastVariant.error,
                     );
-                    _toast('Live Update "vigilant" publicat (cian).');
                   },
                 ),
               ),
@@ -440,10 +480,18 @@ class _RainAlertExperimentScreenState
                   label: 'Imminent',
                   icon: CupertinoIcons.exclamationmark_triangle_fill,
                   onTap: () async {
-                    await RainAlertService.instance.showTestLiveUpdate(
-                      imminent: true,
+                    if (!await _ensureNotificationsEnabledForTest()) return;
+                    final ok = await RainAlertService.instance
+                        .showTestLiveUpdate(imminent: true);
+                    _toast(
+                      ok
+                          ? 'Live Update "imminent" publicat (blau).'
+                          : 'No s\'ha pogut publicar. Revisa el permís de '
+                                'notificacions.',
+                      variant: ok
+                          ? GlassToastVariant.info
+                          : GlassToastVariant.error,
                     );
-                    _toast('Live Update "imminent" publicat (blau).');
                   },
                 ),
               ),

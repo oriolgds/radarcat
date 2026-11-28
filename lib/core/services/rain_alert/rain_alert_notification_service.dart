@@ -6,6 +6,7 @@ library;
 
 import 'dart:ui' show Color;
 
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
@@ -170,8 +171,10 @@ class RainAlertNotificationService {
 
   /// Posts or updates the Android 17 promoted ongoing notification while a
   /// risk window is being watched (plan §4.1). Updated only on cadence
-  /// changes to avoid notification churn.
-  Future<void> showLiveUpdate({
+  /// changes to avoid notification churn. Returns whether the platform
+  /// accepted the notification (false also when notifications are disabled
+  /// for the app — Android drops those silently).
+  Future<bool> showLiveUpdate({
     required String text,
     required bool imminent,
   }) async {
@@ -198,7 +201,18 @@ class RainAlertNotificationService {
         notificationDetails: NotificationDetails(android: details),
         payload: 'rain-live',
       );
-    } catch (_) {}
+      return true;
+    } catch (e, stack) {
+      debugPrint('RainAlert: live update failed: $e');
+      try {
+        FirebaseCrashlytics.instance.recordError(
+          e,
+          stack,
+          reason: 'showLiveUpdate',
+        );
+      } catch (_) {}
+      return false;
+    }
   }
 
   Future<void> cancelLiveUpdate() async {
