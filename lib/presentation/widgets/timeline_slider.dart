@@ -2278,19 +2278,15 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
               const SizedBox(width: 6),
             ],
 
-            // Close button: collapses if expanded, dismisses with smooth exit animation if collapsed
+            // Close button: always dismisses the modal completely (only the
+            // timeline dock remains); collapsing back to the preview is the
+            // chevron's job.
             CupertinoCrystalPill(
               padding: const EdgeInsets.all(6),
               borderRadius: 10,
               backgroundColor: Colors.white.withValues(alpha: 0.08),
               borderColor: Colors.white.withValues(alpha: 0.16),
-              onTap: () {
-                if (t > 0.05) {
-                  _animateToCollapsed();
-                } else {
-                  _dismissSheet();
-                }
-              },
+              onTap: _dismissSheet,
               child: const Icon(
                 CupertinoIcons.xmark,
                 size: 15,

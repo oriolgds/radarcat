@@ -112,12 +112,27 @@ void main() {
 
       await tester.pumpAndSettle();
 
+      // The hero instrument card (readout + intensity meter) pushes the chart
+      // section below the initial build extent; bring it into view first.
+      await tester.scrollUntilVisible(
+        find.text('Temp. / Humitat'),
+        300.0,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       // CupertinoSlidingPillControl options
       expect(find.byType(CupertinoSlidingPillControl<int>), findsOneWidget);
       expect(find.text('Temp. / Humitat'), findsOneWidget);
       expect(find.text('Vent & Ratxa'), findsOneWidget);
 
       // Time range pills: 1D, 1S, 1M, 3M, etc.
+      await tester.scrollUntilVisible(
+        find.text('1S'),
+        -300.0,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('1D'), findsOneWidget);
       expect(find.text('1S'), findsOneWidget);
       expect(find.text('1M'), findsOneWidget);
@@ -127,6 +142,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // In multi-day mode, tabs change from 'Temp. / Humitat' to 'Temperatures'
+      await tester.scrollUntilVisible(
+        find.text('Temperatures'),
+        300.0,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Temperatures'), findsOneWidget);
     });
 
