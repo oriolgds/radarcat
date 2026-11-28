@@ -56,72 +56,62 @@ class LayerControlPanel extends StatelessWidget {
             : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header & drag handle for the sheet
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onVerticalDragEnd: (details) {
-              if ((details.primaryVelocity ?? 0) > 100) {
-                if (onClose != null) {
-                  onClose!();
-                } else {
-                  Navigator.of(context).pop();
-                }
-              }
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!isDocked) ...[
-                  const SizedBox(height: 10),
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.32),
-                        borderRadius: BorderRadius.circular(2.5),
-                      ),
+          // Header & drag handle for the sheet. Drag-to-dismiss is owned by
+          // the modal route's finger-tracking recognizer (enableDrag), so no
+          // local drag recognizer competes for the header gestures.
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!isDocked) ...[
+                const SizedBox(height: 10),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.32),
+                      borderRadius: BorderRadius.circular(2.5),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                ],
-
-                // Minimalist, Clean Apple Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Opcions del mapa',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      // Package-native glass lens button: central specular
-                      // highlight and squishy press physics.
-                      GlassIconButton(
-                        icon: const Icon(
-                          CupertinoIcons.xmark,
-                          size: 15,
-                          color: Colors.white70,
-                        ),
-                        onPressed: onClose ?? () => Navigator.of(context).pop(),
-                        size: 32,
-                        settings: AppGlassTheme.crystalControlInline(),
-                        quality: AppGlassTheme.platformDefaultQuality,
-                        useOwnLayer: false,
-                        semanticLabel: 'Tancar',
-                      ),
-                    ],
-                  ),
                 ),
-                const Divider(height: 1, thickness: 0.6, color: Colors.white12),
+                const SizedBox(height: 4),
               ],
-            ),
+
+              // Minimalist, Clean Apple Header
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Opcions del mapa',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    // Package-native glass lens button: central specular
+                    // highlight and squishy press physics.
+                    GlassIconButton(
+                      icon: const Icon(
+                        CupertinoIcons.xmark,
+                        size: 15,
+                        color: Colors.white70,
+                      ),
+                      onPressed: onClose ?? () => Navigator.of(context).pop(),
+                      size: 32,
+                      settings: AppGlassTheme.crystalControlInline(),
+                      quality: AppGlassTheme.platformDefaultQuality,
+                      useOwnLayer: false,
+                      semanticLabel: 'Tancar',
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, thickness: 0.6, color: Colors.white12),
+            ],
           ),
 
           // Scrollable Options Content (Accelerated for 120 FPS smoothness)
@@ -822,6 +812,15 @@ class _BasemapVisualCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Inline crystal lens (AGENTS.md §3.4): zero backdrop sampling inside the
+    // already-blurred sheet, with real refraction/rim optics. Selected cards
+    // pull the accent into the glass tint.
+    final glassSettings = AppGlassTheme.crystalControlInline().copyWith(
+      glassColor: isSelected
+          ? AppGlassTheme.accentBlue.withValues(alpha: 0.30)
+          : const Color(0x24FFFFFF),
+    );
+
     return RepaintBoundary(
       child: BouncyPressable(
         scaleDown: 0.94,
@@ -830,54 +829,68 @@ class _BasemapVisualCard extends StatelessWidget {
           onTap();
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: AppGlassTheme.controlSpring,
+          curve: AppGlassTheme.spring,
           width: 96,
-          padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-            color: isSelected
-                ? const Color(0xFF007AFF).withValues(alpha: 0.22)
-                : const Color(0x30182436),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isSelected
-                  ? const Color(0xFF60A5FA)
+                  ? AppGlassTheme.accentBlueSoft.withValues(alpha: 0.70)
                   : Colors.white.withValues(alpha: 0.16),
-              width: isSelected ? 1.8 : 0.8,
+              width: isSelected ? 1.2 : 0.8,
             ),
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                      color: AppGlassTheme.accentBlue.withValues(alpha: 0.45),
                       blurRadius: 12,
                       offset: const Offset(0, 2),
                     ),
                   ]
                 : null,
           ),
-          child: Column(
-            children: [
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: previewGradient,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Center(child: Icon(icon, size: 20, color: iconColor)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: AdaptiveGlass(
+              shape: const LiquidRoundedSuperellipse(borderRadius: 16),
+              settings: glassSettings,
+              quality: AppGlassTheme.platformDefaultQuality,
+              useOwnLayer: false,
+              allowElevation: true,
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: previewGradient,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Center(
+                          child: Icon(icon, size: 20, color: iconColor),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected ? Colors.white : Colors.white70,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? Colors.white : Colors.white70,
-                ),
-              ),
-              const SizedBox(height: 2),
-            ],
+            ),
           ),
         ),
       ),
@@ -902,115 +915,143 @@ class _LayerActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
+    // Inline crystal gem for the icon well: no backdrop sampling inside the
+    // already-blurred sheet; active tiles pull the accent into the glass.
+    final gemSettings = AppGlassTheme.crystalControlInline().copyWith(
+      glassColor: isActive
+          ? AppGlassTheme.accentBlue.withValues(alpha: 0.35)
+          : const Color(0x24FFFFFF),
+    );
+    final checkSettings = AppGlassTheme.crystalControlInline().copyWith(
+      glassColor: isActive
+          ? AppGlassTheme.accentBlue.withValues(alpha: 0.55)
+          : const Color(0x1FFFFFFF),
+    );
+
+    return BouncyPressable(
+      scaleDown: 0.97,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            // Crystal icon gem
+            AnimatedContainer(
+              duration: AppGlassTheme.controlSpring,
+              curve: AppGlassTheme.spring,
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
                   color: isActive
-                      ? const Color(0xFF007AFF).withValues(alpha: 0.30)
-                      : const Color(0x30182436),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isActive
-                        ? const Color(0xFF60A5FA).withValues(alpha: 0.7)
-                        : Colors.white.withValues(alpha: 0.14),
-                    width: 0.8,
-                  ),
-                  boxShadow: isActive
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFF007AFF)
-                                .withValues(alpha: 0.35),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+                      ? AppGlassTheme.accentBlueSoft.withValues(alpha: 0.70)
+                      : Colors.white.withValues(alpha: 0.14),
+                  width: 0.8,
+                ),
+                boxShadow: isActive
+                    ? [
+                        BoxShadow(
+                          color: AppGlassTheme.accentBlue.withValues(
+                            alpha: 0.35,
                           ),
-                        ]
-                      : null,
-                ),
-                child: Center(
-                  child: Icon(
-                    icon,
-                    size: 18,
-                    color: isActive ? const Color(0xFF60A5FA) : Colors.white60,
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: AdaptiveGlass(
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 10),
+                  settings: gemSettings,
+                  quality: AppGlassTheme.platformDefaultQuality,
+                  useOwnLayer: false,
+                  allowElevation: true,
+                  child: Center(
+                    child: Icon(
+                      icon,
+                      size: 18,
+                      color: isActive
+                          ? AppGlassTheme.accentBlueSoft
+                          : Colors.white60,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: isActive
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: isActive
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.8),
-                        letterSpacing: -0.2,
-                      ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                      color: isActive
+                          ? Colors.white
+                          : Colors.white.withValues(alpha: 0.8),
+                      letterSpacing: -0.2,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Colors.white38,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 11.5, color: Colors.white38),
+                  ),
+                ],
               ),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+            ),
+            // Liquid check lens
+            AnimatedContainer(
+              duration: AppGlassTheme.controlSpring,
+              curve: AppGlassTheme.spring,
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
                   color: isActive
-                      ? const Color(0xFF007AFF)
-                      : Colors.white.withValues(alpha: 0.08),
-                  border: Border.all(
-                    color: isActive
-                        ? const Color(0xFF60A5FA)
-                        : Colors.white.withValues(alpha: 0.15),
-                    width: 0.8,
-                  ),
-                  boxShadow: isActive
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFF007AFF)
-                                .withValues(alpha: 0.45),
-                            blurRadius: 8,
-                            offset: const Offset(0, 1),
-                          ),
-                        ]
-                      : null,
+                      ? AppGlassTheme.accentBlueSoft
+                      : Colors.white.withValues(alpha: 0.15),
+                  width: 0.8,
                 ),
-                child: Center(
-                  child: Icon(
-                    CupertinoIcons.checkmark,
-                    size: 13,
-                    color: isActive ? Colors.white : Colors.transparent,
+                boxShadow: isActive
+                    ? [
+                        BoxShadow(
+                          color: AppGlassTheme.accentBlue.withValues(
+                            alpha: 0.45,
+                          ),
+                          blurRadius: 8,
+                          offset: const Offset(0, 1),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: ClipOval(
+                child: AdaptiveGlass(
+                  shape: const LiquidOval(),
+                  settings: checkSettings,
+                  quality: AppGlassTheme.platformDefaultQuality,
+                  useOwnLayer: false,
+                  allowElevation: true,
+                  child: Center(
+                    child: Icon(
+                      CupertinoIcons.checkmark,
+                      size: 13,
+                      color: isActive ? Colors.white : Colors.transparent,
+                    ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

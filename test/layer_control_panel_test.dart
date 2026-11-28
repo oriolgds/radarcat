@@ -67,11 +67,9 @@ void main() {
     expect(closed, isTrue);
   });
 
-  testWidgets('LayerControlPanel header vertical drag-down triggers dismiss', (
+  testWidgets('drag-down on the modal sheet tracks the finger and dismisses', (
     tester,
   ) async {
-    bool closed = false;
-
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -80,19 +78,136 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          home: Scaffold(body: LayerControlPanel(onClose: () => closed = true)),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      useSafeArea: true,
+                      builder: (context) {
+                        // Mirrors radar_screen._showLayerOptions: the sheet
+                        // content is wrapped in an opaque semantics node, so a
+                        // full-screen tap catcher behind the sheet is what
+                        // makes taps outside the panel card dismiss it.
+                        return Stack(
+                          children: [
+                            Positioned.fill(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => Navigator.of(context).pop(),
+                                child: const SizedBox.expand(),
+                              ),
+                            ),
+                            DraggableScrollableSheet(
+                              initialChildSize: 0.78,
+                              minChildSize: 0.35,
+                              maxChildSize: 0.90,
+                              builder: (context, scrollController) {
+                                return LayerControlPanel(
+                                  scrollController: scrollController,
+                                  onClose: () => Navigator.of(context).pop(),
+                                );
+                              },
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
 
     await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Opcions del mapa'), findsOneWidget);
 
-    // Drag down on the header
-    final headerFinder = find.text('Opcions del mapa');
-    await tester.fling(headerFinder, const Offset(0, 400), 1000);
+    // Drag down on the header: the modal route's finger-tracking recognizer
+    // translates the sheet with the drag and dismisses past the threshold.
+    await tester.drag(find.text('Opcions del mapa'), const Offset(0, 400));
     await tester.pumpAndSettle();
 
-    expect(closed, isTrue);
+    expect(find.text('Opcions del mapa'), findsNothing);
+  });
+
+  testWidgets('tapping outside the modal sheet dismisses it', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          timelineProvider.overrideWith(
+            (ref) => TimelineNotifier(ref, autoPoll: false),
+          ),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      useSafeArea: true,
+                      builder: (context) {
+                        // Mirrors radar_screen._showLayerOptions: the sheet
+                        // content is wrapped in an opaque semantics node, so a
+                        // full-screen tap catcher behind the sheet is what
+                        // makes taps outside the panel card dismiss it.
+                        return Stack(
+                          children: [
+                            Positioned.fill(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => Navigator.of(context).pop(),
+                                child: const SizedBox.expand(),
+                              ),
+                            ),
+                            DraggableScrollableSheet(
+                              initialChildSize: 0.78,
+                              minChildSize: 0.35,
+                              maxChildSize: 0.90,
+                              builder: (context, scrollController) {
+                                return LayerControlPanel(
+                                  scrollController: scrollController,
+                                  onClose: () => Navigator.of(context).pop(),
+                                );
+                              },
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Opcions del mapa'), findsOneWidget);
+
+    // Tap above the sheet card, in the empty region over the map
+    await tester.tapAt(const Offset(200, 30));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Opcions del mapa'), findsNothing);
   });
 
   testWidgets(

@@ -79,27 +79,46 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
     // Modal Rule (contextual budgeting): while the glass sheet is open we
     // flag it so overlay chrome (legend) stops its own backdrop sampling,
     // focusing GPU power on the modal's refraction.
+    //
+    // enableDrag (default true): dragging the sheet chrome follows the
+    // finger position and dismisses past the threshold, instead of a
+    // fixed-speed slide-down.
     setState(() => _isLayerPanelOpen = true);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
-      enableDrag: false,
       useSafeArea: true,
       builder: (context) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.78,
-          minChildSize: 0.35,
-          maxChildSize: 0.90,
-          snap: true,
-          snapSizes: const [0.78],
-          builder: (context, scrollController) {
-            return LayerControlPanel(
-              scrollController: scrollController,
-              onClose: () => Navigator.of(context).pop(),
-            );
-          },
+        // Tap-outside catcher: Flutter wraps the sheet content in an opaque
+        // semantics node (and isScrollControlled gives it full-height tight
+        // constraints), so the route's ModalBarrier never receives taps over
+        // the sheet area. This catcher sits BEHIND the DraggableScrollableSheet
+        // and dismisses when a tap lands outside the panel card.
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(context).pop(),
+                child: const SizedBox.expand(),
+              ),
+            ),
+            DraggableScrollableSheet(
+              initialChildSize: 0.78,
+              minChildSize: 0.35,
+              maxChildSize: 0.90,
+              snap: true,
+              snapSizes: const [0.78],
+              builder: (context, scrollController) {
+                return LayerControlPanel(
+                  scrollController: scrollController,
+                  onClose: () => Navigator.of(context).pop(),
+                );
+              },
+            ),
+          ],
         );
       },
     ).whenComplete(() {
@@ -449,6 +468,20 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
                           constraints: const BoxConstraints(maxWidth: 420),
                           child: SearchBarWidget(mapController: _mapController),
                         ),
+                      ),
+                    ),
+                  ),
+
+                // Scrim behind the docked layer panel: tapping outside
+                // dismisses it (matching the portrait modal's barrier).
+                if (_isLayerPanelOpen)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () =>
+                          setState(() => _isLayerPanelOpen = false),
+                      child: ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.45),
                       ),
                     ),
                   ),
