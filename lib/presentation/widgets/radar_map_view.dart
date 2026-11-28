@@ -92,10 +92,7 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
                 behavior: SnackBarBehavior.floating,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(
-                    color: Colors.white24,
-                    width: 0.8,
-                  ),
+                  side: const BorderSide(color: Colors.white24, width: 0.8),
                 ),
               ),
             );
@@ -384,7 +381,8 @@ class _XemaStationsLayerWidget extends ConsumerWidget {
   Color _getTemperatureColor(double temp) {
     if (temp <= 0) return const Color(0xFF6C5CE7); // Below 0°C: Violet/Purple
     if (temp < 10) return const Color(0xFF0984E3); // Cold: Crisp Blue
-    if (temp < 18) return const Color(0xFF00B894); // Mild/Pleasant: Emerald Green
+    if (temp < 18)
+      return const Color(0xFF00B894); // Mild/Pleasant: Emerald Green
     if (temp < 25) return const Color(0xFFFFA502); // Warm: Amber/Gold
     return const Color(0xFFFF4757); // Hot: Coral Red
   }
@@ -671,10 +669,7 @@ class _LiquidCrystalMapPin extends StatefulWidget {
   final String name;
   final bool isFavorite;
 
-  const _LiquidCrystalMapPin({
-    required this.name,
-    this.isFavorite = false,
-  });
+  const _LiquidCrystalMapPin({required this.name, this.isFavorite = false});
 
   @override
   State<_LiquidCrystalMapPin> createState() => _LiquidCrystalMapPinState();
@@ -710,10 +705,12 @@ class _LiquidCrystalMapPinState extends State<_LiquidCrystalMapPin>
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor =
-        widget.isFavorite ? const Color(0xFFF5A623) : const Color(0xFF007AFF);
-    final secondaryColor =
-        widget.isFavorite ? const Color(0xFFE65100) : const Color(0xFF0051B3);
+    final primaryColor = widget.isFavorite
+        ? const Color(0xFFF5A623)
+        : const Color(0xFF007AFF);
+    final secondaryColor = widget.isFavorite
+        ? const Color(0xFFE65100)
+        : const Color(0xFF0051B3);
 
     return SizedBox(
       width: 44,
@@ -763,10 +760,7 @@ class _LiquidCrystalMapPinState extends State<_LiquidCrystalMapPin>
                 shape: BoxShape.circle,
                 color: Colors.black.withValues(alpha: 0.45),
                 boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black38,
-                    blurRadius: 4,
-                  ),
+                  BoxShadow(color: Colors.black38, blurRadius: 4),
                 ],
               ),
             ),
@@ -950,12 +944,8 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
     final currentIndex = ref.watch(
       timelineProvider.select((s) => s.currentIndex),
     );
-    final isPlaying = ref.watch(
-      timelineProvider.select((s) => s.isPlaying),
-    );
-    final frames = ref.watch(
-      timelineProvider.select((s) => s.frames),
-    );
+    final isPlaying = ref.watch(timelineProvider.select((s) => s.isPlaying));
+    final frames = ref.watch(timelineProvider.select((s) => s.frames));
 
     if (currentFrame == null) return const SizedBox.shrink();
 
@@ -973,8 +963,9 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
         _slotBTemplate = _getFrameTemplate(frames[nextIdx], radarMode);
       }
     } else {
-      final currentActiveTemplate =
-          _activeSlotIsB ? _slotBTemplate : _slotATemplate;
+      final currentActiveTemplate = _activeSlotIsB
+          ? _slotBTemplate
+          : _slotATemplate;
 
       if (targetTemplate != currentActiveTemplate) {
         final stepDelta = (_lastFrameIndex - currentIndex).abs();
@@ -1196,12 +1187,8 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
     final currentIndex = ref.watch(
       timelineProvider.select((s) => s.currentIndex),
     );
-    final isPlaying = ref.watch(
-      timelineProvider.select((s) => s.isPlaying),
-    );
-    final frames = ref.watch(
-      timelineProvider.select((s) => s.frames),
-    );
+    final isPlaying = ref.watch(timelineProvider.select((s) => s.isPlaying));
+    final frames = ref.watch(timelineProvider.select((s) => s.frames));
 
     if (currentFrame == null || frames.isEmpty) {
       return const SizedBox.shrink();
@@ -1222,16 +1209,18 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
       );
       _slotBIsoTime = nextIso ?? targetIsoTime;
     } else {
-      final currentActiveIsoTime =
-          _activeSlotIsB ? _slotBIsoTime : _slotAIsoTime;
+      final currentActiveIsoTime = _activeSlotIsB
+          ? _slotBIsoTime
+          : _slotAIsoTime;
 
       if (targetIsoTime != currentActiveIsoTime) {
         final stepDelta = (_lastFrameIndex - currentIndex).abs();
         _lastFrameIndex = currentIndex;
 
         if (isPlaying) {
-          _fadeController.duration =
-              const Duration(milliseconds: AppConstants.animationSpeedMs);
+          _fadeController.duration = const Duration(
+            milliseconds: AppConstants.animationSpeedMs,
+          );
         } else if (stepDelta <= 1) {
           _fadeController.duration = const Duration(milliseconds: 80);
         } else {
@@ -1336,12 +1325,7 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
             );
           }
 
-          return Stack(
-            children: [
-              bottomWidget,
-              topWidget,
-            ],
-          );
+          return Stack(children: [bottomWidget, topWidget]);
         },
       ),
     );

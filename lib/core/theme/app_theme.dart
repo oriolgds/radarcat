@@ -22,10 +22,7 @@ class AppTheme {
   static const LinearGradient liquidGlassBorderGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [
-      Color(0x66FFFFFF),
-      Color(0x14FFFFFF),
-    ],
+    colors: [Color(0x66FFFFFF), Color(0x14FFFFFF)],
   );
 
   static ThemeData get darkTheme {

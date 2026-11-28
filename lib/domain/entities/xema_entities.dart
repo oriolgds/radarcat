@@ -63,21 +63,26 @@ class XemaStation {
     return XemaStation(
       code: (json['codi'] ?? json['code'] ?? '').toString(),
       name: (json['nom'] ?? json['name'] ?? '').toString(),
-      lat: (coords['latitud'] as num?)?.toDouble() ??
+      lat:
+          (coords['latitud'] as num?)?.toDouble() ??
           (json['lat'] as num?)?.toDouble() ??
           0.0,
-      lon: (coords['longitud'] as num?)?.toDouble() ??
+      lon:
+          (coords['longitud'] as num?)?.toDouble() ??
           (json['lon'] as num?)?.toDouble() ??
           0.0,
-      altitude: (json['altitud'] as num?)?.toDouble() ??
+      altitude:
+          (json['altitud'] as num?)?.toDouble() ??
           (json['altitude'] as num?)?.toDouble() ??
           0.0,
       municipality: (mun['nom'] ?? json['municipality'] ?? '').toString(),
       comarca: (com['nom'] ?? json['comarca'] ?? '').toString(),
       status: (json['estat'] ?? json['status'] ?? 'Operativa').toString(),
-      currentTemperature: (json['currentTemperature'] as num?)?.toDouble() ??
+      currentTemperature:
+          (json['currentTemperature'] as num?)?.toDouble() ??
           (json['temperatura'] as num?)?.toDouble(),
-      currentPrecipitation: (json['currentPrecipitation'] as num?)?.toDouble() ??
+      currentPrecipitation:
+          (json['currentPrecipitation'] as num?)?.toDouble() ??
           (json['precipitacio'] as num?)?.toDouble(),
     );
   }

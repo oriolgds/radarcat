@@ -19,8 +19,8 @@ import '../widgets/apple_weather_components.dart';
 import '../widgets/cupertino_glass.dart';
 
 // ─── Semantic Apple Weather Color Tokens ──────────────────────────────────────
-const _kAppleBlue   = Color(0xFF007AFF);
-const _kAppleSky    = Color(0xFF38BDF8);
+const _kAppleBlue = Color(0xFF007AFF);
+const _kAppleSky = Color(0xFF38BDF8);
 const _kAppleYellow = Color(0xFFFFCC00);
 
 /// Authentic Apple Liquid Glass Prediction Screen for RadarCAT.
@@ -121,7 +121,8 @@ class _MunicipalForecastScreenState
   }
 
   void _resolveMunicipality() {
-    if (widget.municipalityCode != null && widget.municipalityCode!.isNotEmpty) {
+    if (widget.municipalityCode != null &&
+        widget.municipalityCode!.isNotEmpty) {
       _activeCode = widget.municipalityCode!;
       final found = MeteocatMunicipalitiesStaticData.findByCode(_activeCode);
       _displayName = widget.municipalityName ?? found?.name ?? _activeCode;
@@ -216,64 +217,60 @@ class _MunicipalForecastScreenState
         resizeToAvoidBottomInset: false,
         backgroundColor: Colors.transparent,
         body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF0F1826),
-              Color(0xFF0A101A),
-              Color(0xFF060B12),
-            ],
-            stops: [0.0, 0.45, 1.0],
-          ),
-        ),
-        child: Stack(
-          children: [
-            // ── Main scroll content ─────────────────────────────────────────
-            SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  // Top Apple Liquid Navigation Bar
-                  _buildTopNavigationBar(isFavorited),
-
-                  // Forecast View Content
-                  Expanded(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 240),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      child: _selectedTab == 0
-                          ? _buildMunicipalTab()
-                          : _buildCatalunyaGeneralTab(),
-                    ),
-                  ),
-                ],
-              ),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF0F1826), Color(0xFF0A101A), Color(0xFF060B12)],
+              stops: [0.0, 0.45, 1.0],
             ),
+          ),
+          child: Stack(
+            children: [
+              // ── Main scroll content ─────────────────────────────────────────
+              SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    // Top Apple Liquid Navigation Bar
+                    _buildTopNavigationBar(isFavorited),
 
-            // ── Floating Bottom Mode Switcher Capsule ───────────────────────
-            Positioned(
-              bottom: MediaQuery.of(context).padding.bottom + 14,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: ApplePredictionBottomModeSwitcher(
-                  onTapRadar: () => Navigator.of(context).maybePop(),
-                  onTapPrediction: () {
-                    // Toggle between municipal & Catalunya general if already on prediction
-                    setState(() {
-                      _selectedTab = _selectedTab == 0 ? 1 : 0;
-                    });
-                  },
+                    // Forecast View Content
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 240),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: _selectedTab == 0
+                            ? _buildMunicipalTab()
+                            : _buildCatalunyaGeneralTab(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
+
+              // ── Floating Bottom Mode Switcher Capsule ───────────────────────
+              Positioned(
+                bottom: MediaQuery.of(context).padding.bottom + 14,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: ApplePredictionBottomModeSwitcher(
+                    onTapRadar: () => Navigator.of(context).maybePop(),
+                    onTapPrediction: () {
+                      // Toggle between municipal & Catalunya general if already on prediction
+                      setState(() {
+                        _selectedTab = _selectedTab == 0 ? 1 : 0;
+                      });
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -325,7 +322,9 @@ class _MunicipalForecastScreenState
           // Favorite Star Toggle
           CupertinoGlassIconButton(
             icon: isFavorited ? CupertinoIcons.star_fill : CupertinoIcons.star,
-            tooltip: isFavorited ? 'Eliminar dels preferits' : 'Desar als preferits',
+            tooltip: isFavorited
+                ? 'Eliminar dels preferits'
+                : 'Desar als preferits',
             size: 40,
             iconSize: 18,
             isActive: isFavorited,
@@ -402,10 +401,7 @@ class _MunicipalForecastScreenState
         child: _buildMunicipalContent(forecast, activeAlerts),
       ),
       loading: () => const Center(
-        child: CupertinoActivityIndicator(
-          color: _kAppleBlue,
-          radius: 14,
-        ),
+        child: CupertinoActivityIndicator(color: _kAppleBlue, radius: 14),
       ),
       error: (err, _) => _buildErrorCard(
         title: 'No s\'ha pogut carregar la predicció',
@@ -419,13 +415,14 @@ class _MunicipalForecastScreenState
     List<SmpAlert> activeAlerts,
   ) {
     final currentHour = forecast.currentHourForecast;
-    final todayDaily =
-        forecast.daily.isNotEmpty ? forecast.daily.first : null;
+    final todayDaily = forecast.daily.isNotEmpty ? forecast.daily.first : null;
 
-    final currentTemp = currentHour?.temperature ??
+    final currentTemp =
+        currentHour?.temperature ??
         (todayDaily != null ? todayDaily.maxTemp.toDouble() : 20.0);
 
-    final condition = currentHour?.skyCondition ??
+    final condition =
+        currentHour?.skyCondition ??
         (todayDaily != null
             ? WeatherSymbolHelper.getConditionDescription(todayDaily.skyIconUrl)
             : 'Previsió oficial Meteocat');
@@ -481,10 +478,7 @@ class _MunicipalForecastScreenState
 
         // 4. 7-Day Outlook Card with continuous temperature range bar
         if (forecast.daily.isNotEmpty) ...[
-          Apple7DayOutlookCard(
-            daily: forecast.daily,
-            currentTemp: currentTemp,
-          ),
+          Apple7DayOutlookCard(daily: forecast.daily, currentTemp: currentTemp),
           const SizedBox(height: 14),
         ],
 
@@ -493,18 +487,19 @@ class _MunicipalForecastScreenState
           currentTemp: currentTemp,
           windSpeedKmh: windSpeed,
           windDirectionDegrees: currentHour?.windDirectionDegrees,
-          precipitationMm: currentHour?.precipitationMm ??
-              (todayDaily?.precipProbability != null && todayDaily!.precipProbability > 0 ? 0.5 : 0.0),
+          precipitationMm:
+              currentHour?.precipitationMm ??
+              (todayDaily?.precipProbability != null &&
+                      todayDaily!.precipProbability > 0
+                  ? 0.5
+                  : 0.0),
           precipProbability: todayDaily?.precipProbability,
           humidity: null, // live humidity will be displayed in XEMA card
         ),
         const SizedBox(height: 14),
 
         // 6. Nearest Live XEMA Automatic Weather Station Card
-        AppleLiveXemaStationCard(
-          lat: _activeLat,
-          lon: _activeLon,
-        ),
+        AppleLiveXemaStationCard(lat: _activeLat, lon: _activeLon),
       ],
     );
   }
@@ -566,10 +561,7 @@ class _MunicipalForecastScreenState
         );
       },
       loading: () => const Center(
-        child: CupertinoActivityIndicator(
-          color: _kAppleBlue,
-          radius: 14,
-        ),
+        child: CupertinoActivityIndicator(color: _kAppleBlue, radius: 14),
       ),
       error: (err, _) => _buildErrorCard(
         title: 'Error en carregar la predicció general',
@@ -584,7 +576,9 @@ class _MunicipalForecastScreenState
 
     for (var i = 0; i < forecasts.length && i < 3; i++) {
       final f = forecasts[i];
-      final dayName = i < labels.length ? labels[i] : DateFormat('dd/MM').format(f.date);
+      final dayName = i < labels.length
+          ? labels[i]
+          : DateFormat('dd/MM').format(f.date);
       options.add(
         CupertinoPillOption<int>(
           value: i,
@@ -604,7 +598,10 @@ class _MunicipalForecastScreenState
     );
   }
 
-  Widget _buildCataloniaSymbolsMapCard(GeneralForecast forecast, int periodIdx) {
+  Widget _buildCataloniaSymbolsMapCard(
+    GeneralForecast forecast,
+    int periodIdx,
+  ) {
     final isMati = periodIdx == 0;
     final periodData = isMati ? forecast.morning : forecast.afternoon;
     final skyMarkers = periodData.sky;
@@ -729,17 +726,11 @@ class _MunicipalForecastScreenState
                                 width: 0.8,
                               ),
                               boxShadow: const [
-                                BoxShadow(
-                                  color: Colors.black45,
-                                  blurRadius: 6,
-                                ),
+                                BoxShadow(color: Colors.black45, blurRadius: 6),
                               ],
                             ),
                             child: Center(
-                              child: AppleWeatherIcon(
-                                code: pt.code,
-                                size: 20,
-                              ),
+                              child: AppleWeatherIcon(code: pt.code, size: 20),
                             ),
                           ),
                         ),
@@ -753,8 +744,6 @@ class _MunicipalForecastScreenState
       ),
     );
   }
-
-
 
   Widget _buildVariablesCards(GeneralForecastVariables vars) {
     final sections = [
@@ -898,7 +887,10 @@ class _MunicipalForecastScreenState
                   }
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: _kAppleBlue.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(12),
@@ -957,7 +949,10 @@ class _MunicipalForecastScreenState
             BouncyPressable(
               onTap: onRetry,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 11),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 11,
+                ),
                 decoration: BoxDecoration(
                   color: _kAppleBlue,
                   borderRadius: BorderRadius.circular(14),

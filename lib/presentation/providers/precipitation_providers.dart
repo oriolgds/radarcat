@@ -67,7 +67,7 @@ class PointPrecipitationNotifier
   final Ref _ref;
 
   PointPrecipitationNotifier(this._ref)
-      : super(const PointPrecipitationState());
+    : super(const PointPrecipitationState());
 
   Future<void> calculateForPoint(LatLng point, {String? locationName}) async {
     // 1. Validate if coordinate is inside Catalonia territory
@@ -179,14 +179,20 @@ class PointPrecipitationNotifier
     }
   }
 
-  List<PrecipPointSeries> _buildSeriesFromStationDetails(XemaStationDetails details) {
+  List<PrecipPointSeries> _buildSeriesFromStationDetails(
+    XemaStationDetails details,
+  ) {
     final series = <PrecipPointSeries>[];
     final precipList = details.precipitationSeries;
 
     if (precipList.isNotEmpty) {
       // Half-hourly data throughout the day
       var cumulative = 0.0;
-      final baseDate = DateTime(details.date.year, details.date.month, details.date.day);
+      final baseDate = DateTime(
+        details.date.year,
+        details.date.month,
+        details.date.day,
+      );
       for (var i = 0; i < precipList.length; i++) {
         cumulative += precipList[i];
         final time = baseDate.add(Duration(minutes: i * 30));
@@ -197,7 +203,9 @@ class PointPrecipitationNotifier
       for (var i = 0; i < details.periods.length; i++) {
         final p = details.periods[i];
         cumulative += p.precipitationMm;
-        final time = DateTime.now().subtract(Duration(minutes: (details.periods.length - 1 - i) * 30));
+        final time = DateTime.now().subtract(
+          Duration(minutes: (details.periods.length - 1 - i) * 30),
+        );
         series.add(PrecipPointSeries(time: time, cumulativeMm: cumulative));
       }
     }

@@ -77,8 +77,9 @@ class _BouncyPressableState extends State<BouncyPressable>
 
   void _onTapDown(TapDownDetails details) {
     _tapped = false;
-    if (widget.onTap != null || widget.onLongPress != null)
+    if (widget.onTap != null || widget.onLongPress != null) {
       _controller.forward();
+    }
   }
 
   void _onTapUp(TapUpDetails details) {
@@ -1239,8 +1240,9 @@ class LiquidCrystalSliderTrackShape extends RoundedRectSliderTrackShape {
     bool isEnabled = false,
     double additionalActiveTrackHeight = 0,
   }) {
-    if (sliderTheme.trackHeight == null || sliderTheme.trackHeight! <= 0)
+    if (sliderTheme.trackHeight == null || sliderTheme.trackHeight! <= 0) {
       return;
+    }
 
     final Rect trackRect = getPreferredRect(
       parentBox: parentBox,

@@ -57,10 +57,12 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
     }
 
     // Automatically calculate live precipitation analysis for the searched city
-    ref.read(pointPrecipitationProvider.notifier).calculateForPoint(
-      LatLng(location.lat, location.lon),
-      locationName: location.shortName,
-    );
+    ref
+        .read(pointPrecipitationProvider.notifier)
+        .calculateForPoint(
+          LatLng(location.lat, location.lon),
+          locationName: location.shortName,
+        );
   }
 
   @override
@@ -81,7 +83,11 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
           child: Row(
             children: [
               const SizedBox(width: 14),
-              const Icon(CupertinoIcons.search, color: Colors.white70, size: 20),
+              const Icon(
+                CupertinoIcons.search,
+                color: Colors.white70,
+                size: 20,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(

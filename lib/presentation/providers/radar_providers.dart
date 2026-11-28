@@ -277,7 +277,8 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
 
     final isSatEnabled = _ref.read(layerSettingsProvider).satelliteEnabled;
     final satNotifier = _ref.read(satellitePreloadProvider.notifier);
-    final isSatReady = !isSatEnabled || satNotifier.isCurrentViewportPreloaded();
+    final isSatReady =
+        !isSatEnabled || satNotifier.isCurrentViewportPreloaded();
     final isRadarReady = !state.isPreloading && state.isAllPreloaded;
 
     // If preloading is still in progress or not all preloaded for radar or satellite, wait for completion
@@ -319,7 +320,8 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     if (!_playWhenReady) return;
     final isSatEnabled = _ref.read(layerSettingsProvider).satelliteEnabled;
     final satNotifier = _ref.read(satellitePreloadProvider.notifier);
-    final isSatReady = !isSatEnabled || satNotifier.isCurrentViewportPreloaded();
+    final isSatReady =
+        !isSatEnabled || satNotifier.isCurrentViewportPreloaded();
     final isRadarReady = !state.isPreloading && state.isAllPreloaded;
 
     if (isRadarReady && isSatReady) {

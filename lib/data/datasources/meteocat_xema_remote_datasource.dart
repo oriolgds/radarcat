@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
+
 import '../../domain/entities/xema_entities.dart';
 import 'xema_stations_static_data.dart';
 
@@ -10,7 +12,8 @@ class MeteocatXemaRemoteDataSource {
   final Dio _dio;
 
   static const String xemaMapUrl = 'https://meteo.cat/observacions/xema';
-  static const String xemaDadesUrl = 'https://meteo.cat/observacions/xema/dades';
+  static const String xemaDadesUrl =
+      'https://meteo.cat/observacions/xema/dades';
 
   // In-memory cache for all stations
   List<XemaStation>? _cachedStations;
@@ -19,25 +22,28 @@ class MeteocatXemaRemoteDataSource {
   static const Duration _cacheTtl = Duration(minutes: 15);
 
   // In-memory cache for station details by station code
-  final Map<String, ({XemaStationDetails details, DateTime fetchedAt})> _detailsCache = {};
+  final Map<String, ({XemaStationDetails details, DateTime fetchedAt})>
+  _detailsCache = {};
 
   MeteocatXemaRemoteDataSource({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 8),
-                receiveTimeout: const Duration(seconds: 8),
-                headers: {
-                  'User-Agent':
-                      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
-                  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                  'Accept-Language': 'ca,es,en;q=0.9',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 8),
+              receiveTimeout: const Duration(seconds: 8),
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Accept-Language': 'ca,es,en;q=0.9',
+              },
+            ),
+          );
 
   /// Returns all 189 XEMA stations with metadata, optionally refreshed from Meteocat.
-  Future<List<XemaStation>> fetchAllStations({bool forceRefresh = false}) async {
+  Future<List<XemaStation>> fetchAllStations({
+    bool forceRefresh = false,
+  }) async {
     if (!forceRefresh &&
         _cachedStations != null &&
         _stationsCacheTime != null &&
@@ -77,7 +83,8 @@ class MeteocatXemaRemoteDataSource {
   static ({
     List<XemaStation> stations,
     Map<String, Map<String, dynamic>> latestObservations,
-  }) parseStationsFromHtml(String html) {
+  })
+  parseStationsFromHtml(String html) {
     final stations = <XemaStation>[];
     final latestObs = <String, Map<String, dynamic>>{};
 
@@ -89,7 +96,8 @@ class MeteocatXemaRemoteDataSource {
       );
       final metaMatch = metaRegex.firstMatch(html);
       if (metaMatch != null) {
-        final metaJson = jsonDecode(metaMatch.group(1)!) as Map<String, dynamic>;
+        final metaJson =
+            jsonDecode(metaMatch.group(1)!) as Map<String, dynamic>;
         for (final entry in metaJson.entries) {
           final val = entry.value as Map<String, dynamic>;
           stations.add(XemaStation.fromJson(val));
@@ -103,11 +111,13 @@ class MeteocatXemaRemoteDataSource {
       );
       final dadesMatch = dadesRegex.firstMatch(html);
       if (dadesMatch != null) {
-        final dadesJson = jsonDecode(dadesMatch.group(1)!) as Map<String, dynamic>;
+        final dadesJson =
+            jsonDecode(dadesMatch.group(1)!) as Map<String, dynamic>;
         final timestamps = dadesJson.keys.toList()..sort();
         if (timestamps.isNotEmpty) {
           final latestTs = timestamps.last;
-          final stationsData = dadesJson[latestTs] as Map<String, dynamic>? ?? {};
+          final stationsData =
+              dadesJson[latestTs] as Map<String, dynamic>? ?? {};
           for (final entry in stationsData.entries) {
             if (entry.value is Map<String, dynamic>) {
               latestObs[entry.key] = entry.value as Map<String, dynamic>;
@@ -140,10 +150,12 @@ class MeteocatXemaRemoteDataSource {
     DateTime? date,
     bool forceRefresh = false,
   }) async {
-    final cacheKey = '$stationCode-${date?.toIso8601String().substring(0, 10) ?? 'today'}';
+    final cacheKey =
+        '$stationCode-${date?.toIso8601String().substring(0, 10) ?? 'today'}';
     if (!forceRefresh && _detailsCache.containsKey(cacheKey)) {
       final cached = _detailsCache[cacheKey]!;
-      if (DateTime.now().difference(cached.fetchedAt) < const Duration(minutes: 5)) {
+      if (DateTime.now().difference(cached.fetchedAt) <
+          const Duration(minutes: 5)) {
         return cached.details;
       }
     }
@@ -162,14 +174,17 @@ class MeteocatXemaRemoteDataSource {
     );
 
     if (response.statusCode != 200 || response.data == null) {
-      throw Exception('No s\'han pogut descarregar les dades de l\'estació $stationCode.');
+      throw Exception(
+        'No s\'han pogut descarregar les dades de l\'estació $stationCode.',
+      );
     }
 
     // Resolve station metadata (fallback to static list if needed)
     final allStations = _cachedStations ?? XemaStationsStaticData.stations;
     final station = allStations.firstWhere(
       (s) => s.code == stationCode,
-      orElse: () => XemaStation(code: stationCode, name: stationCode, lat: 0, lon: 0),
+      orElse: () =>
+          XemaStation(code: stationCode, name: stationCode, lat: 0, lon: 0),
     );
 
     final details = parseStationDetailsFromHtml(
@@ -199,7 +214,8 @@ class MeteocatXemaRemoteDataSource {
 
     // Extract station name if available from HTML title
     var updatedStation = station;
-    final titleMatch = RegExp(r'<title>(.*?) \| Meteocat</title>').firstMatch(html);
+    final titleMatch = RegExp(r'<title>(.*?) \| Meteocat</title>')
+        .firstMatch(html);
     if (titleMatch != null) {
       var rawTitle = titleMatch.group(1)!;
       rawTitle = rawTitle
@@ -250,7 +266,10 @@ class MeteocatXemaRemoteDataSource {
     double? avgPressure;
 
     // Iterate through table rows
-    final rowRegex = RegExp(r'<tr[^>]*>\s*<th[^>]*>(.*?)</th>(.*?)</tr>', dotAll: true);
+    final rowRegex = RegExp(
+      r'<tr[^>]*>\s*<th[^>]*>(.*?)</th>(.*?)</tr>',
+      dotAll: true,
+    );
     for (final match in rowRegex.allMatches(html)) {
       final rawKey = match.group(1)!.replaceAll(RegExp(r'<.*?>'), '').trim();
       final tdBlock = match.group(2)!;
@@ -314,7 +333,8 @@ class MeteocatXemaRemoteDataSource {
     List<double> windSpeed,
     List<double> windDirection,
     String? lastUpdateUtc,
-  }) parseGraphSeries(String html) {
+  })
+  parseGraphSeries(String html) {
     List<double> precip = [];
     List<double> temp = [];
     List<double> hum = [];
@@ -338,7 +358,8 @@ class MeteocatXemaRemoteDataSource {
     ).firstMatch(html);
     if (thBlock != null) {
       final block = thBlock.group(1)!;
-      final tMatch = RegExp(r"'temperatura'\s*:\s*(\[[^\]]+\])").firstMatch(block);
+      final tMatch = RegExp(r"'temperatura'\s*:\s*(\[[^\]]+\])")
+          .firstMatch(block);
       if (tMatch != null) temp = _parseNumList(tMatch.group(1)!);
 
       final hMatch = RegExp(r"'humitat'\s*:\s*(\[[^\]]+\])").firstMatch(block);
@@ -355,10 +376,12 @@ class MeteocatXemaRemoteDataSource {
     ).firstMatch(html);
     if (wBlock != null) {
       final block = wBlock.group(1)!;
-      final wsMatch = RegExp(r"'velocitatVent'\s*:\s*(\[[^\]]+\])").firstMatch(block);
+      final wsMatch = RegExp(r"'velocitatVent'\s*:\s*(\[[^\]]+\])")
+          .firstMatch(block);
       if (wsMatch != null) windSpeed = _parseNumList(wsMatch.group(1)!);
 
-      final wdMatch = RegExp(r"'direccioVent'\s*:\s*(\[[^\]]+\])").firstMatch(block);
+      final wdMatch = RegExp(r"'direccioVent'\s*:\s*(\[[^\]]+\])")
+          .firstMatch(block);
       if (wdMatch != null) windDir = _parseNumList(wdMatch.group(1)!);
     }
 
@@ -403,9 +426,10 @@ class MeteocatXemaRemoteDataSource {
     int? radiationCol;
 
     if (headerRowMatch != null) {
-      final thMatches = RegExp(r'<th[^>]*>(.*?)</th>', dotAll: true)
-          .allMatches(headerRowMatch.group(1)!)
-          .toList();
+      final thMatches = RegExp(
+        r'<th[^>]*>(.*?)</th>',
+        dotAll: true,
+      ).allMatches(headerRowMatch.group(1)!).toList();
 
       // thMatches[0] is typically the period header (scope="col" or class="sortable")
       // Data cells (<td>) correspond to thMatches starting from index 1.
@@ -419,11 +443,12 @@ class MeteocatXemaRemoteDataSource {
             r'<span[^>]*class="tooltip"[^>]*>([^<]+)</span>',
             caseSensitive: false,
           ).firstMatch(thContent);
-          final abbr = (tooltipMatch != null
-                  ? tooltipMatch.group(1)!
-                  : thContent.replaceAll(RegExp(r'<.*?>'), ' '))
-              .trim()
-              .toUpperCase();
+          final abbr =
+              (tooltipMatch != null
+                      ? tooltipMatch.group(1)!
+                      : thContent.replaceAll(RegExp(r'<.*?>'), ' '))
+                  .trim()
+                  .toUpperCase();
 
           final colIdx = i - 1;
 
@@ -441,7 +466,8 @@ class MeteocatXemaRemoteDataSource {
             humidityCol ??= colIdx;
           } else if (abbr == 'PPT' || thFull.contains('precipitaci')) {
             precipCol ??= colIdx;
-          } else if (abbr.startsWith('VVM') || thFull.contains('velocitat mitjana')) {
+          } else if (abbr.startsWith('VVM') ||
+              thFull.contains('velocitat mitjana')) {
             windSpeedCol ??= colIdx;
           } else if (abbr.startsWith('DVM') || thFull.contains('direcci')) {
             windDirCol ??= colIdx;
@@ -463,7 +489,10 @@ class MeteocatXemaRemoteDataSource {
       }
     }
 
-    final rowRegex = RegExp(r'<tr[^>]*>\s*<th[^>]*>(.*?)</th>(.*?)</tr>', dotAll: true);
+    final rowRegex = RegExp(
+      r'<tr[^>]*>\s*<th[^>]*>(.*?)</th>(.*?)</tr>',
+      dotAll: true,
+    );
 
     for (final match in rowRegex.allMatches(tableHtml)) {
       final periodStr = match.group(1)!.replaceAll(RegExp(r'<.*?>'), '').trim();
@@ -523,7 +552,9 @@ class MeteocatXemaRemoteDataSource {
         } else {
           // Extra guard: If a value parsed as radiation is in typical pressure range (> 700)
           // and pressure is unset, reassign it to pressure.
-          if (solarRadiation != null && solarRadiation > 700 && pressure == null) {
+          if (solarRadiation != null &&
+              solarRadiation > 700 &&
+              pressure == null) {
             pressure = solarRadiation;
             solarRadiation = null;
           }

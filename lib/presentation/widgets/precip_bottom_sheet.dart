@@ -35,7 +35,9 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
 
     final currentVal = route.controller?.value ?? 0.0;
 
-    if (velocity < -120 || currentVal > 0.18 || (isCancel && currentVal > 0.12)) {
+    if (velocity < -120 ||
+        currentVal > 0.18 ||
+        (isCancel && currentVal > 0.12)) {
       HapticFeedback.lightImpact();
       route.controller?.animateTo(
         1.0,
@@ -43,15 +45,17 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
         curve: const Cubic(0.16, 1.0, 0.3, 1.0),
       );
     } else {
-      route.controller?.animateTo(
-        0.0,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-      ).then((_) {
-        if (mounted && Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-        }
-      });
+      route.controller
+          ?.animateTo(
+            0.0,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+          )
+          .then((_) {
+            if (mounted && Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
+          });
     }
   }
 
@@ -81,8 +85,8 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
 
     final locationName =
         (state.locationName != null && state.locationName!.isNotEmpty)
-            ? state.locationName!
-            : 'Punt al mapa';
+        ? state.locationName!
+        : 'Punt al mapa';
 
     final totalMm = state.result != null
         ? (state.result!.totalMm as num).toDouble()
@@ -100,7 +104,9 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
         final delta = _dragStartY - details.globalPosition.dy;
 
         // When user scrolls / drags upward by more than 4px, mount the interactive morph route
-        if (delta > 4 && !_isDraggingInteractive && _activeInteractiveRoute == null) {
+        if (delta > 4 &&
+            !_isDraggingInteractive &&
+            _activeInteractiveRoute == null) {
           _isDraggingInteractive = true;
           HapticFeedback.selectionClick();
 
@@ -160,200 +166,226 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
             ),
             // 1. Header Row: Gem + Titles + [Favorite, Chevron, Close]
             Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Liquid Crystal Location/Rain Gem
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: hasRain
-                        ? const [Color(0x50007AFF), Color(0x200051B3)]
-                        : const [Color(0x35007AFF), Color(0x120051B3)],
-                  ),
-                  border: Border.all(
-                    color: const Color(0x8060A5FA),
-                    width: 0.8,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF007AFF).withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Liquid Crystal Location/Rain Gem
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: hasRain
+                          ? const [Color(0x50007AFF), Color(0x200051B3)]
+                          : const [Color(0x35007AFF), Color(0x120051B3)],
                     ),
-                  ],
-                ),
-                child: Center(
-                  child: Icon(
-                    hasRain
-                        ? CupertinoIcons.drop_fill
-                        : CupertinoIcons.location_fill,
-                    color: const Color(0xFF60A5FA),
-                    size: 15,
+                    border: Border.all(
+                      color: const Color(0x8060A5FA),
+                      width: 0.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF007AFF).withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Icon(
+                      hasRain
+                          ? CupertinoIcons.drop_fill
+                          : CupertinoIcons.location_fill,
+                      color: const Color(0xFF60A5FA),
+                      size: 15,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
+                const SizedBox(width: 10),
 
-              // Title and Subtitle / Summary
-              Expanded(
-                child: _isExpanded
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            locationName,
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
-                              color: Colors.white,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            state.nearestStation != null
-                                ? 'Estació: ${state.nearestStation!.name}${state.stationDistanceKm != null && state.stationDistanceKm! > 0.1 ? ' (a ${state.stationDistanceKm!.toStringAsFixed(1)} km)' : ''}'
-                                : (point != null
-                                    ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
-                                    : 'Radar Meteocat'),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white54,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      )
-                    : Row(
-                        children: [
-                          Flexible(
-                            child: Text(
+                // Title and Subtitle / Summary
+                Expanded(
+                  child: _isExpanded
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
                               locationName,
                               style: const TextStyle(
-                                fontSize: 14,
+                                fontSize: 15.5,
                                 fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
                                 color: Colors.white,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                          if (state.result != null) ...[
-                            const SizedBox(width: 8),
+                            const SizedBox(height: 1),
                             Text(
-                              '${totalMm.toStringAsFixed(1)} mm',
+                              state.nearestStation != null
+                                  ? 'Estació: ${state.nearestStation!.name}${state.stationDistanceKm != null && state.stationDistanceKm! > 0.1 ? ' (a ${state.stationDistanceKm!.toStringAsFixed(1)} km)' : ''}'
+                                  : (point != null
+                                        ? '${point.latitude.toStringAsFixed(3)}° N, ${point.longitude.toStringAsFixed(3)}° E'
+                                        : 'Radar Meteocat'),
                               style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF00D4FF),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              hasRain ? _formatIntensity(totalMm) : 'Sense pluja',
-                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
-                                color: hasRain
-                                    ? const Color(0xFF90CAF9)
-                                    : Colors.white54,
+                                color: Colors.white54,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
-                        ],
-                      ),
-              ),
-
-              // Action buttons: Favorite, Chevron (collapse/expand), Close
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (point != null)
-                    CupertinoCrystalPill(
-                      padding: const EdgeInsets.all(6),
-                      borderRadius: 10,
-                      backgroundColor: isFavorite
-                          ? const Color(0xFFF5A623).withValues(alpha: 0.22)
-                          : Colors.white.withValues(alpha: 0.08),
-                      borderColor: isFavorite
-                          ? const Color(0xFFF5A623).withValues(alpha: 0.5)
-                          : Colors.white.withValues(alpha: 0.16),
-                      glowColor: isFavorite ? const Color(0xFFF5A623) : null,
-                      onTap: () async {
-                        HapticFeedback.lightImpact();
-                        String name;
-                        String displayName;
-                        if (state.locationName != null &&
-                            state.locationName!.isNotEmpty) {
-                          name = state.locationName!;
-                          displayName = state.locationName!;
-                        } else {
-                          final searchUseCase = ref.read(
-                            searchLocationUseCaseProvider,
-                          );
-                          final resolved = await searchUseCase.reverseGeocode(
-                            point.latitude,
-                            point.longitude,
-                          );
-                          name = resolved.name;
-                          displayName = resolved.displayName;
-                        }
-                        final added = await favoritesController.toggleFavorite(
-                          name: name,
-                          displayName: displayName,
-                          latitude: point.latitude,
-                          longitude: point.longitude,
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: const Color(0xF218202A),
-                              content: Text(
-                                added
-                                    ? 'Afegit "$name" als preferits'
-                                    : 'Eliminat "$name" dels preferits',
+                        )
+                      : Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                locationName,
                                 style: const TextStyle(
-                                  color: Colors.white,
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
                                 ),
-                              ),
-                              duration: const Duration(seconds: 2),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                side: const BorderSide(
-                                  color: Colors.white24,
-                                  width: 0.8,
-                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                          );
-                        }
-                      },
-                      child: Icon(
-                        isFavorite
-                            ? CupertinoIcons.star_fill
-                            : CupertinoIcons.star,
-                        size: 15,
-                        color: isFavorite
-                            ? const Color(0xFFF5A623)
-                            : Colors.white70,
-                      ),
-                    ),
-                  const SizedBox(width: 6),
+                            if (state.result != null) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                '${totalMm.toStringAsFixed(1)} mm',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF00D4FF),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                hasRain
+                                    ? _formatIntensity(totalMm)
+                                    : 'Sense pluja',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: hasRain
+                                      ? const Color(0xFF90CAF9)
+                                      : Colors.white54,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                ),
 
-                  // Collapse / Expand toggle button
-                  if (state.result != null) ...[
+                // Action buttons: Favorite, Chevron (collapse/expand), Close
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (point != null)
+                      CupertinoCrystalPill(
+                        padding: const EdgeInsets.all(6),
+                        borderRadius: 10,
+                        backgroundColor: isFavorite
+                            ? const Color(0xFFF5A623).withValues(alpha: 0.22)
+                            : Colors.white.withValues(alpha: 0.08),
+                        borderColor: isFavorite
+                            ? const Color(0xFFF5A623).withValues(alpha: 0.5)
+                            : Colors.white.withValues(alpha: 0.16),
+                        glowColor: isFavorite ? const Color(0xFFF5A623) : null,
+                        onTap: () async {
+                          HapticFeedback.lightImpact();
+                          String name;
+                          String displayName;
+                          if (state.locationName != null &&
+                              state.locationName!.isNotEmpty) {
+                            name = state.locationName!;
+                            displayName = state.locationName!;
+                          } else {
+                            final searchUseCase = ref.read(
+                              searchLocationUseCaseProvider,
+                            );
+                            final resolved = await searchUseCase.reverseGeocode(
+                              point.latitude,
+                              point.longitude,
+                            );
+                            name = resolved.name;
+                            displayName = resolved.displayName;
+                          }
+                          final added = await favoritesController
+                              .toggleFavorite(
+                                name: name,
+                                displayName: displayName,
+                                latitude: point.latitude,
+                                longitude: point.longitude,
+                              );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: const Color(0xF218202A),
+                                content: Text(
+                                  added
+                                      ? 'Afegit "$name" als preferits'
+                                      : 'Eliminat "$name" dels preferits',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                duration: const Duration(seconds: 2),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: const BorderSide(
+                                    color: Colors.white24,
+                                    width: 0.8,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        child: Icon(
+                          isFavorite
+                              ? CupertinoIcons.star_fill
+                              : CupertinoIcons.star,
+                          size: 15,
+                          color: isFavorite
+                              ? const Color(0xFFF5A623)
+                              : Colors.white70,
+                        ),
+                      ),
+                    const SizedBox(width: 6),
+
+                    // Collapse / Expand toggle button
+                    if (state.result != null) ...[
+                      CupertinoCrystalPill(
+                        padding: const EdgeInsets.all(6),
+                        borderRadius: 10,
+                        backgroundColor: Colors.white.withValues(alpha: 0.08),
+                        borderColor: Colors.white.withValues(alpha: 0.16),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          setState(() {
+                            _isExpanded = !_isExpanded;
+                          });
+                        },
+                        child: Icon(
+                          _isExpanded
+                              ? CupertinoIcons.chevron_up
+                              : CupertinoIcons.chevron_down,
+                          size: 15,
+                          color: Colors.white70,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+
+                    // Close button
                     CupertinoCrystalPill(
                       padding: const EdgeInsets.all(6),
                       borderRadius: 10,
@@ -361,121 +393,101 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
                       borderColor: Colors.white.withValues(alpha: 0.16),
                       onTap: () {
                         HapticFeedback.lightImpact();
-                        setState(() {
-                          _isExpanded = !_isExpanded;
-                        });
+                        notifier.clear();
+                        ref.read(searchProvider.notifier).clearSearch();
                       },
-                      child: Icon(
-                        _isExpanded
-                            ? CupertinoIcons.chevron_up
-                            : CupertinoIcons.chevron_down,
+                      child: const Icon(
+                        CupertinoIcons.xmark,
                         size: 15,
                         color: Colors.white70,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                  ],
-
-                  // Close button
-                  CupertinoCrystalPill(
-                    padding: const EdgeInsets.all(6),
-                    borderRadius: 10,
-                    backgroundColor: Colors.white.withValues(alpha: 0.08),
-                    borderColor: Colors.white.withValues(alpha: 0.16),
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      notifier.clear();
-                      ref.read(searchProvider.notifier).clearSearch();
-                    },
-                    child: const Icon(
-                      CupertinoIcons.xmark,
-                      size: 15,
-                      color: Colors.white70,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-
-          // 2. Expandable Body (Loading, Error, or Forecast Details)
-          if (_isExpanded) ...[
-            if (state.isLoading) ...[
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 14),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFF60A5FA),
-                      ),
-                    ),
-                    SizedBox(width: 10),
-                    Text(
-                      'Consultant dades del radar...',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
                   ],
                 ),
-              ),
-            ] else if (state.errorMessage != null) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    const Icon(
-                      CupertinoIcons.exclamationmark_triangle,
-                      size: 15,
-                      color: Color(0xFFFF6B6B),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        state.errorMessage!,
-                        style: const TextStyle(
-                          color: Color(0xFFFF6B6B),
-                          fontSize: 12,
+              ],
+            ),
+
+            // 2. Expandable Body (Loading, Error, or Forecast Details)
+            if (_isExpanded) ...[
+              if (state.isLoading) ...[
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF60A5FA),
                         ),
                       ),
-                    ),
+                      SizedBox(width: 10),
+                      Text(
+                        'Consultant dades del radar...',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (state.errorMessage != null) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        CupertinoIcons.exclamationmark_triangle,
+                        size: 15,
+                        color: Color(0xFFFF6B6B),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          state.errorMessage!,
+                          style: const TextStyle(
+                            color: Color(0xFFFF6B6B),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (state.result != null) ...[
+                const SizedBox(height: 10),
+                _buildResultDetails(state.result!, state),
+              ],
+            ],
+
+            // 3. Elegant Specular Hairline Divider connecting with the player
+            Container(
+              height: 0.8,
+              margin: const EdgeInsets.only(top: 10, bottom: 8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withValues(alpha: 0.02),
+                    Colors.white.withValues(alpha: 0.22),
+                    Colors.white.withValues(alpha: 0.02),
                   ],
                 ),
               ),
-            ] else if (state.result != null) ...[
-              const SizedBox(height: 10),
-              _buildResultDetails(state.result!, state),
-            ],
-          ],
-
-          // 3. Elegant Specular Hairline Divider connecting with the player
-          Container(
-            height: 0.8,
-            margin: const EdgeInsets.only(top: 10, bottom: 8),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.white.withValues(alpha: 0.02),
-                  Colors.white.withValues(alpha: 0.22),
-                  Colors.white.withValues(alpha: 0.02),
-                ],
-              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-  void _openMunicipalForecast(BuildContext context, PointPrecipitationState state) {
+  void _openMunicipalForecast(
+    BuildContext context,
+    PointPrecipitationState state,
+  ) {
     HapticFeedback.lightImpact();
     FocusScope.of(context).unfocus();
     Navigator.of(context).push(
@@ -489,7 +501,10 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
     );
   }
 
-  void _openStationDetails(BuildContext context, PointPrecipitationState state) {
+  void _openStationDetails(
+    BuildContext context,
+    PointPrecipitationState state,
+  ) {
     if (state.nearestStation == null) return;
     HapticFeedback.lightImpact();
 
@@ -521,7 +536,8 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification is ScrollUpdateNotification &&
-            notification.metrics.pixels > notification.metrics.maxScrollExtent + 25) {
+            notification.metrics.pixels >
+                notification.metrics.maxScrollExtent + 25) {
           _openStationDetails(context, state);
         }
         return false;
@@ -562,7 +578,10 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
 
               // Live Weather Intensity Badge
               CupertinoCrystalPill(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3.5,
+                ),
                 backgroundColor: hasRain
                     ? const Color(0xFF007AFF).withValues(alpha: 0.22)
                     : Colors.white.withValues(alpha: 0.08),
@@ -579,9 +598,7 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
                           ? CupertinoIcons.drop_fill
                           : CupertinoIcons.cloud_sun_fill,
                       size: 12,
-                      color: hasRain
-                          ? const Color(0xFF60A5FA)
-                          : Colors.white60,
+                      color: hasRain ? const Color(0xFF60A5FA) : Colors.white60,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -603,7 +620,10 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
               // Timeframe badge (for radar estimations)
               if (!state.isRealStationData)
                 CupertinoCrystalPill(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
                   borderRadius: 7,
                   backgroundColor: Colors.white.withValues(alpha: 0.08),
                   borderColor: Colors.white.withValues(alpha: 0.16),
@@ -639,9 +659,13 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
             children: [
               Expanded(
                 child: CupertinoCrystalPill(
-                  padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 7,
+                    horizontal: 8,
+                  ),
                   borderRadius: 11,
-                  backgroundColor: const Color(0xFF007AFF).withValues(alpha: 0.16),
+                  backgroundColor: const Color(0xFF007AFF)
+                      .withValues(alpha: 0.16),
                   borderColor: const Color(0xFF007AFF).withValues(alpha: 0.45),
                   onTap: () => _openMunicipalForecast(context, state),
                   child: const Row(
@@ -674,7 +698,10 @@ class _PrecipExtensionState extends ConsumerState<PrecipExtension> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: CupertinoCrystalPill(
-                    padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 7,
+                      horizontal: 8,
+                    ),
                     borderRadius: 11,
                     backgroundColor: Colors.white.withValues(alpha: 0.08),
                     borderColor: Colors.white.withValues(alpha: 0.18),
@@ -783,9 +810,7 @@ class PrecipLineChart extends StatelessWidget {
         maxX: (series.length - 1).toDouble(),
         minY: 0,
         maxY: maxY,
-        lineTouchData: const LineTouchData(
-          enabled: false,
-        ),
+        lineTouchData: const LineTouchData(enabled: false),
         gridData: FlGridData(
           show: true,
           drawVerticalLine: false,
@@ -845,10 +870,7 @@ class PrecipLineChart extends StatelessWidget {
             isCurved: true,
             curveSmoothness: 0.35,
             gradient: const LinearGradient(
-              colors: [
-                Color(0xFF00D4FF),
-                Color(0xFF007AFF),
-              ],
+              colors: [Color(0xFF00D4FF), Color(0xFF007AFF)],
             ),
             barWidth: 2.6,
             isStrokeCapRound: true,
@@ -859,11 +881,11 @@ class PrecipLineChart extends StatelessWidget {
               },
               getDotPainter: (spot, percent, barData, index) =>
                   FlDotCirclePainter(
-                radius: 3.5,
-                color: Colors.white,
-                strokeWidth: 2.0,
-                strokeColor: const Color(0xFF007AFF),
-              ),
+                    radius: 3.5,
+                    color: Colors.white,
+                    strokeWidth: 2.0,
+                    strokeColor: const Color(0xFF007AFF),
+                  ),
             ),
             belowBarData: BarAreaData(
               show: true,

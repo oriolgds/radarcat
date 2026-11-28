@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 
 /// Semantic condition categories for multi-layer Apple Weather rendering.
@@ -54,12 +55,14 @@ class WeatherSymbolHelper {
   }
 
   /// Clean internal code string (extracting numbers and checking night suffix).
-  static (int code, bool isNight) parseCode(dynamic rawCode) => _parseCode(rawCode);
+  static (int code, bool isNight) parseCode(dynamic rawCode) =>
+      _parseCode(rawCode);
 
   static (int code, bool isNight) _parseCode(dynamic rawCode) {
     if (rawCode == null) return (1, false);
     final str = rawCode.toString().trim();
-    final isNight = str.endsWith('n') || str.contains('_n') || str.contains('nit');
+    final isNight =
+        str.endsWith('n') || str.contains('_n') || str.contains('nit');
     final numStr = str.replaceAll(RegExp(r'\D'), '');
     final code = int.tryParse(numStr) ?? 1;
     return (code, isNight);
@@ -76,7 +79,9 @@ class WeatherSymbolHelper {
       case 2:
       case 20:
       case 3:
-        return isNight ? AppleWeatherType.nightPartlyCloudy : AppleWeatherType.partlyCloudy;
+        return isNight
+            ? AppleWeatherType.nightPartlyCloudy
+            : AppleWeatherType.partlyCloudy;
       case 4:
       case 5:
         return AppleWeatherType.cloudy;
@@ -95,7 +100,9 @@ class WeatherSymbolHelper {
       case 14:
         return AppleWeatherType.foggy;
       default:
-        return isNight ? AppleWeatherType.nightPartlyCloudy : AppleWeatherType.partlyCloudy;
+        return isNight
+            ? AppleWeatherType.nightPartlyCloudy
+            : AppleWeatherType.partlyCloudy;
     }
   }
 
@@ -104,10 +111,14 @@ class WeatherSymbolHelper {
     final (c, isNight) = _parseCode(code);
     switch (c) {
       case 1:
-        return isNight ? CupertinoIcons.moon_stars_fill : CupertinoIcons.sun_max_fill;
+        return isNight
+            ? CupertinoIcons.moon_stars_fill
+            : CupertinoIcons.sun_max_fill;
       case 2:
       case 20:
-        return isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill;
+        return isNight
+            ? CupertinoIcons.cloud_moon_fill
+            : CupertinoIcons.cloud_sun_fill;
       case 3:
       case 4:
         return CupertinoIcons.cloud_fill;
@@ -128,37 +139,60 @@ class WeatherSymbolHelper {
       case 14:
         return CupertinoIcons.cloud_fog_fill;
       default:
-        return isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill;
+        return isNight
+            ? CupertinoIcons.cloud_moon_fill
+            : CupertinoIcons.cloud_sun_fill;
     }
   }
 
   /// Visuals for authentic Apple-styled weather representation.
-  static AppleWeatherVisuals getAppleWeatherVisuals(dynamic code, {bool? forceNight}) {
+  static AppleWeatherVisuals getAppleWeatherVisuals(
+    dynamic code, {
+    bool? forceNight,
+  }) {
     final (c, rawNight) = _parseCode(code);
     final isNight = forceNight ?? rawNight;
 
     switch (c) {
       case 1: // Serè
         return AppleWeatherVisuals(
-          icon: isNight ? CupertinoIcons.moon_stars_fill : CupertinoIcons.sun_max_fill,
-          primaryColor: isNight ? const Color(0xFFC7D2FE) : const Color(0xFFFFB020),
-          secondaryColor: isNight ? const Color(0xFF818CF8) : const Color(0xFFFF8800),
-          ambientGlow: isNight ? const Color(0x306366F1) : const Color(0x40FF9800),
+          icon: isNight
+              ? CupertinoIcons.moon_stars_fill
+              : CupertinoIcons.sun_max_fill,
+          primaryColor: isNight
+              ? const Color(0xFFC7D2FE)
+              : const Color(0xFFFFB020),
+          secondaryColor: isNight
+              ? const Color(0xFF818CF8)
+              : const Color(0xFFFF8800),
+          ambientGlow: isNight
+              ? const Color(0x306366F1)
+              : const Color(0x40FF9800),
           label: 'Serè',
         );
       case 2: // Poc ennuvolat
       case 20: // Núvols alts
         return AppleWeatherVisuals(
-          icon: isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill,
-          primaryColor: isNight ? const Color(0xFFC7D2FE) : const Color(0xFFFFCC00),
+          icon: isNight
+              ? CupertinoIcons.cloud_moon_fill
+              : CupertinoIcons.cloud_sun_fill,
+          primaryColor: isNight
+              ? const Color(0xFFC7D2FE)
+              : const Color(0xFFFFCC00),
           secondaryColor: const Color(0xFFCBD5E1),
-          ambientGlow: isNight ? const Color(0x256366F1) : const Color(0x30FFB300),
+          ambientGlow: isNight
+              ? const Color(0x256366F1)
+              : const Color(0x30FFB300),
           label: c == 20 ? 'Núvols alts' : 'Poc ennuvolat',
         );
       case 3: // Mig ennuvolat
         return AppleWeatherVisuals(
-          icon: isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill,
-          primaryColor: isNight ? const Color(0xFFA5B4FC) : const Color(0xFFFFD54F),
+          icon: isNight
+              ? CupertinoIcons.cloud_moon_fill
+              : CupertinoIcons.cloud_sun_fill,
+          primaryColor: isNight
+              ? const Color(0xFFA5B4FC)
+              : const Color(0xFFFFD54F),
           secondaryColor: const Color(0xFF94A3B8),
           ambientGlow: const Color(0x253B82F6),
           label: 'Mig ennuvolat',
@@ -218,8 +252,12 @@ class WeatherSymbolHelper {
         );
       default:
         return AppleWeatherVisuals(
-          icon: isNight ? CupertinoIcons.cloud_moon_fill : CupertinoIcons.cloud_sun_fill,
-          primaryColor: isNight ? const Color(0xFFC7D2FE) : const Color(0xFFFFB020),
+          icon: isNight
+              ? CupertinoIcons.cloud_moon_fill
+              : CupertinoIcons.cloud_sun_fill,
+          primaryColor: isNight
+              ? const Color(0xFFC7D2FE)
+              : const Color(0xFFFFB020),
           secondaryColor: const Color(0xFFCBD5E1),
           ambientGlow: const Color(0x25007AFF),
           label: 'Variable',
@@ -236,13 +274,17 @@ class WeatherSymbolHelper {
   static ({String cardinal, String arrow}) formatWindDirection(int? degrees) {
     if (degrees == null) return (cardinal: '--', arrow: '•');
     const cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
-    const arrows    = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
+    const arrows = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
     final idx = ((degrees + 22.5) % 360 ~/ 45);
     return (cardinal: cardinals[idx], arrow: arrows[idx]);
   }
 
   /// Apparent temperature / feels like in Celsius.
-  static double calculateFeelsLike(double tempC, double windKmh, double? humidity) {
+  static double calculateFeelsLike(
+    double tempC,
+    double windKmh,
+    double? humidity,
+  ) {
     // Wind chill (JAG/TI) for cold weather
     if (tempC <= 10.0 && windKmh >= 4.8) {
       final v016 = math.pow(windKmh, 0.16);

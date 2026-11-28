@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/utils/weather_symbol_helper.dart';
@@ -32,7 +33,10 @@ class AppleWeatherIcon extends StatelessWidget {
         child: CustomPaint(
           size: Size(size, size),
           painter: AppleWeatherIconPainter(
-            type: WeatherSymbolHelper.resolveWeatherType(code, forceNight: isNight),
+            type: WeatherSymbolHelper.resolveWeatherType(
+              code,
+              forceNight: isNight,
+            ),
           ),
         ),
       ),
@@ -146,7 +150,12 @@ class AppleWeatherIconPainter extends CustomPainter {
 
   // ─── 1. Solar Sphere with Warm Gradient & 8 Rounded Rays ─────────────────────
 
-  void _drawSun(Canvas canvas, Offset center, double radius, {required bool drawRays}) {
+  void _drawSun(
+    Canvas canvas,
+    Offset center,
+    double radius, {
+    required bool drawRays,
+  }) {
     // Atmospheric solar halo
     final glowPaint = Paint()
       ..color = const Color(0xFFFFB800).withValues(alpha: 0.35)
@@ -179,11 +188,7 @@ class AppleWeatherIconPainter extends CustomPainter {
     final sunPaint = Paint()
       ..shader = const RadialGradient(
         center: Alignment(-0.35, -0.35),
-        colors: [
-          Color(0xFFFFEE55),
-          Color(0xFFFFB800),
-          Color(0xFFFF7A00),
-        ],
+        colors: [Color(0xFFFFEE55), Color(0xFFFFB800), Color(0xFFFF7A00)],
         stops: [0.0, 0.55, 1.0],
       ).createShader(Rect.fromCircle(center: center, radius: radius));
     canvas.drawCircle(center, radius, sunPaint);
@@ -204,22 +209,34 @@ class AppleWeatherIconPainter extends CustomPainter {
     final t = rect.top;
 
     // Geometric composite cloud outline
-    final p1 = Path()..addRRect(RRect.fromRectAndRadius(
-      Rect.fromLTWH(l + w * 0.05, t + h * 0.45, w * 0.90, h * 0.50),
-      Radius.circular(h * 0.25),
-    ));
-    final p2 = Path()..addOval(Rect.fromCircle(
-      center: Offset(l + w * 0.28, t + h * 0.56),
-      radius: h * 0.32,
-    ));
-    final p3 = Path()..addOval(Rect.fromCircle(
-      center: Offset(l + w * 0.54, t + h * 0.40),
-      radius: h * 0.40,
-    ));
-    final p4 = Path()..addOval(Rect.fromCircle(
-      center: Offset(l + w * 0.76, t + h * 0.58),
-      radius: h * 0.28,
-    ));
+    final p1 = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(l + w * 0.05, t + h * 0.45, w * 0.90, h * 0.50),
+          Radius.circular(h * 0.25),
+        ),
+      );
+    final p2 = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(l + w * 0.28, t + h * 0.56),
+          radius: h * 0.32,
+        ),
+      );
+    final p3 = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(l + w * 0.54, t + h * 0.40),
+          radius: h * 0.40,
+        ),
+      );
+    final p4 = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(l + w * 0.76, t + h * 0.58),
+          radius: h * 0.28,
+        ),
+      );
 
     final cloudPath = Path.combine(
       PathOperation.union,
@@ -270,11 +287,15 @@ class AppleWeatherIconPainter extends CustomPainter {
     canvas.drawCircle(center, radius * 1.15, glowPaint);
 
     // Crescent moon path
-    final outer = Path()..addOval(Rect.fromCircle(center: center, radius: radius));
-    final inner = Path()..addOval(Rect.fromCircle(
-      center: Offset(center.dx + radius * 0.52, center.dy - radius * 0.14),
-      radius: radius * 0.88,
-    ));
+    final outer = Path()
+      ..addOval(Rect.fromCircle(center: center, radius: radius));
+    final inner = Path()
+      ..addOval(
+        Rect.fromCircle(
+          center: Offset(center.dx + radius * 0.52, center.dy - radius * 0.14),
+          radius: radius * 0.88,
+        ),
+      );
     final crescent = Path.combine(PathOperation.difference, outer, inner);
 
     final moonPaint = Paint()
@@ -288,7 +309,12 @@ class AppleWeatherIconPainter extends CustomPainter {
 
   // ─── 4. Rain Streaks ────────────────────────────────────────────────────────
 
-  void _drawRainDrops(Canvas canvas, Size size, {int count = 3, Color color = const Color(0xFF5AC8FA)}) {
+  void _drawRainDrops(
+    Canvas canvas,
+    Size size, {
+    int count = 3,
+    Color color = const Color(0xFF5AC8FA),
+  }) {
     final dropPaint = Paint()
       ..color = color
       ..strokeWidth = size.width * 0.065
@@ -347,9 +373,21 @@ class AppleWeatherIconPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: 0.90)
       ..style = PaintingStyle.fill;
     final radius = size.width * 0.045;
-    canvas.drawCircle(Offset(size.width * 0.32, size.height * 0.82), radius, flakePaint);
-    canvas.drawCircle(Offset(size.width * 0.52, size.height * 0.88), radius * 1.1, flakePaint);
-    canvas.drawCircle(Offset(size.width * 0.72, size.height * 0.82), radius, flakePaint);
+    canvas.drawCircle(
+      Offset(size.width * 0.32, size.height * 0.82),
+      radius,
+      flakePaint,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.52, size.height * 0.88),
+      radius * 1.1,
+      flakePaint,
+    );
+    canvas.drawCircle(
+      Offset(size.width * 0.72, size.height * 0.82),
+      radius,
+      flakePaint,
+    );
   }
 
   // ─── 7. Fog Mist Bars ───────────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+
 import '../../domain/entities/forecast_entities.dart';
 
 /// Data source that queries the official open data portal of Generalitat de Catalunya
@@ -14,21 +15,22 @@ class MeteocatHistoricalDataSource {
 
   // In-memory cache by '$stationCode-${range.name}'
   final Map<String, ({List<HistoricalStationDay> data, DateTime fetchedAt})>
-      _cache = {};
+  _cache = {};
   static const Duration _cacheTtl = Duration(hours: 1);
 
   MeteocatHistoricalDataSource({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 12),
-                headers: {
-                  'Accept': 'application/json',
-                  'User-Agent': 'RadarCAT-Flutter/1.0',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 12),
+              headers: {
+                'Accept': 'application/json',
+                'User-Agent': 'RadarCAT-Flutter/1.0',
+              },
+            ),
+          );
 
   /// Fetches historical daily meteorological metrics for [stationCode] over [range].
   Future<List<HistoricalStationDay>> fetchHistoricalDailyData(

@@ -201,16 +201,14 @@ class _RadarScreenState extends ConsumerState<RadarScreen> {
   }
 
   Future<void> _openSocialMedia() async {
-    await Navigator.of(context).push(
-      LiquidPageRoute(builder: (_) => const SocialMediaScreen()),
-    );
+    await Navigator.of(context)
+        .push(LiquidPageRoute(builder: (_) => const SocialMediaScreen()));
   }
 
   void _openGeneralForecast() {
     FocusScope.of(context).unfocus();
-    Navigator.of(context).push(
-      LiquidPageRoute(builder: (_) => const GeneralForecastScreen()),
-    );
+    Navigator.of(context)
+        .push(LiquidPageRoute(builder: (_) => const GeneralForecastScreen()));
   }
 
   void _openMunicipalForecast() {

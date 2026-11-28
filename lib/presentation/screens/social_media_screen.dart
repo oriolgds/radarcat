@@ -256,7 +256,8 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: _copiedKey == 'top_bot'
-                                  ? const Color(0xFF34C759).withValues(alpha: 0.25)
+                                  ? const Color(0xFF34C759)
+                                        .withValues(alpha: 0.25)
                                   : Colors.white.withValues(alpha: 0.10),
                               border: Border.all(
                                 color: _copiedKey == 'top_bot'
@@ -309,8 +310,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                             // OFFICIAL SOCIAL NETWORKS (INSTAGRAM & X)
                             _buildSectionHeader(
                               title: 'XARXES SOCIALS OFICIALS',
-                              subtitle:
-                                  'Segueix el seguiment meteorològic i les fotos publicades',
+                              subtitle: 'Segueix el seguiment meteorològic i les fotos publicades',
                             ),
                             const SizedBox(height: 10),
 
@@ -366,10 +366,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: Colors.transparent,
-                    width: 1.2,
-                  ),
+                  border: Border.all(color: Colors.transparent, width: 1.2),
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -403,7 +400,8 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                         color: const Color(0xFF2AABEE).withValues(alpha: 0.20),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFF2AABEE).withValues(alpha: 0.45),
+                          color: const Color(0xFF2AABEE)
+                              .withValues(alpha: 0.45),
                           width: 0.8,
                         ),
                       ),
@@ -457,7 +455,8 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF2AABEE).withValues(alpha: 0.45),
+                            color: const Color(0xFF2AABEE)
+                                .withValues(alpha: 0.45),
                             blurRadius: 16,
                             offset: const Offset(0, 4),
                           ),
@@ -534,8 +533,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                         icon: CupertinoIcons.camera_fill,
                         iconColor: const Color(0xFF60A5FA),
                         title: 'Fes una fotografia o vídeo',
-                        subtitle:
-                            'Captura tempestes, calamarsa, núvols, neu, llamps o postes de sol.',
+                        subtitle: 'Captura tempestes, calamarsa, núvols, neu, llamps o postes de sol.',
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
@@ -546,8 +544,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                         icon: CupertinoIcons.paperplane_fill,
                         iconColor: const Color(0xFF2AABEE),
                         title: 'Envia-la directament al bot',
-                        subtitle:
-                            'Adjunta la imatge indicant municipi, comarca i el teu nom d\'usuari.',
+                        subtitle: 'Adjunta la imatge indicant municipi, comarca i el teu nom d\'usuari.',
                       ),
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
@@ -558,8 +555,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                         icon: CupertinoIcons.star_circle_fill,
                         iconColor: const Color(0xFFFF9500),
                         title: 'La publiquem a les xarxes',
-                        subtitle:
-                            'Les millors captures es publiquen a Instagram i X amb menció a l\'autor!',
+                        subtitle: 'Les millors captures es publiquen a Instagram i X amb menció a l\'autor!',
                       ),
                     ],
                   ),
@@ -586,7 +582,8 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF2AABEE).withValues(alpha: 0.45),
+                          color: const Color(0xFF2AABEE)
+                              .withValues(alpha: 0.45),
                           blurRadius: 18,
                           offset: const Offset(0, 4),
                         ),
@@ -740,9 +737,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
               width: 0.8,
             ),
           ),
-          child: Center(
-            child: Icon(icon, size: 13, color: iconColor),
-          ),
+          child: Center(child: Icon(icon, size: 13, color: iconColor)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -783,19 +778,14 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
         _buildSocialRowItem(
           title: 'Instagram',
           handle: SocialMediaScreen.instagramHandle,
-          description:
-              'Fotografies seleccionades de la comunitat, seguiment de temporals i radar en directe.',
+          description: 'Fotografies seleccionades de la comunitat, seguiment de temporals i radar en directe.',
           badge: 'Fotos & Històries',
           badgeColor: const Color(0xFFE1306C),
           iconWidget: const _InstagramVectorGlyph(size: 26),
           iconBackgroundGradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF833AB4),
-              Color(0xFFFD1D1D),
-              Color(0xFFF77737),
-            ],
+            colors: [Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFF77737)],
           ),
           itemKey: 'instagram',
           onTapOpen: () => _openUrl(SocialMediaScreen.instagramUrl),
@@ -812,19 +802,14 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
         _buildSocialRowItem(
           title: 'X (Twitter)',
           handle: SocialMediaScreen.twitterHandle,
-          description:
-              'Avisos d\'última hora, imatges de radar en temps real i novetats de RadarCAT.',
+          description: 'Avisos d\'última hora, imatges de radar en temps real i novetats de RadarCAT.',
           badge: 'Temps Real & Alertes',
           badgeColor: const Color(0xFF60A5FA),
           iconWidget: const _XVectorGlyph(size: 22),
           iconBackgroundGradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF242A32),
-              Color(0xFF14181F),
-              Color(0xFF000000),
-            ],
+            colors: [Color(0xFF242A32), Color(0xFF14181F), Color(0xFF000000)],
           ),
           itemKey: 'x_twitter',
           onTapOpen: () => _openUrl(SocialMediaScreen.twitterUrl),
@@ -1092,32 +1077,28 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                 icon: CupertinoIcons.location_solid,
                 iconColor: const Color(0xFF34C759),
                 title: 'Indica municipi o comarca',
-                description:
-                    'Especifica sempre on s\'ha pres la captura per situar-la sobre el radar de pluja.',
+                description: 'Especifica sempre on s\'ha pres la captura per situar-la sobre el radar de pluja.',
               ),
               const CupertinoHairlineDivider(indent: 52),
               _buildGuidelineItem(
                 icon: CupertinoIcons.clock_fill,
                 iconColor: const Color(0xFFFF9500),
                 title: 'Hora aproximada',
-                description:
-                    'Molt útil durant episodis de tempestes actives o canvis sobtats de temps.',
+                description: 'Molt útil durant episodis de tempestes actives o canvis sobtats de temps.',
               ),
               const CupertinoHairlineDivider(indent: 52),
               _buildGuidelineItem(
                 icon: CupertinoIcons.person_crop_circle_badge_checkmark,
                 iconColor: const Color(0xFFA855F7),
                 title: 'Autor i menció',
-                description:
-                    'Afegeix el teu compte d\'Instagram o X perquè et puguem etiquetar quan es publiqui!',
+                description: 'Afegeix el teu compte d\'Instagram o X perquè et puguem etiquetar quan es publiqui!',
               ),
               const CupertinoHairlineDivider(indent: 52),
               _buildGuidelineItem(
                 icon: CupertinoIcons.shield_lefthalf_fill,
                 iconColor: const Color(0xFFFF3B30),
                 title: 'Seguretat davant de tot',
-                description:
-                    'Gaudeix de la meteo amb precaució. No prenguis riscos davant de llamps o crescudes.',
+                description: 'Gaudeix de la meteo amb precaució. No prenguis riscos davant de llamps o crescudes.',
               ),
             ],
           ),
@@ -1153,9 +1134,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                 width: 0.8,
               ),
             ),
-            child: Center(
-              child: Icon(icon, size: 16, color: iconColor),
-            ),
+            child: Center(child: Icon(icon, size: 16, color: iconColor)),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -1208,10 +1187,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Colors.white38,
-            ),
+            style: const TextStyle(fontSize: 12, color: Colors.white38),
           ),
         ],
       ),
@@ -1255,10 +1231,7 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
         const SizedBox(height: 6),
         const Text(
           'Dades de radar en temps real proporcionades per Meteocat',
-          style: TextStyle(
-            color: Colors.white24,
-            fontSize: 11,
-          ),
+          style: TextStyle(color: Colors.white24, fontSize: 11),
         ),
       ],
     );
@@ -1276,9 +1249,7 @@ class _TelegramVectorGlyph extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _TelegramPainter(),
-      ),
+      child: CustomPaint(painter: _TelegramPainter()),
     );
   }
 }
@@ -1334,9 +1305,7 @@ class _InstagramVectorGlyph extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _InstagramPainter(),
-      ),
+      child: CustomPaint(painter: _InstagramPainter()),
     );
   }
 }
@@ -1393,9 +1362,7 @@ class _XVectorGlyph extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _XPainter(),
-      ),
+      child: CustomPaint(painter: _XPainter()),
     );
   }
 }
@@ -1472,10 +1439,7 @@ class _Active247PulseBadgeState extends State<_Active247PulseBadge>
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 4,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: const Color(0xFF34C759).withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(10),
@@ -1526,4 +1490,3 @@ class _Active247PulseBadgeState extends State<_Active247PulseBadge>
     );
   }
 }
-

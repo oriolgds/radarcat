@@ -32,7 +32,9 @@ class LayerControlPanel extends StatelessWidget {
     final panelWidth = isDocked ? 360.0 : min(mediaQuery.size.width, 500.0);
     final maxHeight = isDocked
         ? mediaQuery.size.height
-        : (scrollController != null ? double.infinity : mediaQuery.size.height * 0.88);
+        : (scrollController != null
+              ? double.infinity
+              : mediaQuery.size.height * 0.88);
 
     return CupertinoGlassContainer(
       width: panelWidth,
@@ -47,7 +49,9 @@ class LayerControlPanel extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       padding: EdgeInsets.zero,
       child: Column(
-        mainAxisSize: (isDocked || scrollController != null) ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisSize: (isDocked || scrollController != null)
+            ? MainAxisSize.max
+            : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Header & drag handle for the sheet
@@ -253,7 +257,8 @@ class _BasemapSelectionSection extends ConsumerWidget {
                   ),
                   icon: CupertinoIcons.triangle_fill,
                   iconColor: const Color(0xFFA8A29E),
-                  onTap: () => settingsNotifier.setBasemap(BasemapType.hillshade),
+                  onTap: () =>
+                      settingsNotifier.setBasemap(BasemapType.hillshade),
                 ),
               ],
             ),
@@ -272,7 +277,9 @@ class _RadarAndLayersSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final radarMode = ref.watch(layerSettingsProvider.select((s) => s.radarMode));
+    final radarMode = ref.watch(
+      layerSettingsProvider.select((s) => s.radarMode),
+    );
     final showPrediction = ref.watch(
       layerSettingsProvider.select((s) => s.showPrediction),
     );
@@ -298,8 +305,8 @@ class _RadarAndLayersSection extends ConsumerWidget {
             selectedValue: radarMode == RadarMode.snow
                 ? RadarMode.snow
                 : (radarMode == RadarMode.radarLightning
-                    ? RadarMode.radarLightning
-                    : RadarMode.rain),
+                      ? RadarMode.radarLightning
+                      : RadarMode.rain),
             onValueChanged: (mode) {
               settingsNotifier.setRadarMode(mode);
               timelineNotifier.refreshTimeline(mode);
@@ -565,9 +572,7 @@ class _TextSizeSlider extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textSize = ref.watch(
-      layerSettingsProvider.select((s) => s.textSize),
-    );
+    final textSize = ref.watch(layerSettingsProvider.select((s) => s.textSize));
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
     return CupertinoLiquidSlider(
@@ -697,10 +702,7 @@ class _CommunitySection extends StatelessWidget {
                             gradient: const LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
-                              colors: [
-                                Color(0xFF2AABEE),
-                                Color(0xFF007AFF),
-                              ],
+                              colors: [Color(0xFF2AABEE), Color(0xFF007AFF)],
                             ),
                             boxShadow: [
                               BoxShadow(
@@ -929,7 +931,8 @@ class _LayerActionTile extends StatelessWidget {
                   boxShadow: isActive
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.35),
+                            color: const Color(0xFF007AFF)
+                                .withValues(alpha: 0.35),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -991,7 +994,8 @@ class _LayerActionTile extends StatelessWidget {
                   boxShadow: isActive
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.45),
+                            color: const Color(0xFF007AFF)
+                                .withValues(alpha: 0.45),
                             blurRadius: 8,
                             offset: const Offset(0, 1),
                           ),

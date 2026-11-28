@@ -158,10 +158,12 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF007AFF).withValues(alpha: 0.25),
+                          color: const Color(0xFF007AFF)
+                              .withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: const Color(0xFF60A5FA).withValues(alpha: 0.5),
+                            color: const Color(0xFF60A5FA)
+                                .withValues(alpha: 0.5),
                             width: 0.8,
                           ),
                         ),
@@ -375,13 +377,9 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                             height: 38,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Colors.white.withValues(
-                                alpha: 0.08,
-                              ),
+                              color: Colors.white.withValues(alpha: 0.08),
                               border: Border.all(
-                                color: Colors.white.withValues(
-                                  alpha: 0.18,
-                                ),
+                                color: Colors.white.withValues(alpha: 0.18),
                                 width: 0.8,
                               ),
                             ),
@@ -420,10 +418,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                               gradient: const LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0x55007AFF),
-                                  Color(0x220051B3),
-                                ],
+                                colors: [Color(0x55007AFF), Color(0x220051B3)],
                               ),
                               border: Border.all(
                                 color: const Color(0x9960A5FA),
@@ -464,275 +459,261 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                 // 2. Favorites List or Empty State
                 Expanded(
                   child: favoritesAsync.when(
-                            data: (favorites) {
-                              if (favorites.isEmpty) {
-                                return Center(
-                                  child: SingleChildScrollView(
-                                    physics: const BouncingScrollPhysics(),
-                                    padding: const EdgeInsets.all(24),
-                                    child: CupertinoGlassContainer(
-                                      width: min(
-                                        MediaQuery.of(context).size.width * 0.9,
-                                        440.0,
+                    data: (favorites) {
+                      if (favorites.isEmpty) {
+                        return Center(
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.all(24),
+                            child: CupertinoGlassContainer(
+                              width: min(
+                                MediaQuery.of(context).size.width * 0.9,
+                                440.0,
+                              ),
+                              borderRadius: 24,
+                              blurSigma: 0,
+                              backgroundColor: const Color(0x60182436),
+                              borderColor: Colors.white.withValues(alpha: 0.16),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 26,
+                                vertical: 32,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 64,
+                                    height: 64,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: const Color(0xFFF5A623)
+                                          .withValues(alpha: 0.18),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFFF5A623)
+                                              .withValues(alpha: 0.35),
+                                          blurRadius: 18,
+                                          spreadRadius: 2,
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        CupertinoIcons.star_fill,
+                                        size: 32,
+                                        color: Color(0xFFF5A623),
                                       ),
-                                      borderRadius: 24,
-                                      blurSigma: 0,
-                                      backgroundColor: const Color(0x60182436),
-                                      borderColor: Colors.white.withValues(
-                                        alpha: 0.16,
-                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  const Text(
+                                    'Sense municipis favorits',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.3,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Afegeix municipis des del cercador o desa la teva posició actual per seguir la pluja en directe.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 13.5,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 24),
+                                  BouncyPressable(
+                                    scaleDown: 0.94,
+                                    onTap: _isLocating
+                                        ? null
+                                        : _addCurrentLocationAsFavorite,
+                                    child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 26,
-                                        vertical: 32,
+                                        horizontal: 20,
+                                        vertical: 12,
                                       ),
-                                      child: Column(
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF007AFF),
+                                        borderRadius: BorderRadius.circular(14),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(0xFF007AFF)
+                                                .withValues(alpha: 0.4),
+                                            blurRadius: 12,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Container(
-                                            width: 64,
-                                            height: 64,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: const Color(0xFFF5A623)
-                                                  .withValues(alpha: 0.18),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: const Color(0xFFF5A623)
-                                                      .withValues(alpha: 0.35),
-                                                  blurRadius: 18,
-                                                  spreadRadius: 2,
+                                          if (_isLocating) ...[
+                                            const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            const Flexible(
+                                              child: Text(
+                                                'Obtenint ubicació...',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
                                                 ),
-                                              ],
-                                            ),
-                                            child: const Center(
-                                              child: Icon(
-                                                CupertinoIcons.star_fill,
-                                                size: 32,
-                                                color: Color(0xFFF5A623),
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 18),
-                                          const Text(
-                                            'Sense municipis favorits',
-                                            style: TextStyle(
+                                          ] else ...[
+                                            const Icon(
+                                              CupertinoIcons.location_fill,
+                                              size: 16,
                                               color: Colors.white,
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: -0.3,
                                             ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          const Text(
-                                            'Afegeix municipis des del cercador o desa la teva posició actual per seguir la pluja en directe.',
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                              color: Colors.white54,
-                                              fontSize: 13.5,
-                                              height: 1.45,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 24),
-                                          BouncyPressable(
-                                            scaleDown: 0.94,
-                                            onTap: _isLocating
-                                                ? null
-                                                : _addCurrentLocationAsFavorite,
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 20,
-                                                    vertical: 12,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFF007AFF),
-                                                borderRadius:
-                                                    BorderRadius.circular(14),
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: const Color(
-                                                      0xFF007AFF,
-                                                    ).withValues(alpha: 0.4),
-                                                    blurRadius: 12,
-                                                    offset: const Offset(0, 3),
-                                                  ),
-                                                ],
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  if (_isLocating) ...[
-                                                    const SizedBox(
-                                                      width: 16,
-                                                      height: 16,
-                                                      child:
-                                                          CircularProgressIndicator(
-                                                            strokeWidth: 2,
-                                                            color: Colors.white,
-                                                          ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    const Flexible(
-                                                      child: Text(
-                                                        'Obtenint ubicació...',
-                                                        style: TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                      ),
-                                                    ),
-                                                  ] else ...[
-                                                    const Icon(
-                                                      CupertinoIcons
-                                                          .location_fill,
-                                                      size: 16,
-                                                      color: Colors.white,
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    const Flexible(
-                                                      child: Text(
-                                                        'Afegir la meva ubicació',
-                                                        style: TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ],
+                                            const SizedBox(width: 8),
+                                            const Flexible(
+                                              child: Text(
+                                                'Afegir la meva ubicació',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
-                                          ),
+                                          ],
                                         ],
                                       ),
                                     ),
                                   ),
-                                );
-                              }
-
-                              // Responsive Grid for Landscape / Wide screens vs Single Column List
-                              return Center(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    maxWidth: isWide ? 960 : 680,
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                          16,
-                                          2,
-                                          16,
-                                          6,
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              CupertinoIcons.hand_draw,
-                                              size: 13,
-                                              color: Colors.white.withValues(
-                                                alpha: 0.35,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              'Llisca per editar o eliminar',
-                                              style: TextStyle(
-                                                color: Colors.white.withValues(
-                                                  alpha: 0.40,
-                                                ),
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w500,
-                                                letterSpacing: -0.1,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: isWide
-                                            ? GridView.builder(
-                                                physics:
-                                                    const BouncingScrollPhysics(),
-                                                padding: const EdgeInsets.fromLTRB(
-                                                  16,
-                                                  4,
-                                                  16,
-                                                  24,
-                                                ),
-                                                gridDelegate:
-                                                    const SliverGridDelegateWithMaxCrossAxisExtent(
-                                                      maxCrossAxisExtent: 460,
-                                                      mainAxisExtent: 196,
-                                                      crossAxisSpacing: 12,
-                                                      mainAxisSpacing: 12,
-                                                    ),
-                                                itemCount: favorites.length,
-                                                itemBuilder: (context, index) {
-                                                  final fav = favorites[index];
-                                                  return _buildFavoriteCard(
-                                                    context,
-                                                    fav,
-                                                    controller,
-                                                  );
-                                                },
-                                              )
-                                            : ListView.separated(
-                                                physics:
-                                                    const BouncingScrollPhysics(),
-                                                padding: const EdgeInsets.fromLTRB(
-                                                  16,
-                                                  4,
-                                                  16,
-                                                  24,
-                                                ),
-                                                itemCount: favorites.length,
-                                                separatorBuilder: (_, _) =>
-                                                    const SizedBox(height: 12),
-                                                itemBuilder: (context, index) {
-                                                  final fav = favorites[index];
-                                                  return _buildFavoriteCard(
-                                                    context,
-                                                    fav,
-                                                    controller,
-                                                  );
-                                                },
-                                              ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                            loading: () => const Center(
-                              child: CircularProgressIndicator(
-                                color: Color(0xFF007AFF),
-                              ),
-                            ),
-                            error: (e, _) => Center(
-                              child: Text(
-                                'Error: $e',
-                                style: const TextStyle(color: Colors.redAccent),
+                                ],
                               ),
                             ),
                           ),
+                        );
+                      }
+
+                      // Responsive Grid for Landscape / Wide screens vs Single Column List
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: isWide ? 960 : 680,
+                          ),
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  2,
+                                  16,
+                                  6,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      CupertinoIcons.hand_draw,
+                                      size: 13,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Llisca per editar o eliminar',
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.40,
+                                        ),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
+                                        letterSpacing: -0.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: isWide
+                                    ? GridView.builder(
+                                        physics: const BouncingScrollPhysics(),
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          4,
+                                          16,
+                                          24,
+                                        ),
+                                        gridDelegate:
+                                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                                              maxCrossAxisExtent: 460,
+                                              mainAxisExtent: 196,
+                                              crossAxisSpacing: 12,
+                                              mainAxisSpacing: 12,
+                                            ),
+                                        itemCount: favorites.length,
+                                        itemBuilder: (context, index) {
+                                          final fav = favorites[index];
+                                          return _buildFavoriteCard(
+                                            context,
+                                            fav,
+                                            controller,
+                                          );
+                                        },
+                                      )
+                                    : ListView.separated(
+                                        physics: const BouncingScrollPhysics(),
+                                        padding: const EdgeInsets.fromLTRB(
+                                          16,
+                                          4,
+                                          16,
+                                          24,
+                                        ),
+                                        itemCount: favorites.length,
+                                        separatorBuilder: (_, _) =>
+                                            const SizedBox(height: 12),
+                                        itemBuilder: (context, index) {
+                                          final fav = favorites[index];
+                                          return _buildFavoriteCard(
+                                            context,
+                                            fav,
+                                            controller,
+                                          );
+                                        },
+                                      ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
+                      );
+                    },
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF007AFF),
+                      ),
+                    ),
+                    error: (e, _) => Center(
+                      child: Text(
+                        'Error: $e',
+                        style: const TextStyle(color: Colors.redAccent),
+                      ),
                     ),
                   ),
-                ],
-              ),
-            );
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildFavoriteCard(
@@ -1045,324 +1026,327 @@ class _FavoriteItemCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Sculpted Liquid Crystal Location Gem Badge
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(13),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0x40007AFF),
-                          Color(0x180051B3),
-                        ],
-                      ),
-                      border: Border.all(
-                        color: const Color(0x8060A5FA),
-                        width: 0.8,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color:
-                              const Color(0xFF007AFF).withValues(alpha: 0.25),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        CupertinoIcons.location_fill,
-                        color: Color(0xFF60A5FA),
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-
-                  // Name, details and note pill
-                  Expanded(
-                    child: Column(
+                    Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          favorite.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          favorite.displayName,
-                          style: const TextStyle(
-                            color: Colors.white60,
-                            fontSize: 12.5,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (favorite.note != null &&
-                            favorite.note!.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          CupertinoCrystalPill(
-                            onTap: onEditNote,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
+                        // Sculpted Liquid Crystal Location Gem Badge
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(13),
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0x40007AFF), Color(0x180051B3)],
                             ),
-                            backgroundColor:
-                                Colors.white.withValues(alpha: 0.08),
-                            borderColor:
-                                Colors.white.withValues(alpha: 0.14),
-                            borderRadius: 8,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  CupertinoIcons.tag_fill,
-                                  size: 11,
-                                  color: Color(0xFF60A5FA),
+                            border: Border.all(
+                              color: const Color(0x8060A5FA),
+                              width: 0.8,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF007AFF)
+                                    .withValues(alpha: 0.25),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              CupertinoIcons.location_fill,
+                              color: Color(0xFF60A5FA),
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+
+                        // Name, details and note pill
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                favorite.name,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
                                 ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    favorite.note!,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11.5,
-                                      fontStyle: FontStyle.italic,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                favorite.displayName,
+                                style: const TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 12.5,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (favorite.note != null &&
+                                  favorite.note!.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                CupertinoCrystalPill(
+                                  onTap: onEditNote,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  backgroundColor: Colors.white.withValues(
+                                    alpha: 0.08,
+                                  ),
+                                  borderColor: Colors.white.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: 8,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        CupertinoIcons.tag_fill,
+                                        size: 11,
+                                        color: Color(0xFF60A5FA),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          favorite.note!,
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 11.5,
+                                            fontStyle: FontStyle.italic,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      const Icon(
+                                        CupertinoIcons.pencil,
+                                        size: 10,
+                                        color: Colors.white38,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(width: 5),
-                                const Icon(
-                                  CupertinoIcons.pencil,
-                                  size: 10,
-                                  color: Colors.white38,
-                                ),
                               ],
+                            ],
+                          ),
+                        ),
+
+                        // Trailing subtle crystal navigation arrow
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.06),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.10),
+                              width: 0.8,
                             ),
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  // Trailing subtle crystal navigation arrow
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.06),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        CupertinoIcons.chevron_forward,
-                        color: Colors.white38,
-                        size: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 12),
-              // Subtle specular gradient separator
-              Container(
-                height: 0.6,
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white24,
-                      Colors.white10,
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // Live Weather Status Capsule & Coordinates Row
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  // Coordinates pill badge
-                  CupertinoCrystalPill(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    backgroundColor: Colors.white.withValues(alpha: 0.05),
-                    borderColor: Colors.white.withValues(alpha: 0.09),
-                    borderRadius: 8,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          CupertinoIcons.compass,
-                          size: 12,
-                          color: Colors.white38,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '${favorite.latitude.toStringAsFixed(3)}° N, ${favorite.longitude.toStringAsFixed(3)}° E',
-                          style: const TextStyle(
-                            color: Colors.white54,
-                            fontSize: 11,
-                            letterSpacing: 0.1,
-                            fontWeight: FontWeight.w500,
+                          child: const Center(
+                            child: Icon(
+                              CupertinoIcons.chevron_forward,
+                              color: Colors.white38,
+                              size: 13,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
 
-                  // Live Precipitation Status
-                  FutureBuilder<PrecipPointResult?>(
-                    future: precipFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState ==
-                          ConnectionState.waiting) {
-                        return CupertinoCrystalPill(
+                    const SizedBox(height: 12),
+                    // Subtle specular gradient separator
+                    Container(
+                      height: 0.6,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.white24,
+                            Colors.white10,
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Live Weather Status Capsule & Coordinates Row
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        // Coordinates pill badge
+                        CupertinoCrystalPill(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 3,
                           ),
-                          backgroundColor:
-                              Colors.white.withValues(alpha: 0.06),
-                          borderColor:
-                              Colors.white.withValues(alpha: 0.1),
+                          backgroundColor: Colors.white.withValues(alpha: 0.05),
+                          borderColor: Colors.white.withValues(alpha: 0.09),
                           borderRadius: 8,
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              SizedBox(
-                                width: 10,
-                                height: 10,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 1.5,
-                                  color: Color(0xFF60A5FA),
-                                ),
+                              const Icon(
+                                CupertinoIcons.compass,
+                                size: 12,
+                                color: Colors.white38,
                               ),
-                              SizedBox(width: 6),
+                              const SizedBox(width: 5),
                               Text(
-                                'Comprovant...',
-                                style: TextStyle(
-                                  color: Colors.white38,
+                                '${favorite.latitude.toStringAsFixed(3)}° N, ${favorite.longitude.toStringAsFixed(3)}° E',
+                                style: const TextStyle(
+                                  color: Colors.white54,
                                   fontSize: 11,
+                                  letterSpacing: 0.1,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
                           ),
-                        );
-                      }
-
-                      final result = snapshot.data;
-                      if (result == null) {
-                        return CupertinoCrystalPill(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          backgroundColor:
-                              Colors.white.withValues(alpha: 0.06),
-                          borderColor:
-                              Colors.white.withValues(alpha: 0.1),
-                          borderRadius: 8,
-                          child: const Text(
-                            'Sense dades',
-                            style: TextStyle(
-                              color: Colors.white38,
-                              fontSize: 11,
-                            ),
-                          ),
-                        );
-                      }
-
-                      final total = result.totalMm;
-                      final hasRain = total > 0.05;
-
-                      return CupertinoCrystalPill(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
                         ),
-                        backgroundColor: hasRain
-                            ? const Color(0xFF007AFF)
-                                .withValues(alpha: 0.22)
-                            : Colors.white.withValues(alpha: 0.08),
-                        borderColor: hasRain
-                            ? const Color(0xFF007AFF)
-                                .withValues(alpha: 0.6)
-                            : Colors.white.withValues(alpha: 0.12),
-                        glowColor: hasRain
-                            ? const Color(0xFF007AFF)
-                            : null,
-                        borderRadius: 10,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              hasRain
-                                  ? CupertinoIcons.drop_fill
-                                  : CupertinoIcons.cloud_sun_fill,
-                              size: 13,
-                              color: hasRain
-                                  ? const Color(0xFF60A5FA)
-                                  : Colors.white60,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              hasRain
-                                  ? '${total.toStringAsFixed(1)} mm/h • ${_formatIntensity(total)}'
-                                  : 'Sense pluja • 0.0 mm',
-                              style: TextStyle(
-                                color: hasRain
-                                    ? const Color(0xFF90CAF9)
-                                    : Colors.white70,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
+
+                        // Live Precipitation Status
+                        FutureBuilder<PrecipPointResult?>(
+                          future: precipFuture,
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return CupertinoCrystalPill(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.06,
+                                ),
+                                borderColor: Colors.white.withValues(
+                                  alpha: 0.1,
+                                ),
+                                borderRadius: 8,
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 10,
+                                      height: 10,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.5,
+                                        color: Color(0xFF60A5FA),
+                                      ),
+                                    ),
+                                    SizedBox(width: 6),
+                                    Text(
+                                      'Comprovant...',
+                                      style: TextStyle(
+                                        color: Colors.white38,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+
+                            final result = snapshot.data;
+                            if (result == null) {
+                              return CupertinoCrystalPill(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.06,
+                                ),
+                                borderColor: Colors.white.withValues(
+                                  alpha: 0.1,
+                                ),
+                                borderRadius: 8,
+                                child: const Text(
+                                  'Sense dades',
+                                  style: TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              );
+                            }
+
+                            final total = result.totalMm;
+                            final hasRain = total > 0.05;
+
+                            return CupertinoCrystalPill(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              CupertinoIcons.chevron_forward,
-                              size: 12,
-                              color: Colors.white38,
-                            ),
-                          ],
+                              backgroundColor: hasRain
+                                  ? const Color(0xFF007AFF)
+                                        .withValues(alpha: 0.22)
+                                  : Colors.white.withValues(alpha: 0.08),
+                              borderColor: hasRain
+                                  ? const Color(0xFF007AFF)
+                                        .withValues(alpha: 0.6)
+                                  : Colors.white.withValues(alpha: 0.12),
+                              glowColor: hasRain
+                                  ? const Color(0xFF007AFF)
+                                  : null,
+                              borderRadius: 10,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    hasRain
+                                        ? CupertinoIcons.drop_fill
+                                        : CupertinoIcons.cloud_sun_fill,
+                                    size: 13,
+                                    color: hasRain
+                                        ? const Color(0xFF60A5FA)
+                                        : Colors.white60,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    hasRain
+                                        ? '${total.toStringAsFixed(1)} mm/h • ${_formatIntensity(total)}'
+                                        : 'Sense pluja • 0.0 mm',
+                                    style: TextStyle(
+                                      color: hasRain
+                                          ? const Color(0xFF90CAF9)
+                                          : Colors.white70,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    CupertinoIcons.chevron_forward,
+                                    size: 12,
+                                    color: Colors.white38,
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-      ],
-    ),
-  ),
-),
-);
+      ),
+    );
   }
 
   String _formatIntensity(double mm) {

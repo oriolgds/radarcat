@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
+
 import '../../domain/entities/forecast_entities.dart';
 
 /// Remote data source responsible for fetching and parsing official Meteocat forecasts:
@@ -8,8 +10,10 @@ import '../../domain/entities/forecast_entities.dart';
 class MeteocatForecastRemoteDataSource {
   final Dio _dio;
 
-  static const String generalForecastUrl = 'https://meteo.cat/prediccio/general';
-  static const String municipalBaseUrl = 'https://meteo.cat/prediccio/municipal';
+  static const String generalForecastUrl =
+      'https://meteo.cat/prediccio/general';
+  static const String municipalBaseUrl =
+      'https://meteo.cat/prediccio/municipal';
 
   // In-memory caches with TTL
   List<GeneralForecast>? _cachedGeneralForecast;
@@ -17,24 +21,23 @@ class MeteocatForecastRemoteDataSource {
   static const Duration _generalCacheTtl = Duration(minutes: 15);
 
   final Map<String, ({MunicipalForecast forecast, DateTime fetchedAt})>
-      _municipalCache = {};
+  _municipalCache = {};
   static const Duration _municipalCacheTtl = Duration(minutes: 20);
 
   MeteocatForecastRemoteDataSource({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 10),
-                headers: {
-                  'User-Agent':
-                      'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
-                  'Accept':
-                      'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                  'Accept-Language': 'ca,es,en;q=0.9',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 10),
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Accept-Language': 'ca,es,en;q=0.9',
+              },
+            ),
+          );
 
   /// Fetches the general 3-day forecast and active SMP alerts for Catalonia.
   Future<List<GeneralForecast>> fetchGeneralForecast({
@@ -43,7 +46,8 @@ class MeteocatForecastRemoteDataSource {
     if (!forceRefresh &&
         _cachedGeneralForecast != null &&
         _generalForecastCacheTime != null &&
-        DateTime.now().difference(_generalForecastCacheTime!) < _generalCacheTtl) {
+        DateTime.now().difference(_generalForecastCacheTime!) <
+            _generalCacheTtl) {
       return _cachedGeneralForecast!;
     }
 
@@ -95,8 +99,8 @@ class MeteocatForecastRemoteDataSource {
         if (rawDay is! Map<String, dynamic>) continue;
 
         final rawDate = rawDay['dia']?.toString() ?? '';
-        final parsedDate = DateTime.tryParse(rawDate.replaceAll('Z', '')) ??
-            DateTime.now();
+        final parsedDate =
+            DateTime.tryParse(rawDate.replaceAll('Z', '')) ?? DateTime.now();
 
         final generalMap = rawDay['general'] as Map<String, dynamic>? ?? {};
         final varsMap = generalMap['variables'] as Map<String, dynamic>? ?? {};
@@ -195,13 +199,15 @@ class MeteocatForecastRemoteDataSource {
         final meteor = item['meteor'] is Map<String, dynamic>
             ? item['meteor'] as Map<String, dynamic>
             : null;
-        final meteorName = meteor?['nom']?.toString() ??
+        final meteorName =
+            meteor?['nom']?.toString() ??
             item['tipus']?.toString() ??
             'Avís Meteorològic';
         final statusMap = item['estat'] is Map<String, dynamic>
             ? item['estat'] as Map<String, dynamic>
             : null;
-        final status = statusMap?['nom']?.toString() ??
+        final status =
+            statusMap?['nom']?.toString() ??
             (item['estat'] is String ? item['estat'] as String : 'Obert');
 
         final innerAvisos = item['avisos'] as List<dynamic>? ?? [];
@@ -209,7 +215,9 @@ class MeteocatForecastRemoteDataSource {
           if (inner is! Map<String, dynamic>) continue;
           final startIso = inner['dataInici']?.toString();
           final endIso = inner['dataFi']?.toString();
-          final startDate = startIso != null ? DateTime.tryParse(startIso) : null;
+          final startDate = startIso != null
+              ? DateTime.tryParse(startIso)
+              : null;
           final endDate = endIso != null ? DateTime.tryParse(endIso) : null;
 
           final evolucions = inner['evolucions'] as List<dynamic>? ?? [];
@@ -307,7 +315,8 @@ class MeteocatForecastRemoteDataSource {
     if (nameMatch != null) {
       name = nameMatch.group(1)!.trim();
     } else {
-      final titleMatch = RegExp(r'<title>(.*?) \| Meteocat</title>').firstMatch(html);
+      final titleMatch = RegExp(r'<title>(.*?) \| Meteocat</title>')
+          .firstMatch(html);
       if (titleMatch != null) {
         name = titleMatch
             .group(1)!
@@ -335,57 +344,73 @@ class MeteocatForecastRemoteDataSource {
         final content = tm.group(3) ?? '';
         final isTomorrow = tIdx > 0;
 
-        final timeMatch = RegExp(r'<time[^>]*datetime=[\x27\x22]([^\x27\x22]+)[\x27\x22][^>]*>([^<]+)</time>').firstMatch(content);
+        final timeMatch = RegExp(
+          r'<time[^>]*datetime=[\x27\x22]([^\x27\x22]+)[\x27\x22][^>]*>([^<]+)</time>',
+        ).firstMatch(content);
         final rawLabel = timeMatch?.group(2)?.trim() ?? dataTab.trim();
         final dayLabel = _formatDayLabel(rawLabel);
 
-        final tableMatch = RegExp(r'<table[^>]*>(.*?)</table>', dotAll: true).firstMatch(content);
+        final tableMatch = RegExp(
+          r'<table[^>]*>(.*?)</table>',
+          dotAll: true,
+        ).firstMatch(content);
         if (tableMatch == null) continue;
 
         final tableHtml = tableMatch.group(1)!;
-        final rows = RegExp(r'<tr[^>]*>(.*?)</tr>', dotAll: true)
-            .allMatches(tableHtml)
-            .map((m) => m.group(1)!)
-            .toList();
+        final rows = RegExp(
+          r'<tr[^>]*>(.*?)</tr>',
+          dotAll: true,
+        ).allMatches(tableHtml).map((m) => m.group(1)!).toList();
 
         if (rows.length >= 4) {
           final hours = RegExp(r'<th[^>]*>(.*?)</th>', dotAll: true)
               .allMatches(rows[0])
-              .map((m) => int.tryParse(m.group(1)!.replaceAll(RegExp(r'\D'), '')))
+              .map(
+                (m) => int.tryParse(m.group(1)!.replaceAll(RegExp(r'\D'), '')),
+              )
               .whereType<int>()
               .toList();
 
           final skyIcons = <String?>[];
           final skyDescs = <String?>[];
-          final skyCells = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
-              .allMatches(rows[1])
-              .map((m) => m.group(1)!)
-              .toList();
+          final skyCells = RegExp(
+            r'<td[^>]*>(.*?)</td>',
+            dotAll: true,
+          ).allMatches(rows[1]).map((m) => m.group(1)!).toList();
 
           for (final cell in skyCells) {
             final srcMatch = RegExp(r'<img[^>]+src="([^"]+)"').firstMatch(cell);
             skyIcons.add(srcMatch?.group(1));
 
-            final descMatch = RegExp(r'title="([^"]+)"|alt="([^"]+)"').firstMatch(cell);
+            final descMatch = RegExp(r'title="([^"]+)"|alt="([^"]+)"')
+                .firstMatch(cell);
             final rawDesc = descMatch?.group(1) ?? descMatch?.group(2);
             skyDescs.add(rawDesc != null ? _decodeHtmlEntities(rawDesc) : null);
           }
 
           final temps = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
               .allMatches(rows[2])
-              .map((m) => double.tryParse(m.group(1)!.replaceAll(RegExp(r'[^\d.-]'), '')))
+              .map(
+                (m) => double.tryParse(
+                  m.group(1)!.replaceAll(RegExp(r'[^\d.-]'), ''),
+                ),
+              )
               .toList();
 
           final precips = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
               .allMatches(rows[3])
-              .map((m) => double.tryParse(m.group(1)!.replaceAll(RegExp(r'[^\d.-]'), '')))
+              .map(
+                (m) => double.tryParse(
+                  m.group(1)!.replaceAll(RegExp(r'[^\d.-]'), ''),
+                ),
+              )
               .toList();
 
           final windTds = rows.length >= 5
-              ? RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
-                  .allMatches(rows[4])
-                  .map((m) => m.group(1)!)
-                  .toList()
+              ? RegExp(
+                  r'<td[^>]*>(.*?)</td>',
+                  dotAll: true,
+                ).allMatches(rows[4]).map((m) => m.group(1)!).toList()
               : <String>[];
 
           for (var i = 0; i < hours.length; i++) {
@@ -426,8 +451,12 @@ class MeteocatForecastRemoteDataSource {
 
           // Build daily item from this tab
           final validTemps = temps.whereType<double>().toList();
-          final minT = validTemps.isNotEmpty ? validTemps.reduce((a, b) => a < b ? a : b).round() : 10;
-          final maxT = validTemps.isNotEmpty ? validTemps.reduce((a, b) => a > b ? a : b).round() : 20;
+          final minT = validTemps.isNotEmpty
+              ? validTemps.reduce((a, b) => a < b ? a : b).round()
+              : 10;
+          final maxT = validTemps.isNotEmpty
+              ? validTemps.reduce((a, b) => a > b ? a : b).round()
+              : 20;
 
           // Representative midday icon (14h, 12h, or middle)
           int midIdx = 0;
@@ -438,7 +467,9 @@ class MeteocatForecastRemoteDataSource {
           } else if (skyIcons.isNotEmpty) {
             midIdx = skyIcons.length ~/ 2;
           }
-          final repIcon = midIdx < skyIcons.length ? skyIcons[midIdx] : (skyIcons.isNotEmpty ? skyIcons.first : null);
+          final repIcon = midIdx < skyIcons.length
+              ? skyIcons[midIdx]
+              : (skyIcons.isNotEmpty ? skyIcons.first : null);
 
           final hasRain = precips.whereType<double>().any((p) => p > 0);
           final precipProb = hasRain ? 50 : 0;
@@ -456,63 +487,82 @@ class MeteocatForecastRemoteDataSource {
       }
     } else {
       // Fallback: parse tables from properesHores section if tabs not structured with tabs-dia
-      final properesHoresPos = html.indexOf('Meteocat.properesHoresMunicipal.init()');
+      final properesHoresPos = html.indexOf(
+        'Meteocat.properesHoresMunicipal.init()',
+      );
       if (properesHoresPos != -1) {
         final sectionStart = html.indexOf('Properes hores');
-        final searchFrom = (sectionStart != -1 && sectionStart < properesHoresPos)
+        final searchFrom =
+            (sectionStart != -1 && sectionStart < properesHoresPos)
             ? sectionStart
             : 0;
         final sectionHtml = html.substring(searchFrom, properesHoresPos);
 
-        final tableMatches = RegExp(r'<table[^>]*>(.*?)</table>', dotAll: true)
-            .allMatches(sectionHtml)
-            .toList();
+        final tableMatches = RegExp(
+          r'<table[^>]*>(.*?)</table>',
+          dotAll: true,
+        ).allMatches(sectionHtml).toList();
 
         for (var tIdx = 0; tIdx < tableMatches.length; tIdx++) {
           final tableHtml = tableMatches[tIdx].group(1)!;
           final isTomorrow = tIdx > 0;
-          final rows = RegExp(r'<tr[^>]*>(.*?)</tr>', dotAll: true)
-              .allMatches(tableHtml)
-              .map((m) => m.group(1)!)
-              .toList();
+          final rows = RegExp(
+            r'<tr[^>]*>(.*?)</tr>',
+            dotAll: true,
+          ).allMatches(tableHtml).map((m) => m.group(1)!).toList();
 
           if (rows.length >= 5) {
             final hours = RegExp(r'<th[^>]*>(.*?)</th>', dotAll: true)
                 .allMatches(rows[0])
-                .map((m) => int.tryParse(m.group(1)!.replaceAll(RegExp(r'\D'), '')))
+                .map(
+                  (m) =>
+                      int.tryParse(m.group(1)!.replaceAll(RegExp(r'\D'), '')),
+                )
                 .whereType<int>()
                 .toList();
 
             final skyIcons = <String?>[];
             final skyDescs = <String?>[];
-            final skyCells = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
-                .allMatches(rows[1])
-                .map((m) => m.group(1)!)
-                .toList();
+            final skyCells = RegExp(
+              r'<td[^>]*>(.*?)</td>',
+              dotAll: true,
+            ).allMatches(rows[1]).map((m) => m.group(1)!).toList();
 
             for (final cell in skyCells) {
-              final srcMatch = RegExp(r'<img[^>]+src="([^"]+)"').firstMatch(cell);
+              final srcMatch = RegExp(r'<img[^>]+src="([^"]+)"')
+                  .firstMatch(cell);
               skyIcons.add(srcMatch?.group(1));
 
-              final descMatch = RegExp(r'title="([^"]+)"|alt="([^"]+)"').firstMatch(cell);
+              final descMatch = RegExp(r'title="([^"]+)"|alt="([^"]+)"')
+                  .firstMatch(cell);
               final rawDesc = descMatch?.group(1) ?? descMatch?.group(2);
-              skyDescs.add(rawDesc != null ? _decodeHtmlEntities(rawDesc) : null);
+              skyDescs.add(
+                rawDesc != null ? _decodeHtmlEntities(rawDesc) : null,
+              );
             }
 
             final temps = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
                 .allMatches(rows[2])
-                .map((m) => double.tryParse(m.group(1)!.replaceAll(RegExp(r'[^\d.-]'), '')))
+                .map(
+                  (m) => double.tryParse(
+                    m.group(1)!.replaceAll(RegExp(r'[^\d.-]'), ''),
+                  ),
+                )
                 .toList();
 
             final precips = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
                 .allMatches(rows[3])
-                .map((m) => double.tryParse(m.group(1)!.replaceAll(RegExp(r'[^\d.-]'), '')))
+                .map(
+                  (m) => double.tryParse(
+                    m.group(1)!.replaceAll(RegExp(r'[^\d.-]'), ''),
+                  ),
+                )
                 .toList();
 
-            final windTds = RegExp(r'<td[^>]*>(.*?)</td>', dotAll: true)
-                .allMatches(rows[4])
-                .map((m) => m.group(1)!)
-                .toList();
+            final windTds = RegExp(
+              r'<td[^>]*>(.*?)</td>',
+              dotAll: true,
+            ).allMatches(rows[4]).map((m) => m.group(1)!).toList();
 
             for (var i = 0; i < hours.length; i++) {
               final h = hours[i];
@@ -560,7 +610,9 @@ class MeteocatForecastRemoteDataSource {
     // Find the first Javascript object passed to renderitzarGrafica:
     // Meteocat.graficaMunicipal.renderitzarGrafica('grafica-municipal', { ... }, { ... });
     String? rawG;
-    final renderPos = html.indexOf('Meteocat.graficaMunicipal.renderitzarGrafica(');
+    final renderPos = html.indexOf(
+      'Meteocat.graficaMunicipal.renderitzarGrafica(',
+    );
     if (renderPos != -1) {
       final after = html.substring(renderPos);
       final objStart = after.indexOf('{');
@@ -587,52 +639,56 @@ class MeteocatForecastRemoteDataSource {
     }
 
     if (rawG != null) {
-      final diesMatch = RegExp(r'[\x27\x22]dies[\x27\x22]\s*:\s*\[(.*?)\]').firstMatch(rawG);
-      final tmaxMatch = RegExp(r'[\x27\x22]tmax[\x27\x22]\s*:\s*\[(.*?)\]').firstMatch(rawG);
-      final tminMatch = RegExp(r'[\x27\x22]tmin[\x27\x22]\s*:\s*\[(.*?)\]').firstMatch(rawG);
-      final pprecMatch = RegExp(r'[\x27\x22]pprec[\x27\x22]\s*:\s*\[(.*?)\]').firstMatch(rawG);
+      final diesMatch = RegExp(r'[\x27\x22]dies[\x27\x22]\s*:\s*\[(.*?)\]')
+          .firstMatch(rawG);
+      final tmaxMatch = RegExp(r'[\x27\x22]tmax[\x27\x22]\s*:\s*\[(.*?)\]')
+          .firstMatch(rawG);
+      final tminMatch = RegExp(r'[\x27\x22]tmin[\x27\x22]\s*:\s*\[(.*?)\]')
+          .firstMatch(rawG);
+      final pprecMatch = RegExp(r'[\x27\x22]pprec[\x27\x22]\s*:\s*\[(.*?)\]')
+          .firstMatch(rawG);
 
       final dies = diesMatch != null
           ? RegExp(r'[\x27\x22]([^\x27\x22]+)[\x27\x22]')
-              .allMatches(diesMatch.group(1)!)
-              .map((m) => m.group(1)!)
-              .toList()
+                .allMatches(diesMatch.group(1)!)
+                .map((m) => m.group(1)!)
+                .toList()
           : <String>[];
 
       final tmax = tmaxMatch != null
           ? tmaxMatch
-              .group(1)!
-              .split(',')
-              .map((s) => int.tryParse(s.trim()) ?? 0)
-              .toList()
+                .group(1)!
+                .split(',')
+                .map((s) => int.tryParse(s.trim()) ?? 0)
+                .toList()
           : <int>[];
 
       final tmin = tminMatch != null
           ? tminMatch
-              .group(1)!
-              .split(',')
-              .map((s) => int.tryParse(s.trim()) ?? 0)
-              .toList()
+                .group(1)!
+                .split(',')
+                .map((s) => int.tryParse(s.trim()) ?? 0)
+                .toList()
           : <int>[];
 
       final pprec = pprecMatch != null
           ? pprecMatch
-              .group(1)!
-              .split(',')
-              .map((s) => int.tryParse(s.trim()) ?? 0)
-              .toList()
+                .group(1)!
+                .split(',')
+                .map((s) => int.tryParse(s.trim()) ?? 0)
+                .toList()
           : <int>[];
 
       final estatcelArray = rawG.findJsArrayAfter('estatcel');
       final icons = estatcelArray != null
           ? RegExp(r'url\(([^\)]+)\)')
-              .allMatches(estatcelArray)
-              .map((m) => m.group(1)!)
-              .toList()
+                .allMatches(estatcelArray)
+                .map((m) => m.group(1)!)
+                .toList()
           : (RegExp(r'url\(([^\)]+)\)')
-              .allMatches(rawG)
-              .map((m) => m.group(1)!)
-              .toList());
+                .allMatches(rawG)
+                .map((m) => m.group(1)!)
+                .toList());
 
       // If we got days from tabs, merge chart days without duplicating days already present
       final existingDayNums = <int>{};
@@ -647,7 +703,9 @@ class MeteocatForecastRemoteDataSource {
       for (var i = 0; i < dies.length; i++) {
         final dayStr = dies[i];
         final numMatch = RegExp(r'\d+').firstMatch(dayStr);
-        final dayNum = numMatch != null ? int.tryParse(numMatch.group(0)!) : null;
+        final dayNum = numMatch != null
+            ? int.tryParse(numMatch.group(0)!)
+            : null;
 
         if (dayNum != null && existingDayNums.contains(dayNum)) {
           // Already have more detailed hourly data for this day from tabs
@@ -724,7 +782,10 @@ String _decodeHtmlEntities(String text) {
 
 String _formatDayLabel(String raw) {
   final clean = raw.trim();
-  final m = RegExp(r'^(dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge)\s*(\d+)', caseSensitive: false).firstMatch(clean);
+  final m = RegExp(
+    r'^(dilluns|dimarts|dimecres|dijous|divendres|dissabte|diumenge)\s*(\d+)',
+    caseSensitive: false,
+  ).firstMatch(clean);
   if (m != null) {
     final name = m.group(1)!.toLowerCase();
     final num = m.group(2)!;

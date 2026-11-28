@@ -27,33 +27,29 @@ class SatelliteTilePreloader {
     final xMax = ((bounds.east + 180.0) / 360.0 * n).floor().clamp(0, n - 1);
 
     // Latitude to Tile Y (Spherical Mercator)
-    final latRadNorth = (bounds.north.clamp(-85.05112878, 85.05112878)) *
-        math.pi /
-        180.0;
-    final latRadSouth = (bounds.south.clamp(-85.05112878, 85.05112878)) *
-        math.pi /
-        180.0;
+    final latRadNorth =
+        (bounds.north.clamp(-85.05112878, 85.05112878)) * math.pi / 180.0;
+    final latRadSouth =
+        (bounds.south.clamp(-85.05112878, 85.05112878)) * math.pi / 180.0;
 
     final yMin =
         ((1.0 -
-                        math.log(
-                              math.tan(latRadNorth) +
-                                  (1.0 / math.cos(latRadNorth)),
-                            ) /
-                            math.pi) /
-                    2.0 *
-                    n)
+                    math.log(
+                          math.tan(latRadNorth) + (1.0 / math.cos(latRadNorth)),
+                        ) /
+                        math.pi) /
+                2.0 *
+                n)
             .floor()
             .clamp(0, n - 1);
     final yMax =
         ((1.0 -
-                        math.log(
-                              math.tan(latRadSouth) +
-                                  (1.0 / math.cos(latRadSouth)),
-                            ) /
-                            math.pi) /
-                    2.0 *
-                    n)
+                    math.log(
+                          math.tan(latRadSouth) + (1.0 / math.cos(latRadSouth)),
+                        ) /
+                        math.pi) /
+                2.0 *
+                n)
             .floor()
             .clamp(0, n - 1);
 
@@ -101,15 +97,19 @@ class SatelliteTilePreloader {
     // Sort tileCoordinates from center outwards so the visible center loads first
     final sortedCoords = List<TileCoordinates>.from(tileCoordinates);
     if (sortedCoords.isNotEmpty) {
-      final centerX = sortedCoords.map((c) => c.x).reduce((a, b) => a + b) /
+      final centerX =
+          sortedCoords.map((c) => c.x).reduce((a, b) => a + b) /
           sortedCoords.length;
-      final centerY = sortedCoords.map((c) => c.y).reduce((a, b) => a + b) /
+      final centerY =
+          sortedCoords.map((c) => c.y).reduce((a, b) => a + b) /
           sortedCoords.length;
 
       sortedCoords.sort((a, b) {
-        final distA = (a.x - centerX) * (a.x - centerX) +
+        final distA =
+            (a.x - centerX) * (a.x - centerX) +
             (a.y - centerY) * (a.y - centerY);
-        final distB = (b.x - centerX) * (b.x - centerX) +
+        final distB =
+            (b.x - centerX) * (b.x - centerX) +
             (b.y - centerY) * (b.y - centerY);
         return distA.compareTo(distB);
       });

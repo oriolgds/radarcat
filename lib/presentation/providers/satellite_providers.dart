@@ -59,24 +59,22 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
 
   void _initListeners() {
     // When satellite layer is enabled, trigger immediate preloading
-    _ref.listen<bool>(
-      layerSettingsProvider.select((s) => s.satelliteEnabled),
-      (prev, next) {
-        if (next && (prev == null || !prev)) {
-          triggerPreloadNow();
-        }
-      },
-    );
+    _ref.listen<bool>(layerSettingsProvider.select((s) => s.satelliteEnabled), (
+      prev,
+      next,
+    ) {
+      if (next && (prev == null || !prev)) {
+        triggerPreloadNow();
+      }
+    });
   }
 
   /// Calculates the full list of URLs for the current/given viewport across all observation frames.
   List<String> getUrlsForViewport({LatLngBounds? bounds, double? zoom}) {
-    final activeBounds = bounds ??
+    final activeBounds =
+        bounds ??
         state.currentBounds ??
-        LatLngBounds(
-          const LatLng(40.4, 0.0),
-          const LatLng(43.0, 3.5),
-        );
+        LatLngBounds(const LatLng(40.4, 0.0), const LatLng(43.0, 3.5));
     final activeZoom = zoom ?? state.currentZoom;
     final timeline = _ref.read(timelineProvider);
     final frames = timeline.frames;
@@ -175,8 +173,10 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
       isCancelled: () => _epoch != currentEpoch,
       onProgress: (completed, _) {
         if (_epoch != currentEpoch) return;
-        final progress =
-            ((cachedCount + completed) / totalCount).clamp(0.0, 1.0);
+        final progress = ((cachedCount + completed) / totalCount).clamp(
+          0.0,
+          1.0,
+        );
         state = state.copyWith(preloadProgress: progress);
         _ref.read(timelineProvider.notifier).updatePreloadProgress(progress);
       },

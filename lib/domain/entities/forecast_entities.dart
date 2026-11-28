@@ -100,9 +100,13 @@ class ForecastPeriodSymbols {
     final simbols = (json['simbols'] is Map<String, dynamic>)
         ? json['simbols'] as Map<String, dynamic>
         : json;
-    final rawSky = (simbols['estatDelCel'] ?? simbols['simbols']) as List<dynamic>? ?? [];
-    final rawSea = (simbols['estatDelMar'] ?? simbols['estatsMar']) as List<dynamic>? ?? [];
-    final rawWind = (simbols['vent'] ?? simbols['vents']) as List<dynamic>? ?? [];
+    final rawSky =
+        (simbols['estatDelCel'] ?? simbols['simbols']) as List<dynamic>? ?? [];
+    final rawSea =
+        (simbols['estatDelMar'] ?? simbols['estatsMar']) as List<dynamic>? ??
+        [];
+    final rawWind =
+        (simbols['vent'] ?? simbols['vents']) as List<dynamic>? ?? [];
 
     int? tempTend;
     final rawTend = (json['tendencies'] as List<dynamic>?) ?? [];
@@ -148,7 +152,8 @@ class GeneralForecastVariables {
   factory GeneralForecastVariables.fromJson(Map<String, dynamic> json) {
     return GeneralForecastVariables(
       skyState: (json['estatDelCel'] ?? json['estatCel']) as String?,
-      precipitation: (json['precipitacions'] ?? json['precipitacio']) as String?,
+      precipitation:
+          (json['precipitacions'] ?? json['precipitacio']) as String?,
       temperature: (json['temperatures'] ?? json['temperatura']) as String?,
       visibility: json['visibilitat'] as String?,
       wind: json['vent'] as String?,
@@ -226,7 +231,8 @@ class SmpAlert {
 class ComarcaForecast {
   final int comarcaId;
   final int? skySymbol;
-  final int? precipProbability; // 1: null/molt baixa, 2: baixa, 3: mitjana, 4: alta
+  final int?
+  precipProbability; // 1: null/molt baixa, 2: baixa, 3: mitjana, 4: alta
   final int? precipIntensity;
   final int? precipAccumulation;
   final int? hailLevel;

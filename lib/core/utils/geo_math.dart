@@ -263,7 +263,12 @@ class GeoMath {
     var minDistance = double.infinity;
 
     for (final st in list) {
-      final d = haversineDistanceKm(point.latitude, point.longitude, st.lat, st.lon);
+      final d = haversineDistanceKm(
+        point.latitude,
+        point.longitude,
+        st.lat,
+        st.lon,
+      );
       if (d < minDistance) {
         minDistance = d;
         bestStation = st;

@@ -238,7 +238,10 @@ class TileCacheManager {
       final allFiles = <File>[];
       int totalSize = 0;
 
-      await for (final entity in cacheDir.list(recursive: true, followLinks: false)) {
+      await for (final entity in cacheDir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (entity is File) {
           try {
             final stat = await entity.stat();

@@ -21,12 +21,12 @@ import 'cupertino_glass.dart';
 export 'apple_weather_icon.dart';
 
 // ─── Semantic Apple Weather Color Tokens ──────────────────────────────────────
-const _kAppleBlue    = Color(0xFF007AFF);
-const _kAppleSky     = Color(0xFF38BDF8);
+const _kAppleBlue = Color(0xFF007AFF);
+const _kAppleSky = Color(0xFF38BDF8);
 const _kAppleSkyBlue = Color(0xFF5AC8FA);
-const _kAppleCyan    = Color(0xFF32D2FE);
-const _kAppleAmber   = Color(0xFFFF9F0A);
-const _kAppleYellow  = Color(0xFFFFCC00);
+const _kAppleCyan = Color(0xFF32D2FE);
+const _kAppleAmber = Color(0xFFFF9F0A);
+const _kAppleYellow = Color(0xFFFFCC00);
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  1. APPLE WEATHER HERO DISPLAY
@@ -216,7 +216,9 @@ class AppleHourlyForecastCard extends StatelessWidget {
                 );
 
                 return Padding(
-                  padding: EdgeInsets.only(right: idx == displayHourly.length - 1 ? 0 : 8),
+                  padding: EdgeInsets.only(
+                    right: idx == displayHourly.length - 1 ? 0 : 8,
+                  ),
                   child: _AppleHourlyCell(
                     label: label,
                     isNow: isNow,
@@ -273,7 +275,9 @@ class _AppleHourlyCell extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: isNow ? Colors.white : Colors.white.withValues(alpha: 0.70),
+              color: isNow
+                  ? Colors.white
+                  : Colors.white.withValues(alpha: 0.70),
               fontSize: 12,
               fontWeight: isNow ? FontWeight.w700 : FontWeight.w500,
               height: 1.15,
@@ -327,11 +331,7 @@ class _AppleHourlyCell extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF2997FF),
-              Color(0xFF0071E3),
-              Color(0xFF0051B3),
-            ],
+            colors: [Color(0xFF2997FF), Color(0xFF0071E3), Color(0xFF0051B3)],
           ),
           boxShadow: [
             BoxShadow(
@@ -513,10 +513,7 @@ class _AppleDailyRow extends StatelessWidget {
           SizedBox(
             width: 36,
             child: Center(
-              child: AppleWeatherIcon(
-                code: daily.skyIconUrl,
-                size: 22,
-              ),
+              child: AppleWeatherIcon(code: daily.skyIconUrl, size: 22),
             ),
           ),
 
@@ -688,16 +685,21 @@ class AppleWeatherGrid2x2 extends StatelessWidget {
       windSpeedKmh,
       humidity,
     );
-    final dewPoint = WeatherSymbolHelper.calculateDewPoint(currentTemp, humidity);
-    final windDir = WeatherSymbolHelper.formatWindDirection(windDirectionDegrees);
+    final dewPoint = WeatherSymbolHelper.calculateDewPoint(
+      currentTemp,
+      humidity,
+    );
+    final windDir = WeatherSymbolHelper.formatWindDirection(
+      windDirectionDegrees,
+    );
     final windDesc = WeatherSymbolHelper.getWindDescription(windSpeedKmh);
 
     final feelsDiff = (feelsLike - currentTemp).round();
     final feelsDesc = feelsDiff == 0
         ? 'Similar a la temperatura real'
         : (feelsDiff < 0
-            ? 'El vent fa que la sensació sigui més fresca'
-            : 'La humitat intensifica la xafogor');
+              ? 'El vent fa que la sensació sigui més fresca'
+              : 'La humitat intensifica la xafogor');
 
     final precipVal = (precipitationMm ?? 0.0).toStringAsFixed(1);
     final precipDesc = precipProbability != null && precipProbability! > 0
@@ -880,8 +882,9 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
     final nearest = GeoMath.findNearestStation(LatLng(lat, lon));
     if (nearest == null) return const SizedBox.shrink();
 
-    final detailsAsync =
-        ref.watch(xemaStationDetailsProvider(nearest.station.code));
+    final detailsAsync = ref.watch(
+      xemaStationDetailsProvider(nearest.station.code),
+    );
 
     return CupertinoGlassContainer(
       borderRadius: 22,
@@ -958,8 +961,11 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
           // Live Metrics Row
           detailsAsync.when(
             data: (details) {
-              final last = details.periods.isNotEmpty ? details.periods.last : null;
-              final tVal = last?.tempAvg ??
+              final last = details.periods.isNotEmpty
+                  ? details.periods.last
+                  : null;
+              final tVal =
+                  last?.tempAvg ??
                   details.station.currentTemperature ??
                   details.summary.avgTemp;
               final hVal = last?.humidity ?? details.summary.avgHumidity;
@@ -1028,8 +1034,11 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: const [
-                  Icon(CupertinoIcons.chart_bar_alt_fill,
-                      color: _kAppleSky, size: 13),
+                  Icon(
+                    CupertinoIcons.chart_bar_alt_fill,
+                    color: _kAppleSky,
+                    size: 13,
+                  ),
                   SizedBox(width: 7),
                   Text(
                     'Històrics i gràfiques de l\'estació',
@@ -1040,7 +1049,11 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
                     ),
                   ),
                   SizedBox(width: 4),
-                  Icon(CupertinoIcons.chevron_right, color: _kAppleSky, size: 11),
+                  Icon(
+                    CupertinoIcons.chevron_right,
+                    color: _kAppleSky,
+                    size: 11,
+                  ),
                 ],
               ),
             ),
@@ -1157,7 +1170,9 @@ class AppleSmpWarningBanner extends StatelessWidget {
                             const Spacer(),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 7, vertical: 2),
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: Color(alert.dangerColorHex),
                                 borderRadius: BorderRadius.circular(6),
@@ -1173,7 +1188,8 @@ class AppleSmpWarningBanner extends StatelessWidget {
                             ),
                           ],
                         ),
-                        if (alert.comment != null && alert.comment!.isNotEmpty) ...[
+                        if (alert.comment != null &&
+                            alert.comment!.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Text(
                             alert.comment!,
@@ -1268,7 +1284,11 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
           width: 0.8,
         ),
         boxShadow: const [
-          BoxShadow(color: Colors.black87, blurRadius: 40, offset: Offset(0, -6)),
+          BoxShadow(
+            color: Colors.black87,
+            blurRadius: 40,
+            offset: Offset(0, -6),
+          ),
         ],
       ),
       child: SafeArea(
@@ -1316,8 +1336,11 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
                           width: 0.8,
                         ),
                       ),
-                      child: const Icon(CupertinoIcons.xmark,
-                          color: Colors.white70, size: 14),
+                      child: const Icon(
+                        CupertinoIcons.xmark,
+                        color: Colors.white70,
+                        size: 14,
+                      ),
                     ),
                   ),
                 ],
@@ -1340,8 +1363,11 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: [
-                    Icon(CupertinoIcons.search,
-                        color: Colors.white.withValues(alpha: 0.45), size: 16),
+                    Icon(
+                      CupertinoIcons.search,
+                      color: Colors.white.withValues(alpha: 0.45),
+                      size: 16,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
@@ -1371,8 +1397,11 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
                           _searchCtrl.clear();
                           _onSearchChanged('');
                         },
-                        child: Icon(CupertinoIcons.clear_circled_solid,
-                            color: Colors.white.withValues(alpha: 0.40), size: 16),
+                        child: Icon(
+                          CupertinoIcons.clear_circled_solid,
+                          color: Colors.white.withValues(alpha: 0.40),
+                          size: 16,
+                        ),
                       ),
                   ],
                 ),
@@ -1554,7 +1583,9 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
           BouncyPressable(
             onTap: () async {
               HapticFeedback.lightImpact();
-              await ref.read(favoritesControllerProvider).addFavorite(
+              await ref
+                  .read(favoritesControllerProvider)
+                  .addFavorite(
                     name: widget.currentName,
                     displayName: widget.currentComarca != null
                         ? '${widget.currentName} (${widget.currentComarca})'
@@ -1575,8 +1606,11 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(CupertinoIcons.star_fill,
-                      color: _kAppleYellow, size: 16),
+                  const Icon(
+                    CupertinoIcons.star_fill,
+                    color: _kAppleYellow,
+                    size: 16,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -1588,8 +1622,11 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
                       ),
                     ),
                   ),
-                  const Icon(CupertinoIcons.plus_circle_fill,
-                      color: _kAppleYellow, size: 18),
+                  const Icon(
+                    CupertinoIcons.plus_circle_fill,
+                    color: _kAppleYellow,
+                    size: 18,
+                  ),
                 ],
               ),
             ),
@@ -1633,7 +1670,8 @@ class _AppleCityManagerSheetState extends ConsumerState<AppleCityManagerSheet> {
               padding: const EdgeInsets.only(bottom: 8),
               child: _AppleFavoriteCityCard(
                 fav: fav,
-                isActive: fav.name.toLowerCase() == widget.currentName.toLowerCase(),
+                isActive:
+                    fav.name.toLowerCase() == widget.currentName.toLowerCase(),
                 onSelect: () {
                   HapticFeedback.selectionClick();
                   final mun = MeteocatMunicipalitiesStaticData.findNearest(
@@ -1754,10 +1792,7 @@ class _AppleCardSectionHeader extends StatelessWidget {
   final IconData icon;
   final String title;
 
-  const _AppleCardSectionHeader({
-    required this.icon,
-    required this.title,
-  });
+  const _AppleCardSectionHeader({required this.icon, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -1844,7 +1879,10 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
                     onTapRadar();
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
                       color: Colors.transparent,
@@ -1876,7 +1914,10 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
                   scaleDown: 0.96,
                   onTap: onTapPrediction,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
                       gradient: const LinearGradient(
@@ -1890,13 +1931,15 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF007AFF).withValues(alpha: 0.55),
+                          color: const Color(0xFF007AFF)
+                              .withValues(alpha: 0.55),
                           blurRadius: 14,
                           spreadRadius: 1,
                           offset: const Offset(0, 2),
                         ),
                         BoxShadow(
-                          color: const Color(0xFF00D4FF).withValues(alpha: 0.35),
+                          color: const Color(0xFF00D4FF)
+                              .withValues(alpha: 0.35),
                           blurRadius: 8,
                           offset: const Offset(0, 1),
                         ),
@@ -1958,4 +2001,3 @@ class ApplePredictionBottomModeSwitcher extends StatelessWidget {
     );
   }
 }
-
