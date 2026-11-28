@@ -34,7 +34,7 @@ jobs:
         uses: actions/setup-java@v5.7.0
         with:
           distribution: 'zulu'
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4.4.3
@@ -133,7 +133,7 @@ jobs:
               printf '%s\n' '| Status | Details |' '| :--- | :--- |'
               printf '| **Event** | Pull Request (#%s / %s) |\n' "$PR_NUMBER" "$HEAD_REF"
               printf '%s\n' '| **Flutter Analyze** | ${{ steps.analyze.outcome == 'success' && 'PASSED ✅' || steps.analyze.outcome == 'failure' && 'FAILED ❌' || 'SKIPPED ⚪' }} |'
-              printf '%s\n' '| **Environment** | Java 17 (Zulu) • Flutter (stable) |'
+              printf '%s\n' '| **Environment** | Java 21 (Zulu) • Flutter (stable) |'
             } >> "$GITHUB_STEP_SUMMARY"
           else
             AAB_PATH="build/app/outputs/bundle/release/app-release.aab"
@@ -159,7 +159,7 @@ jobs:
                 else
                   printf '%s\n' '| **Google Play Track** | `internal` (Upload Skipped / Already Exists ⚠️) |'
                 fi
-                printf '%s\n' '| **Environment** | Java 17 (Zulu) • Flutter (stable) |'
+                printf '%s\n' '| **Environment** | Java 21 (Zulu) • Flutter (stable) |'
               } >> "$GITHUB_STEP_SUMMARY"
             else
               printf '%s\n' '❌ **Build Failed:** AAB artifact was not generated.' >> "$GITHUB_STEP_SUMMARY"
@@ -180,7 +180,7 @@ jobs:
         uses: actions/setup-java@v5.7.0
         with:
           distribution: 'zulu'
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4.4.3
@@ -269,7 +269,7 @@ jobs:
               printf '| **App Version** | `v%s` (Build `%s`) |\n' "$VERSION_NAME" "$BUILD_NUMBER"
               printf '| **Artifact** | `app-release.apk` (`%s`) |\n' "$FILE_SIZE"
               printf '| **SHA-256 Checksum** | `%s` |\n' "$SHA256"
-              printf '%s\n' '| **Environment** | Java 17 (Zulu) • Flutter (stable) |'
+              printf '%s\n' '| **Environment** | Java 21 (Zulu) • Flutter (stable) |'
             } >> "$GITHUB_STEP_SUMMARY"
           else
             printf '%s\n' '❌ **Build Failed:** APK artifact was not generated.' >> "$GITHUB_STEP_SUMMARY"
