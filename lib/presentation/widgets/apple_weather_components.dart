@@ -125,16 +125,28 @@ class AppleWeatherHeroDisplay extends StatelessWidget {
 
         const SizedBox(height: 6),
 
-        // Sky Condition String
-        Text(
-          condition,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.95),
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            letterSpacing: -0.3,
-          ),
-          textAlign: TextAlign.center,
+        // Sky Condition String + Animated Meteocons Icon
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (skyCode != null) ...[
+              AppleWeatherIcon(code: skyCode, size: 32),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                condition,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.95),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.3,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
         ),
 
         const SizedBox(height: 4),
@@ -195,43 +207,53 @@ class AppleHourlyForecastCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Horizontal Hourly Scroller
-          SizedBox(
-            height: 130,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: displayHourly.length,
-              itemBuilder: (context, idx) {
-                final h = displayHourly[idx];
-                final isNow = idx == 0;
-                final label = isNow
-                    ? 'Ara'
-                    : (h.isTomorrow ? '${h.hour}h\nDemà' : '${h.hour}h');
-                final isNight = h.hour < 7 || h.hour >= 21;
+          // Horizontal Hourly Scroller (auto-adjusted height based on rain/tomorrow labels)
+          Builder(
+            builder: (context) {
+              final hasAnyRain =
+                  displayHourly.any((h) => (h.precipitationMm ?? 0) > 0);
+              final hasTomorrow = displayHourly.any((h) => h.isTomorrow);
+              final scrollerHeight =
+                  108.0 + (hasTomorrow ? 14.0 : 0.0) + (hasAnyRain ? 14.0 : 0.0);
 
-                final visuals = WeatherSymbolHelper.getAppleWeatherVisuals(
-                  h.skyIconUrl,
-                  forceNight: isNight,
-                );
+              return SizedBox(
+                height: scrollerHeight,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  itemCount: displayHourly.length,
+                  itemBuilder: (context, idx) {
+                    final h = displayHourly[idx];
+                    final isNow = idx == 0;
+                    final label = isNow
+                        ? 'Ara'
+                        : (h.isTomorrow ? '${h.hour}h\nDemà' : '${h.hour}h');
+                    final isNight = h.hour < 7 || h.hour >= 21;
 
-                return Padding(
-                  padding: EdgeInsets.only(
-                    right: idx == displayHourly.length - 1 ? 0 : 8,
-                  ),
-                  child: _AppleHourlyCell(
-                    label: label,
-                    isNow: isNow,
-                    visuals: visuals,
-                    skyIconUrl: h.skyIconUrl ?? '${h.skyCode}',
-                    isNight: isNight,
-                    temperature: h.temperature,
-                    precipMm: h.precipitationMm,
-                    windKmh: h.windSpeedKmH,
-                  ),
-                );
-              },
-            ),
+                    final visuals = WeatherSymbolHelper.getAppleWeatherVisuals(
+                      h.skyIconUrl,
+                      forceNight: isNight,
+                    );
+
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        right: idx == displayHourly.length - 1 ? 0 : 8,
+                      ),
+                      child: _AppleHourlyCell(
+                        label: label,
+                        isNow: isNow,
+                        visuals: visuals,
+                        skyIconUrl: h.skyIconUrl ?? '${h.skyCode}',
+                        isNight: isNight,
+                        temperature: h.temperature,
+                        precipMm: h.precipitationMm,
+                        windKmh: h.windSpeedKmH,
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -285,27 +307,36 @@ class _AppleHourlyCell extends StatelessWidget {
             ),
           ),
 
-          // Weather Vector Icon (Apple Multi-Layer)
-          AppleWeatherIcon(
-            code: skyIconUrl ?? visuals?.icon,
-            isNight: isNight,
-            size: 24,
-          ),
-
-          // Rain Indicator under icon: if > 0, 11px #5AC8FA; otherwise transparent space
-          if (hasRain)
-            Text(
-              precipMm!.toStringAsFixed(1),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: _kAppleSkyBlue,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                fontFeatures: [FontFeature.tabularFigures()],
+          // Centered Animated Weather Icon (+ optional rain indicator)
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  AppleWeatherIcon(
+                    code: skyIconUrl,
+                    isNight: isNight,
+                    size: 40,
+                  ),
+                  if (hasRain) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      precipMm!.toStringAsFixed(1),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _kAppleSkyBlue,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        height: 1.0,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            )
-          else
-            const SizedBox(height: 14),
+            ),
+          ),
 
           // Temperature
           Text(

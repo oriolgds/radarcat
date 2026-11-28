@@ -1,18 +1,15 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 
+import '../../core/services/meteocons_cache_service.dart';
 import '../../core/utils/weather_symbol_helper.dart';
 
-/// Multi-layer Apple Weather icon (iOS 18 / visionOS style) painted entirely with vectors.
-///
-/// Features:
-/// - True volumetric pearlescent clouds (#FFFFFF to #D6E6F5) with soft ambient drop shadows.
-/// - Radiant solar sphere with #FFE620 to #FF9500 warm gradient and atmospheric halo.
-/// - In `partlyCloudy`: the sun peeks out from the top-left behind the cloud WITHOUT rays.
-/// - In `sunny`: radiant solar sphere with 8 clean rounded rays (StrokeCap.round).
-/// - Layered moon, rain streaks (#5AC8FA), lightning bolts (#FFD60A), snow, and fog bars.
-class AppleWeatherIcon extends StatelessWidget {
+/// Animated weather icon powered by Meteocons v3.0 Lottie animations loaded from CDN and cached,
+/// with instant multi-layer vector fallback (`AppleWeatherIconPainter`) while loading or offline.
+class AppleWeatherIcon extends StatefulWidget {
   final dynamic code;
   final bool? isNight;
   final double size;
@@ -25,20 +22,83 @@ class AppleWeatherIcon extends StatelessWidget {
   });
 
   @override
+  State<AppleWeatherIcon> createState() => _AppleWeatherIconState();
+}
+
+class _AppleWeatherIconState extends State<AppleWeatherIcon> {
+  late String _slug;
+  Uint8List? _lottieBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveAndLoad();
+  }
+
+  @override
+  void didUpdateWidget(covariant AppleWeatherIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextSlug = WeatherSymbolHelper.getMeteoconSlug(
+      widget.code,
+      forceNight: widget.isNight,
+    );
+    if (nextSlug != _slug) {
+      _resolveAndLoad();
+    }
+  }
+
+  void _resolveAndLoad() {
+    _slug = WeatherSymbolHelper.getMeteoconSlug(
+      widget.code,
+      forceNight: widget.isNight,
+    );
+    _lottieBytes = MeteoconsCacheService.instance.getCachedSync(_slug);
+    if (_lottieBytes == null) {
+      final targetSlug = _slug;
+      MeteoconsCacheService.instance.loadLottie(targetSlug).then((bytes) {
+        if (!mounted || targetSlug != _slug || bytes == null) return;
+        setState(() {
+          _lottieBytes = bytes;
+        });
+      });
+    }
+  }
+
+  Widget _buildFallbackPainter() {
+    return CustomPaint(
+      size: Size(widget.size, widget.size),
+      painter: AppleWeatherIconPainter(
+        type: WeatherSymbolHelper.resolveWeatherType(
+          widget.code,
+          forceNight: widget.isNight,
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isReducedMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final bytes = _lottieBytes;
+
     return RepaintBoundary(
       child: SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          size: Size(size, size),
-          painter: AppleWeatherIconPainter(
-            type: WeatherSymbolHelper.resolveWeatherType(
-              code,
-              forceNight: isNight,
-            ),
-          ),
-        ),
+        width: widget.size,
+        height: widget.size,
+        child: bytes != null
+            ? Lottie.memory(
+                bytes,
+                key: ValueKey('meteocon_$_slug'),
+                width: widget.size,
+                height: widget.size,
+                fit: BoxFit.contain,
+                repeat: true,
+                animate: !isReducedMotion,
+                errorBuilder: (context, error, stackTrace) =>
+                    _buildFallbackPainter(),
+              )
+            : _buildFallbackPainter(),
       ),
     );
   }

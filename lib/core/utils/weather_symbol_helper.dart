@@ -40,6 +40,80 @@ class WeatherSymbolHelper {
   static const String baseEstatCelUrl =
       'https://static-m.meteo.cat/assets-w3/images/meteors/estatcel/';
 
+  static const String meteoconsBaseUrl =
+      'https://cdn.meteocons.com/3.0.0-next.10/lottie/fill';
+
+  /// Maps a Meteocat estat del cel code to a verified Meteocons v3.0.0-next.10 slug.
+  static String getMeteoconSlug(dynamic code, {bool? forceNight}) {
+    final (c, rawNight) = _parseCode(code);
+    final isNight = forceNight ?? rawNight;
+
+    switch (c) {
+      case 1: // Serè
+        return isNight ? 'clear-night' : 'clear-day';
+      case 2: // Poc ennuvolat
+      case 3: // Mig ennuvolat
+        return isNight ? 'partly-cloudy-night' : 'partly-cloudy-day';
+      case 4: // Molt ennuvolat
+      case 20: // Núvols alts
+        return isNight ? 'overcast-night' : 'overcast-day';
+      case 5: // Cobert
+        return 'cloudy';
+      case 6: // Pluja feble
+        return isNight
+            ? 'partly-cloudy-night-drizzle'
+            : 'partly-cloudy-day-drizzle';
+      case 7: // Ruixat
+        return isNight ? 'partly-cloudy-night-rain' : 'partly-cloudy-day-rain';
+      case 8: // Pluja moderada / forta
+        return isNight ? 'extreme-night-rain' : 'extreme-day-rain';
+      case 9: // Tempesta
+        return isNight ? 'thunderstorms-night-rain' : 'thunderstorms-day-rain';
+      case 10: // Tempesta amb calamarsa
+        return 'thunderstorms-extreme-rain';
+      case 11: // Neu feble
+        return isNight ? 'partly-cloudy-night-snow' : 'partly-cloudy-day-snow';
+      case 12: // Nevada moderada
+        return isNight ? 'extreme-night-snow' : 'extreme-day-snow';
+      case 13: // Boira
+        return isNight ? 'fog-night' : 'fog-day';
+      case 14: // Boirina
+        return 'mist';
+      case 21: // Cobert amb pluja
+        return isNight ? 'overcast-night-rain' : 'overcast-day-rain';
+      case 22: // Aiguaneu
+        return isNight
+            ? 'partly-cloudy-night-sleet'
+            : 'partly-cloudy-day-sleet';
+      case 23: // Ruixat de neu
+        return 'overcast-snow';
+      case 24: // Calamarsa
+        return isNight ? 'partly-cloudy-night-hail' : 'partly-cloudy-day-hail';
+      case 25: // Ruixat intens
+      case 30: // Xàfec intens
+      case 32: // Aiguat
+        return 'extreme-rain';
+      case 26: // Tempesta seca / ruixat amb tempesta
+        return isNight ? 'thunderstorms-night' : 'thunderstorms-day';
+      case 27: // Nevada intensa
+        return 'extreme-snow';
+      case 28: // Calitja
+        return isNight ? 'haze-night' : 'haze-day';
+      case 29: // Xàfec
+        return 'rain';
+      case 31: // Plovisqueig
+        return 'drizzle';
+      default:
+        return isNight ? 'partly-cloudy-night' : 'partly-cloudy-day';
+    }
+  }
+
+  /// Returns the Meteocons v3.0.0-next.10 CDN Lottie JSON URL for a sky code.
+  static String getMeteoconUrl(dynamic code, {bool? forceNight}) {
+    final slug = getMeteoconSlug(code, forceNight: forceNight);
+    return '$meteoconsBaseUrl/$slug.json';
+  }
+
   /// Returns the official Meteocat PNG icon URL for an estat del cel code.
   static String getEstatCelUrl(dynamic code) {
     var c = code?.toString().trim() ?? '1';
@@ -87,17 +161,29 @@ class WeatherSymbolHelper {
         return AppleWeatherType.cloudy;
       case 6:
       case 7:
+      case 21:
+      case 29:
+      case 31:
         return AppleWeatherType.rainy;
       case 8:
+      case 25:
+      case 30:
+      case 32:
         return AppleWeatherType.heavyRain;
       case 9:
       case 10:
+      case 26:
         return AppleWeatherType.thunderstorm;
       case 11:
       case 12:
+      case 22:
+      case 23:
+      case 24:
+      case 27:
         return AppleWeatherType.snowy;
       case 13:
       case 14:
+      case 28:
         return AppleWeatherType.foggy;
       default:
         return isNight
