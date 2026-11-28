@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
@@ -172,93 +173,98 @@ class _BasemapSelectionSection extends ConsumerWidget {
     );
     final settingsNotifier = ref.read(layerSettingsProvider.notifier);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _CupertinoSectionTitle(title: 'MAPA BASE'),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 84,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                _BasemapVisualCard(
-                  type: BasemapType.carto,
-                  name: 'Carto Light',
-                  isSelected: selectedBasemap == BasemapType.carto,
-                  previewGradient: const LinearGradient(
-                    colors: [Color(0xFFE2E8F0), Color(0xFFCBD5E1)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+    // RepaintBoundary like every other scroll section (§4.2): the viewport's
+    // repaint scope stops here, so scrolling never replays this subtree's paint.
+    return RepaintBoundary(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _CupertinoSectionTitle(title: 'MAPA BASE'),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 84,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  _BasemapVisualCard(
+                    type: BasemapType.carto,
+                    name: 'Carto Light',
+                    isSelected: selectedBasemap == BasemapType.carto,
+                    previewGradient: const LinearGradient(
+                      colors: [Color(0xFFE2E8F0), Color(0xFFCBD5E1)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    icon: CupertinoIcons.sun_max_fill,
+                    iconColor: const Color(0xFF64748B),
+                    onTap: () => settingsNotifier.setBasemap(BasemapType.carto),
                   ),
-                  icon: CupertinoIcons.sun_max_fill,
-                  iconColor: const Color(0xFF64748B),
-                  onTap: () => settingsNotifier.setBasemap(BasemapType.carto),
-                ),
-                const SizedBox(width: 10),
-                _BasemapVisualCard(
-                  type: BasemapType.osm,
-                  name: 'OpenStreetMap',
-                  isSelected: selectedBasemap == BasemapType.osm,
-                  previewGradient: const LinearGradient(
-                    colors: [Color(0xFF334155), Color(0xFF1E293B)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  const SizedBox(width: 10),
+                  _BasemapVisualCard(
+                    type: BasemapType.osm,
+                    name: 'OpenStreetMap',
+                    isSelected: selectedBasemap == BasemapType.osm,
+                    previewGradient: const LinearGradient(
+                      colors: [Color(0xFF334155), Color(0xFF1E293B)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    icon: CupertinoIcons.map_fill,
+                    iconColor: const Color(0xFF38BDF8),
+                    onTap: () => settingsNotifier.setBasemap(BasemapType.osm),
                   ),
-                  icon: CupertinoIcons.map_fill,
-                  iconColor: const Color(0xFF38BDF8),
-                  onTap: () => settingsNotifier.setBasemap(BasemapType.osm),
-                ),
-                const SizedBox(width: 10),
-                _BasemapVisualCard(
-                  type: BasemapType.google,
-                  name: 'Google Maps',
-                  isSelected: selectedBasemap == BasemapType.google,
-                  previewGradient: const LinearGradient(
-                    colors: [Color(0xFFE0F2FE), Color(0xFFBAE6FD)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  const SizedBox(width: 10),
+                  _BasemapVisualCard(
+                    type: BasemapType.google,
+                    name: 'Google Maps',
+                    isSelected: selectedBasemap == BasemapType.google,
+                    previewGradient: const LinearGradient(
+                      colors: [Color(0xFFE0F2FE), Color(0xFFBAE6FD)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    icon: CupertinoIcons.globe,
+                    iconColor: const Color(0xFF0284C7),
+                    onTap: () =>
+                        settingsNotifier.setBasemap(BasemapType.google),
                   ),
-                  icon: CupertinoIcons.globe,
-                  iconColor: const Color(0xFF0284C7),
-                  onTap: () => settingsNotifier.setBasemap(BasemapType.google),
-                ),
-                const SizedBox(width: 10),
-                _BasemapVisualCard(
-                  type: BasemapType.pnoa,
-                  name: 'Ortofoto',
-                  isSelected: selectedBasemap == BasemapType.pnoa,
-                  previewGradient: const LinearGradient(
-                    colors: [Color(0xFF14532D), Color(0xFF166534)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  const SizedBox(width: 10),
+                  _BasemapVisualCard(
+                    type: BasemapType.pnoa,
+                    name: 'Ortofoto',
+                    isSelected: selectedBasemap == BasemapType.pnoa,
+                    previewGradient: const LinearGradient(
+                      colors: [Color(0xFF14532D), Color(0xFF166534)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    icon: CupertinoIcons.camera_fill,
+                    iconColor: const Color(0xFF4ADE80),
+                    onTap: () => settingsNotifier.setBasemap(BasemapType.pnoa),
                   ),
-                  icon: CupertinoIcons.camera_fill,
-                  iconColor: const Color(0xFF4ADE80),
-                  onTap: () => settingsNotifier.setBasemap(BasemapType.pnoa),
-                ),
-                const SizedBox(width: 10),
-                _BasemapVisualCard(
-                  type: BasemapType.hillshade,
-                  name: 'Relleu',
-                  isSelected: selectedBasemap == BasemapType.hillshade,
-                  previewGradient: const LinearGradient(
-                    colors: [Color(0xFF57534E), Color(0xFF292524)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  const SizedBox(width: 10),
+                  _BasemapVisualCard(
+                    type: BasemapType.hillshade,
+                    name: 'Relleu',
+                    isSelected: selectedBasemap == BasemapType.hillshade,
+                    previewGradient: const LinearGradient(
+                      colors: [Color(0xFF57534E), Color(0xFF292524)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    icon: CupertinoIcons.triangle_fill,
+                    iconColor: const Color(0xFFA8A29E),
+                    onTap: () =>
+                        settingsNotifier.setBasemap(BasemapType.hillshade),
                   ),
-                  icon: CupertinoIcons.triangle_fill,
-                  iconColor: const Color(0xFFA8A29E),
-                  onTap: () =>
-                      settingsNotifier.setBasemap(BasemapType.hillshade),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -858,9 +864,11 @@ class _CommunityTileState extends State<_CommunityTile> {
 }
 
 /// 'NOU' badge that breathes (alpha 0.6 → 1.0, 2 s, in its own
-/// RepaintBoundary). The loop never starts under the test binding
-/// (pumpAndSettle must settle — same gate as the timeline pulse dot) or when
-/// the user disabled animations.
+/// RepaintBoundary) for 3 entrance cycles, then settles static so the open
+/// sheet stops producing frames (each produced frame re-rasterizes the
+/// sheet's sigma-24 backdrop blur). The loop never starts under the test
+/// binding (pumpAndSettle must settle — same gate as the timeline pulse dot)
+/// or when the user disabled animations.
 class _BreathingNouBadge extends StatefulWidget {
   const _BreathingNouBadge();
 
@@ -882,6 +890,7 @@ class _BreathingNouBadge extends StatefulWidget {
 class _BreathingNouBadgeState extends State<_BreathingNouBadge>
     with SingleTickerProviderStateMixin {
   late final AnimationController _breath;
+  Timer? _retireTimer;
 
   @override
   void initState() {
@@ -893,11 +902,23 @@ class _BreathingNouBadgeState extends State<_BreathingNouBadge>
     );
     if (_BreathingNouBadge._loopAllowed) {
       _breath.repeat(reverse: true);
+      // Pulse discipline (same rule as the map pin halo): breathe 3 entrance
+      // cycles, then settle static. An infinite loop inside the sheet would
+      // schedule a frame every vsync, and every frame re-rasterizes the
+      // sheet's sigma-24 backdrop blur + all inline glass shaders — stealing
+      // GPU time from scroll frames for as long as the panel is open.
+      _retireTimer = Timer(const Duration(milliseconds: 3 * 2000), () {
+        if (mounted) {
+          _breath.stop();
+          _breath.value = 1.0;
+        }
+      });
     }
   }
 
   @override
   void dispose() {
+    _retireTimer?.cancel();
     _breath.dispose();
     super.dispose();
   }
@@ -1067,14 +1088,15 @@ class _BasemapVisualCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Inline crystal lens (AGENTS.md §3.4): zero backdrop sampling inside the
-    // already-blurred sheet, with real refraction/rim optics. Selected cards
-    // pull the accent into the glass tint.
-    final glassSettings = AppGlassTheme.crystalControlInline().copyWith(
-      glassColor: isSelected
-          ? AppGlassTheme.accentBlue.withValues(alpha: 0.30)
-          : const Color(0x24FFFFFF),
-    );
+    // Inline crystal tint (AGENTS.md §3.4): zero shader glass inside the
+    // already-blurred sheet — a static tinted fill plus a painted specular
+    // rim keeps the crystal optics at a fraction of the per-frame raster
+    // cost (each AdaptiveGlass surface re-runs its fragment shader on every
+    // frame this sheet repaints). Selected cards pull the accent into the
+    // glass tint.
+    final Color glassTint = isSelected
+        ? AppGlassTheme.accentBlue.withValues(alpha: 0.30)
+        : const Color(0x24FFFFFF);
 
     return RepaintBoundary(
       child: BouncyPressable(
@@ -1112,83 +1134,101 @@ class _BasemapVisualCard extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: AdaptiveGlass(
-              shape: const LiquidRoundedSuperellipse(borderRadius: 16),
-              settings: glassSettings,
-              quality: AppGlassTheme.platformDefaultQuality,
-              useOwnLayer: false,
-              allowElevation: true,
-              child: Padding(
-                padding: const EdgeInsets.all(5),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              gradient: previewGradient,
-                              borderRadius: BorderRadius.circular(11),
+            child: Stack(
+              children: [
+                // Layer 0: static crystal tint fill (§3.4)
+                Positioned.fill(child: ColoredBox(color: glassTint)),
+                // Layer 1: card content
+                Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Container(
+                              decoration: BoxDecoration(
+                                gradient: previewGradient,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
                             ),
-                          ),
-                          Center(child: Icon(icon, size: 20, color: iconColor)),
-                          // Selection checkmark: spring pop, opacity ride.
-                          Positioned(
-                            top: 4,
-                            right: 4,
-                            child: AnimatedScale(
-                              scale: isSelected ? 1.0 : 0.0,
-                              duration: AppGlassTheme.controlSpring,
-                              curve: AppGlassTheme.spring,
-                              child: AnimatedOpacity(
-                                opacity: isSelected ? 1.0 : 0.0,
-                                duration: AppGlassTheme.durMicro,
-                                child: Container(
-                                  width: 16,
-                                  height: 16,
-                                  decoration: BoxDecoration(
-                                    color: AppGlassTheme.accentBlue,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.5,
+                            Center(
+                              child: Icon(icon, size: 20, color: iconColor),
+                            ),
+                            // Selection checkmark: spring pop, opacity ride.
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: AnimatedScale(
+                                scale: isSelected ? 1.0 : 0.0,
+                                duration: AppGlassTheme.controlSpring,
+                                curve: AppGlassTheme.spring,
+                                child: AnimatedOpacity(
+                                  opacity: isSelected ? 1.0 : 0.0,
+                                  duration: AppGlassTheme.durMicro,
+                                  child: Container(
+                                    width: 16,
+                                    height: 16,
+                                    decoration: BoxDecoration(
+                                      color: AppGlassTheme.accentBlue,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                        width: 0.8,
                                       ),
-                                      width: 0.8,
                                     ),
-                                  ),
-                                  child: const Icon(
-                                    CupertinoIcons.checkmark,
-                                    size: 9,
-                                    color: Colors.white,
+                                    child: const Icon(
+                                      CupertinoIcons.checkmark,
+                                      size: 9,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    AnimatedDefaultTextStyle(
-                      duration: AppGlassTheme.controlSpring,
-                      curve: AppGlassTheme.spring,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: isSelected ? Colors.white : Colors.white70,
+                      const SizedBox(height: 6),
+                      AnimatedDefaultTextStyle(
+                        duration: AppGlassTheme.controlSpring,
+                        curve: AppGlassTheme.spring,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: isSelected ? Colors.white : Colors.white70,
+                        ),
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                  ],
+                      const SizedBox(height: 2),
+                    ],
+                  ),
                 ),
-              ),
+                // Layer 2: directional specular rim light (§2.2) replacing the
+                // shader's procedural rim — painted once, no fragment shader.
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: SpecularBorderPainter(
+                        borderRadius: 16,
+                        borderWidth: 1.0,
+                        gradient: AppGlassTheme.specularRim(
+                          topAlpha: 0.28,
+                          bottomAlpha: 0.05,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1214,18 +1254,15 @@ class _LayerActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Inline crystal gem for the icon well: no backdrop sampling inside the
-    // already-blurred sheet; active tiles pull the accent into the glass.
-    final gemSettings = AppGlassTheme.crystalControlInline().copyWith(
-      glassColor: isActive
-          ? AppGlassTheme.accentBlue.withValues(alpha: 0.35)
-          : const Color(0x24FFFFFF),
-    );
-    final checkSettings = AppGlassTheme.crystalControlInline().copyWith(
-      glassColor: isActive
-          ? AppGlassTheme.accentBlue.withValues(alpha: 0.55)
-          : const Color(0x1FFFFFFF),
-    );
+    // Inline crystal gem for the icon well (§3.4): zero shader glass inside
+    // the already-blurred sheet — static tinted fill keeps the active accent;
+    // the row border supplies the rim. Check lens likewise.
+    final Color gemTint = isActive
+        ? AppGlassTheme.accentBlue.withValues(alpha: 0.35)
+        : const Color(0x24FFFFFF);
+    final Color checkTint = isActive
+        ? AppGlassTheme.accentBlue.withValues(alpha: 0.55)
+        : const Color(0x1FFFFFFF);
 
     return BouncyPressable(
       scaleDown: 0.95,
@@ -1268,12 +1305,8 @@ class _LayerActionTile extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: AdaptiveGlass(
-                  shape: const LiquidRoundedSuperellipse(borderRadius: 10),
-                  settings: gemSettings,
-                  quality: AppGlassTheme.platformDefaultQuality,
-                  useOwnLayer: false,
-                  allowElevation: true,
+                child: ColoredBox(
+                  color: gemTint,
                   child: Center(
                     child: Icon(
                       icon,
@@ -1342,12 +1375,8 @@ class _LayerActionTile extends StatelessWidget {
                     : null,
               ),
               child: ClipOval(
-                child: AdaptiveGlass(
-                  shape: const LiquidOval(),
-                  settings: checkSettings,
-                  quality: AppGlassTheme.platformDefaultQuality,
-                  useOwnLayer: false,
-                  allowElevation: true,
+                child: ColoredBox(
+                  color: checkTint,
                   child: Center(
                     child: AnimatedScale(
                       scale: isActive ? 1.0 : 0.4,

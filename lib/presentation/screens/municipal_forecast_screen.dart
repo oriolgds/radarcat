@@ -22,6 +22,7 @@ import '../widgets/apple_weather_components.dart';
 import '../widgets/timeline_slider.dart';
 import '../widgets/cupertino_glass.dart';
 import '../widgets/glass_feedback.dart';
+import '../widgets/meteocon_loader.dart';
 
 // ─── Semantic Apple Weather Color Tokens ──────────────────────────────────────
 const _kAppleBlue = Color(0xFF007AFF);
@@ -451,7 +452,7 @@ class _MunicipalForecastScreenState
         ),
         loading: () => const KeyedSubtree(
           key: ValueKey('muni-loading'),
-          child: _MunicipalSkeleton(),
+          child: _ForecastLoader(),
         ),
         error: (err, _) => KeyedSubtree(
           key: const ValueKey('muni-error'),
@@ -668,7 +669,7 @@ class _MunicipalForecastScreenState
       },
       loading: () => const KeyedSubtree(
         key: ValueKey('cat-loading'),
-        child: _MunicipalSkeleton(),
+        child: _ForecastLoader(),
       ),
       error: (err, _) => KeyedSubtree(
         key: const ValueKey('cat-error'),
@@ -1216,14 +1217,14 @@ class _TempCountUp extends StatelessWidget {
 
 /// Loading state: hero-shaped crystal skeleton with an 1,100 ms breathing
 /// tint, faded in over 300 ms. Replaces the bare activity indicators (V7).
-class _MunicipalSkeleton extends StatefulWidget {
-  const _MunicipalSkeleton();
+class _ForecastLoader extends StatefulWidget {
+  const _ForecastLoader();
 
   @override
-  State<_MunicipalSkeleton> createState() => _MunicipalSkeletonState();
+  State<_ForecastLoader> createState() => _ForecastLoaderState();
 }
 
-class _MunicipalSkeletonState extends State<_MunicipalSkeleton>
+class _ForecastLoaderState extends State<_ForecastLoader>
     with SingleTickerProviderStateMixin {
   late final AnimationController _breathe;
 
@@ -1261,45 +1262,59 @@ class _MunicipalSkeletonState extends State<_MunicipalSkeleton>
           animation: _breathe,
           builder: (context, _) {
             final b = _breathe.value;
-            final barTint = Colors.white.withValues(alpha: 0.06 + 0.05 * b);
-            final orbTint = _kAppleBlue.withValues(alpha: 0.10 + 0.08 * b);
-            final orbRim = _kAppleBlue.withValues(alpha: 0.30 + 0.20 * b);
+            final glowAlpha = 0.10 + 0.08 * b;
             return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 150,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: barTint,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                  // Crystal lens: breathing ambient glow behind a random
+                  // animated Meteocons glyph (exclusive rotation per load).
+                  Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 148,
+                        height: 148,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              _kAppleBlue.withValues(alpha: glowAlpha),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                      Container(
+                        width: 132,
+                        height: 132,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0x26182438),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            width: 1,
+                          ),
+                        ),
+                        child: const Center(child: MeteoconLoader(size: 84)),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 22),
-                  Container(
-                    width: 116,
-                    height: 116,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: orbTint,
-                      border: Border.all(color: orbRim, width: 1),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    width: 190,
-                    height: 13,
-                    decoration: BoxDecoration(
-                      color: barTint,
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                  ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 20),
                   const LiquidProgressRing(
                     size: 18,
                     strokeWidth: 2,
                     color: _kAppleBlue,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Carregant la predicció...',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.45),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -0.1,
+                    ),
                   ),
                 ],
               ),

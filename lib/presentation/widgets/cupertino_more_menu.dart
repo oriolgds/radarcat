@@ -245,6 +245,15 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
                         allowElevation: false,
                         child: Stack(
                           children: [
+                            // Legibility scrim: the glass must stay crystal,
+                            // but bright map/satellite tiles cannot compete
+                            // with the menu copy (AGENTS.md §2.1 tint band —
+                            // deep navy, not a murky opaque box).
+                            const Positioned.fill(
+                              child: IgnorePointer(
+                                child: ColoredBox(color: Color(0x5C15202E)),
+                              ),
+                            ),
                             // Directional specular rim (top-left 0.32 →
                             // bottom-right 0.05), replacing the old solid
                             // border slab.
@@ -619,9 +628,10 @@ class _LiquidMenuActionTileState extends State<_LiquidMenuActionTile> {
                     const SizedBox(height: 1),
                     Text(
                       widget.subtitle,
-                      style: const TextStyle(
-                        color: Colors.white54,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.74),
                         fontSize: 11,
+                        fontWeight: FontWeight.w400,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),

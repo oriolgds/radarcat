@@ -25,7 +25,6 @@ void main() {
                           onPressed: () {
                             Navigator.of(context).push(
                               LiquidPageRoute(
-                                direction: AxisDirection.left,
                                 builder: (ctx) {
                                   final anim = ModalRoute.of(ctx)?.animation;
                                   return Scaffold(

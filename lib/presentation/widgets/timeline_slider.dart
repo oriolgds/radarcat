@@ -1036,14 +1036,12 @@ class _PlayGemState extends State<_PlayGem> with SingleTickerProviderStateMixin 
 /// with organic spring physics, squash-and-stretch deformation, travelling specular sheen,
 /// and smooth label/icon interpolation.
 class RadarPredictionSwitcher extends ConsumerStatefulWidget {
-  final Animation<double>? externalAnimation;
   final bool isPredictionActive;
   final VoidCallback? onTapRadar;
   final VoidCallback? onTapPrediction;
 
   const RadarPredictionSwitcher({
     super.key,
-    this.externalAnimation,
     this.isPredictionActive = false,
     this.onTapRadar,
     this.onTapPrediction,
@@ -1156,7 +1154,6 @@ class _RadarPredictionSwitcherState
     Navigator.of(context)
         .push(
           LiquidPageRoute(
-            direction: AxisDirection.left,
             builder: (_) => MunicipalForecastScreen(
               lat: targetLat,
               lon: targetLon,
@@ -1223,33 +1220,9 @@ class _RadarPredictionSwitcherState
 
             // Layer 2: Single Animated Active Liquid Blue Pill
             AnimatedBuilder(
-              animation: widget.externalAnimation ?? _slideAnimation,
+              animation: _slideAnimation,
               builder: (context, _) {
-                final extAnim = widget.externalAnimation;
-                final isReducedMotion =
-                    MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-                final double progress;
-                if (extAnim != null) {
-                  if (isReducedMotion) {
-                    progress = extAnim.value >= 0.5 ? 1.0 : 0.0;
-                  } else {
-                    progress = extAnim.status == AnimationStatus.reverse
-                        ? const Cubic(
-                            0.16,
-                            1.0,
-                            0.3,
-                            1.0,
-                          ).flipped.transform(extAnim.value)
-                        : const Cubic(
-                            0.16,
-                            1.0,
-                            0.3,
-                            1.0,
-                          ).transform(extAnim.value);
-                  }
-                } else {
-                  progress = _slideAnimation.value;
-                }
+                final progress = _slideAnimation.value;
                 final startX = _measured ? _radarX : 0.0;
                 final endX = _measured ? _predX : 90.0;
                 final startW = _measured ? _radarWidth : 86.0;
@@ -1503,27 +1476,11 @@ class _RadarPredictionSwitcherState
       ),
     );
 
-    if (widget.externalAnimation != null) {
-      return content;
-    }
-
-    return Hero(
-      tag: 'radar_prediction_switcher',
-      flightShuttleBuilder:
-          (
-            flightContext,
-            animation,
-            flightDirection,
-            fromHeroContext,
-            toHeroContext,
-          ) {
-            return Material(
-              type: MaterialType.transparency,
-              child: RadarPredictionSwitcher(externalAnimation: animation),
-            );
-          },
-      child: Material(type: MaterialType.transparency, child: content),
-    );
+    // The pill is fixed on each screen — the route transition moves the
+    // pages, never the switcher (no Hero flight: flying the pill while the
+    // outgoing screen parallaxes slides it sideways and the mid-flight
+    // constraints overflow its label row).
+    return Material(type: MaterialType.transparency, child: content);
   }
 }
 
@@ -1972,8 +1929,19 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
       final travel = _modalTargetHeight > 0 ? _modalTargetHeight : 1.0;
       _entranceController.value =
           (_dragStartEntrance - dy / travel).clamp(0.0, 1.0);
+    } else if (dy < 0) {
+      // Trigger-driven expansion: an upward swipe plays the full spring
+      // expansion instead of tracking the finger 1:1 — a short or interrupted
+      // swipe can never leave the sheet stuck half way.
+      _isDragging = false;
+      _animateToExpanded(force: true);
+      if (!_detentSpoken) {
+        _detentSpoken = true;
+        AppGlassTheme.hapticSelect();
+      }
+      return;
     } else {
-      // 1:1 expand tracking: the envelope follows the finger continuously.
+      // 1:1 collapse tracking: the envelope follows the finger downward.
       _expandController.value =
           (_dragStartValue - dy / travelDistance).clamp(0.0, 1.0);
     }

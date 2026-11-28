@@ -1560,98 +1560,37 @@ class DimOverlay extends StatelessWidget {
 
 /// Apple Liquid UI fluid page route transition with spring physics,
 /// continuous depth scaling, sliding transition, and frosted defogging.
-class LiquidPageRoute<T> extends PageRouteBuilder<T> {
-  final WidgetBuilder builder;
-  final AxisDirection direction;
-
+///
+/// Extends [MaterialPageRoute] (rather than [PageRouteBuilder]) so the route
+/// belongs to the Material transition family: the covered screen's
+/// [ModalRoute.secondaryAnimation] keeps ticking and the theme's
+/// [LiquidPageTransitionsBuilder] parallaxes it left beneath the incoming
+/// page. A plain [PageRouteBuilder] suppressed that secondary animation
+/// (`MaterialPageRoute.canTransitionTo` evaluated false for it), which froze
+/// the underlying screen during pushes — e.g. radar → prediction.
+class LiquidPageRoute<T> extends MaterialPageRoute<T> {
   LiquidPageRoute({
-    required this.builder,
-    this.direction = AxisDirection.left,
+    required WidgetBuilder builder,
     super.settings,
     super.fullscreenDialog = false,
   }) : super(
-         pageBuilder: (context, animation, secondaryAnimation) {
-           FocusManager.instance.primaryFocus?.unfocus();
-           SystemChannels.textInput.invokeMethod('TextInput.hide');
-           return builder(context);
-         },
-         transitionDuration: const Duration(milliseconds: 440),
-         reverseTransitionDuration: const Duration(milliseconds: 440),
-         opaque: true,
-         barrierColor: const Color(0x66000000),
-         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-           final isReducedMotion =
-               MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-           if (isReducedMotion) {
-             return FadeTransition(opacity: animation, child: child);
-           }
+          // Defocus any active field and hide the keyboard on every push.
+          builder: (context) {
+            FocusManager.instance.primaryFocus?.unfocus();
+            SystemChannels.textInput.invokeMethod('TextInput.hide');
+            return builder(context);
+          },
+        );
 
-           final forwardCurve = CurvedAnimation(
-             parent: animation,
-             curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-             reverseCurve: const Cubic(0.16, 1.0, 0.3, 1.0).flipped,
-           );
+  // Incoming slide+scale and the outgoing left parallax choreography are
+  // provided by the theme's LiquidPageTransitionsBuilder
+  // (AppTheme.darkTheme.pageTransitionsTheme), shared with every
+  // MaterialPageRoute in the app.
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 440);
 
-           final Offset beginOffset;
-           switch (direction) {
-             case AxisDirection.left:
-               // Pushes in from right to left
-               beginOffset = const Offset(1.0, 0.0);
-               break;
-             case AxisDirection.right:
-               // Slides from left to right
-               beginOffset = const Offset(-1.0, 0.0);
-               break;
-             case AxisDirection.up:
-               beginOffset = const Offset(0.0, 1.0);
-               break;
-             case AxisDirection.down:
-               beginOffset = const Offset(0.0, -1.0);
-               break;
-           }
-
-           final slideAnimation = Tween<Offset>(
-             begin: beginOffset,
-             end: Offset.zero,
-           ).animate(forwardCurve);
-
-           final scaleAnimation = Tween<double>(
-             begin: 0.985,
-             end: 1.0,
-           ).animate(forwardCurve);
-
-           // Outgoing choreography: when THIS page is covered by the next
-           // push, it parallax-slides aside with a depth scale and dim —
-           // the iOS push hierarchy.
-           final exitCurve = CurvedAnimation(
-             parent: secondaryAnimation,
-             curve: AppGlassTheme.spring,
-             reverseCurve: AppGlassTheme.spring.flipped,
-           );
-
-           return SlideTransition(
-             position: slideAnimation,
-             child: ScaleTransition(
-               scale: scaleAnimation,
-               child: AnimatedBuilder(
-                 animation: exitCurve,
-                 builder: (context, child) {
-                   final exit = exitCurve.value;
-                   if (exit == 0.0) return child!;
-                   return FractionalTranslation(
-                     translation: Offset(-0.25 * exit, 0.0),
-                     child: Transform.scale(
-                       scale: 1.0 - (0.04 * exit),
-                       child: DimOverlay(dim: 0.20 * exit, child: child!),
-                     ),
-                   );
-                 },
-                 child: child,
-               ),
-             ),
-           );
-         },
-       );
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 440);
 }
 
 /// [PageTransitionsBuilder] that applies the LiquidPageRoute incoming

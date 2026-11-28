@@ -1052,7 +1052,6 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
               // haptic: the pressable already fires hapticTap.
               Navigator.of(context).push(
                 LiquidPageRoute(
-                  direction: AxisDirection.left,
                   builder: (_) => StationDetailScreen(
                     station: nearest.station,
                     distanceKm: nearest.distanceKm,

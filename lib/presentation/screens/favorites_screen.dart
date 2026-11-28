@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+// latlong2 also exports a `Path`; alias the UI one for the radar painters.
+import 'dart:ui' as ui show Path;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -180,6 +182,22 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
       backgroundColor: const Color(0xFF0E1520),
       body: Stack(
         children: [
+          // Static radar-scope underlayer: range rings + topographic
+          // contours, painted once (zero per-frame cost).
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _ScopeBackdropPainter()),
+              ),
+            ),
+          ),
+          // Slow crystal sweep beam across the scope (12 s / revolution),
+          // isolated so it never repaints the content layered above it.
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(child: _SweepBackdrop()),
+            ),
+          ),
           // Background soft ambient GPU radial gradients (No blur overhead)
           Positioned(
             top: -80,
@@ -401,7 +419,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                         gridDelegate:
                                             const SliverGridDelegateWithMaxCrossAxisExtent(
                                               maxCrossAxisExtent: 460,
-                                              mainAxisExtent: 196,
+                                              mainAxisExtent: 240,
                                               crossAxisSpacing: 12,
                                               mainAxisSpacing: 12,
                                             ),
@@ -483,41 +501,14 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Staggered entrance (60 ms steps); the star breathes inside
-              // its own RepaintBoundary.
+              // Staggered entrance (60 ms steps); the crystal radar lens
+              // sweeps inside its own RepaintBoundary.
               _StaggeredEntrance(
                 index: 0,
                 stepMs: 60,
-                child: RepaintBoundary(
-                  child: _StarBreathe(
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: const Color(0xFFF5A623)
-                            .withValues(alpha: 0.18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFF5A623)
-                                .withValues(alpha: 0.35),
-                            blurRadius: 18,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          CupertinoIcons.star_fill,
-                          size: 32,
-                          color: Color(0xFFF5A623),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: const RepaintBoundary(child: _RadarLens()),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 22),
               _StaggeredEntrance(
                 index: 1,
                 stepMs: 60,
@@ -559,20 +550,35 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                       vertical: 12,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF007AFF),
-                      borderRadius: BorderRadius.circular(14),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFF0A84FF),
+                          Color(0xFF0060DF),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(16),
                       boxShadow: _isLocating
                           ? const []
                           : [
                               BoxShadow(
                                 color: const Color(0xFF007AFF)
-                                    .withValues(alpha: 0.4),
-                                blurRadius: 12,
-                                offset: const Offset(0, 3),
+                                    .withValues(alpha: 0.45),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                              BoxShadow(
+                                color: const Color(0xFF00C7FF)
+                                    .withValues(alpha: 0.18),
+                                blurRadius: 30,
+                                offset: const Offset(0, 2),
                               ),
                             ],
                     ),
-                    child: FittedBox(
+                    child: Stack(
+                      children: [
+                        FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -610,6 +616,19 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                           ),
                         ],
                       ),
+                        ),
+                        const Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: SpecularBorderPainter(
+                                borderRadius: 16,
+                                borderWidth: 1,
+                                gradient: kAppleCardBorderGradient,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -1231,41 +1250,10 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // Sculpted Liquid Crystal Location Gem Badge
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(13),
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: [
-                                      Color(0x40007AFF),
-                                      Color(0x180051B3)
-                                    ],
-                                  ),
-                                  border: Border.all(
-                                    color: const Color(0x8060A5FA),
-                                    width: 0.8,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF007AFF)
-                                          .withValues(alpha: 0.25),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    CupertinoIcons.location_fill,
-                                    color: Color(0xFF60A5FA),
-                                    size: 20,
-                                  ),
-                                ),
-                              ),
+                              // Crystal monogram gem: the municipality's
+                              // initial set in a squircle with a stable
+                              // identity hue per name.
+                              _MonogramGem(name: fav.name),
                               const SizedBox(width: 14),
 
                               // Name, details and note pill
@@ -1391,6 +1379,11 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
                               ),
                             ),
                           ),
+                          const SizedBox(height: 10),
+
+                          // Hourly precipitation conduit: the next hours'
+                          // rain traced as a whisper-thin bar chart.
+                          _PrecipSparkline(future: widget.precipFuture),
                           const SizedBox(height: 10),
 
                           // Live Weather Status Capsule & Coordinates Row
@@ -2159,50 +2152,506 @@ class _SuccessRingPulseState extends State<_SuccessRingPulse>
   }
 }
 
-/// Empty-state star breathing 1.0→1.06, isolated in a RepaintBoundary and
-/// gated on reduced motion.
-class _StarBreathe extends StatefulWidget {
-  final Widget child;
+// ─── Crystal radar backdrops & lens (screen-local painters) ──────────────────
 
-  const _StarBreathe({required this.child});
+/// Static "scope" underlayer painted once: radar range rings radiating from
+/// the lower-left corner and faint topographic contour blobs drifting in
+/// from the top-right, like the map's relief glowing beneath the crystal.
+class _ScopeBackdropPainter extends CustomPainter {
+  const _ScopeBackdropPainter();
 
   @override
-  State<_StarBreathe> createState() => _StarBreatheState();
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final center = Offset(size.width * 0.10, size.height * 0.96);
+
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.white.withValues(alpha: 0.030);
+    final spoke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.white.withValues(alpha: 0.020);
+
+    const step = 120.0;
+    final maxR = size.longestSide * 1.1;
+    for (var r = step; r <= maxR; r += step) {
+      canvas.drawCircle(center, r, ring);
+    }
+    for (var i = 0; i < 8; i++) {
+      final a = i * pi / 4;
+      canvas.drawLine(
+        center,
+        center + Offset(cos(a), sin(a)) * maxR,
+        spoke,
+      );
+    }
+
+    final topo = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = const Color(0xFF60A5FA).withValues(alpha: 0.045);
+    const topoCenter = Offset(0, 0);
+    for (var i = 0; i < 4; i++) {
+      canvas.drawPath(
+        _contourBlob(
+          topoCenter,
+          60.0 + i * 55.0,
+          0.16,
+          i * 1.7,
+        ).shift(Offset(size.width * 0.92, size.height * 0.08)),
+        topo,
+      );
+    }
+  }
+
+  ui.Path _contourBlob(Offset c, double r, double wobble, double phase) {
+    final path = ui.Path();
+    const steps = 56;
+    for (var i = 0; i <= steps; i++) {
+      final a = i / steps * 2 * pi;
+      final rr = r *
+          (1 +
+              wobble * sin(3 * a + phase) +
+              wobble * 0.6 * sin(5 * a - phase * 1.3));
+      final p = Offset(c.dx + rr * cos(a), c.dy + rr * sin(a));
+      if (i == 0) {
+        path.moveTo(p.dx, p.dy);
+      } else {
+        path.lineTo(p.dx, p.dy);
+      }
+    }
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScopeBackdropPainter oldDelegate) => false;
 }
 
-class _StarBreatheState extends State<_StarBreathe>
+/// The 12 s sweep beam over the static scope, kept to a whisper (max alpha
+/// 0.15 blue at the core) so it reads as depth, not decoration.
+class _SweepBackdrop extends StatefulWidget {
+  const _SweepBackdrop();
+
+  @override
+  State<_SweepBackdrop> createState() => _SweepBackdropState();
+}
+
+class _SweepBackdropState extends State<_SweepBackdrop>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+  late final AnimationController _sweep;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+    _sweep = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
+      duration: const Duration(milliseconds: 12000),
     );
     if (_motionAllowed) {
-      _controller.repeat(reverse: true);
+      _sweep.repeat();
     } else {
-      _controller.value = 0.0;
+      _sweep.value = 0.2;
     }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _sweep.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) => Transform.scale(
-        scale: 1.0 + 0.06 * _controller.value,
-        child: child,
-      ),
-      child: widget.child,
+      animation: _sweep,
+      builder: (context, _) =>
+          CustomPaint(painter: _SweepBackdropPainter(t: _sweep.value)),
     );
   }
+}
+
+class _SweepBackdropPainter extends CustomPainter {
+  final double t;
+
+  const _SweepBackdropPainter({required this.t});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final center = Offset(size.width * 0.10, size.height * 0.96);
+    final radius = size.longestSide * 1.1;
+    final beam = t * 2 * pi;
+
+    final sweep = Paint()
+      ..shader = SweepGradient(
+        startAngle: 0,
+        endAngle: 2 * pi,
+        colors: const [
+          Color(0x00007AFF),
+          Color(0x00007AFF),
+          Color(0x0F007AFF),
+          Color(0x26007AFF),
+        ],
+        stops: const [0, 0.78, 0.93, 1.0],
+        transform: GradientRotation(beam),
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+    canvas.drawCircle(center, radius, sweep);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SweepBackdropPainter oldDelegate) =>
+      oldDelegate.t != t;
+}
+
+/// Empty-state hero: a crystal radar lens. A slow beam circles a frosted
+/// scope; precipitation blips bloom as it passes; a golden star blip — your
+/// next favorite — pulses each time the beam finds it. One controller, one
+/// RepaintBoundary, frozen under reduced motion / tests.
+class _RadarLens extends StatefulWidget {
+  const _RadarLens();
+
+  @override
+  State<_RadarLens> createState() => _RadarLensState();
+}
+
+class _RadarLensState extends State<_RadarLens>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweep;
+
+  @override
+  void initState() {
+    super.initState();
+    _sweep = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 5200),
+    );
+    if (_motionAllowed) {
+      _sweep.repeat();
+    } else {
+      _sweep.value = 0.3;
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 176,
+      height: 176,
+      child: AnimatedBuilder(
+        animation: _sweep,
+        builder: (context, _) =>
+            CustomPaint(painter: _RadarLensPainter(t: _sweep.value)),
+      ),
+    );
+  }
+}
+
+class _RadarLensPainter extends CustomPainter {
+  final double t;
+
+  _RadarLensPainter({required this.t});
+
+  /// Blip polar positions as (angle rad, radius fraction of lens).
+  static const _blips = <(double, double)>[
+    (0.8, 0.52),
+    (2.4, 0.60),
+    (4.4, 0.40),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    final lensR = r - 7;
+
+    // Outer crystal ring: specular top-left, occluded bottom-right.
+    final ringRect = Rect.fromCircle(center: c, radius: r - 1);
+    canvas.drawCircle(
+      c,
+      r - 1,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0x8CFFFFFF), Color(0x14FFFFFF)],
+        ).createShader(ringRect),
+    );
+
+    // Frosted lens body (static translucency — no backdrop sampling).
+    canvas.drawCircle(c, lensR, Paint()..color = const Color(0x261A2636));
+
+    // Range rings + cardinal ticks.
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.white.withValues(alpha: 0.10);
+    for (final f in const [0.35, 0.62, 0.86]) {
+      canvas.drawCircle(c, lensR * f, ring);
+    }
+    final tick = Paint()
+      ..strokeWidth = 1.2
+      ..color = Colors.white.withValues(alpha: 0.22);
+    for (var i = 0; i < 4; i++) {
+      final a = i * pi / 2;
+      final dir = Offset(cos(a), sin(a));
+      canvas.drawLine(
+        c + dir * (lensR * 0.86),
+        c + dir * (lensR * 0.86 - 5),
+        tick,
+      );
+    }
+
+    // Sweep wedge + beam edge.
+    final beam = t * 2 * pi;
+    final sweep = Paint()
+      ..shader = SweepGradient(
+        startAngle: 0,
+        endAngle: 2 * pi,
+        colors: const [
+          Color(0x00007AFF),
+          Color(0x00007AFF),
+          Color(0x2E007AFF),
+          Color(0x55007AFF),
+        ],
+        stops: const [0, 0.76, 0.94, 1.0],
+        transform: GradientRotation(beam),
+      ).createShader(Rect.fromCircle(center: c, radius: lensR));
+    canvas.drawCircle(c, lensR, sweep);
+    canvas.drawLine(
+      c,
+      c + Offset(cos(beam), sin(beam)) * lensR,
+      Paint()
+        ..strokeWidth = 1.2
+        ..color = const Color(0xFF60A5FA).withValues(alpha: 0.55),
+    );
+
+    // Precipitation blips bloom as the beam passes, then decay.
+    for (final (angle, frac) in _blips) {
+      final pos = c + Offset(cos(angle), sin(angle)) * lensR * frac;
+      final glow = _beamGlow(beam, angle, decay: 2.5);
+      canvas.drawCircle(
+        pos,
+        2.4,
+        Paint()
+          ..color =
+              const Color(0xFF90CAF9).withValues(alpha: 0.25 + 0.55 * glow),
+      );
+      if (glow > 0.03) {
+        canvas.drawCircle(
+          pos,
+          5 + 3 * glow,
+          Paint()
+            ..color = const Color(0xFF60A5FA).withValues(alpha: 0.22 * glow),
+        );
+      }
+    }
+
+    // The star blip — your next favorite — pulses gold as the beam finds it.
+    const starAngle = -0.55;
+    const starFrac = 0.56;
+    final starPos =
+        c + Offset(cos(starAngle), sin(starAngle)) * lensR * starFrac;
+    final starGlow = _beamGlow(beam, starAngle, decay: 1.6);
+    final starR = 6.5 + 3.5 * starGlow;
+    canvas.drawCircle(
+      starPos,
+      starR + 7,
+      Paint()
+        ..color =
+            const Color(0xFFF5A623).withValues(alpha: 0.08 + 0.22 * starGlow),
+    );
+    canvas.drawPath(
+      _sparkle(starPos, starR),
+      Paint()
+        ..color = Color.lerp(
+          const Color(0xFFC77F1A),
+          const Color(0xFFFFD37A),
+          starGlow,
+        )!,
+    );
+  }
+
+  /// 1.0 the instant the beam sweeps over `angle`, decaying exponentially
+  /// until the next pass.
+  double _beamGlow(double beam, double angle, {required double decay}) {
+    var d = (beam - angle) % (2 * pi);
+    if (d < 0) d += 2 * pi;
+    return exp(-d * decay);
+  }
+
+  /// Four-point Apple-style sparkle.
+  ui.Path _sparkle(Offset c, double r) {
+    final path = ui.Path();
+    path.moveTo(c.dx, c.dy - r);
+    path.quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy);
+    path.quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r);
+    path.quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy);
+    path.quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r);
+    path.close();
+    return path;
+  }
+
+  @override
+  bool shouldRepaint(covariant _RadarLensPainter oldDelegate) =>
+      oldDelegate.t != t;
+}
+
+/// Squircle monogram gem for a favorite: deterministic crystal tint derived
+/// from the name so every entry owns a stable identity hue.
+class _MonogramGem extends StatelessWidget {
+  final String name;
+
+  const _MonogramGem({required this.name});
+
+  static const _palette = <(Color, Color, Color)>[
+    // (top gradient, bottom gradient, letter tint)
+    (Color(0x40007AFF), Color(0x180051B3), Color(0xFF60A5FA)), // azure
+    (Color(0x4000C7FF), Color(0x18007A8F), Color(0xFF67D8F5)), // cyan
+    (Color(0x405E5CE6), Color(0x1A2A2A8F), Color(0xFFA5A3F5)), // indigo
+    (Color(0x40BF5AF2), Color(0x1A5C2A8F), Color(0xFFDFA9F8)), // violet
+    (Color(0x4030B0C7), Color(0x1A145A66), Color(0xFF7FD4E3)), // teal
+  ];
+
+  static int _stableIndex(String s, int len) {
+    var h = 0;
+    for (final cu in s.codeUnits) {
+      h = (h * 31 + cu) & 0x7fffffff;
+    }
+    return h % len;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (top, bottom, letter) =
+        _palette[_stableIndex(name.trim().toLowerCase(), _palette.length)];
+    final initial = name.trim().isEmpty ? '·' : name.trim()[0].toUpperCase();
+
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(13),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [top, bottom],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.16),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: bottom.withValues(alpha: 0.5),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Text(
+          initial,
+          style: TextStyle(
+            color: letter,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+            height: 1.0,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hourly precipitation conduit: the next hours' rain traced as a
+/// whisper-thin bar chart, derived from the cumulative series. Dry hours
+/// render as faint stubs so the conduit always reads; drawn once per data
+/// frame inside a RepaintBoundary (AGENTS.md §4.2).
+class _PrecipSparkline extends StatelessWidget {
+  final Future<PrecipPointResult?> future;
+
+  const _PrecipSparkline({required this.future});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PrecipPointResult?>(
+      future: future,
+      builder: (context, snapshot) {
+        final series = snapshot.data?.series ?? const <PrecipPointSeries>[];
+        return SizedBox(
+          width: double.infinity,
+          height: 26,
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: _PrecipSparklinePainter(series: series),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PrecipSparklinePainter extends CustomPainter {
+  final List<PrecipPointSeries> series;
+
+  const _PrecipSparklinePainter({required this.series});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+
+    // Convert the cumulative series into per-step mm deltas.
+    final deltas = <double>[];
+    var prev = 0.0;
+    for (final p in series.take(24)) {
+      deltas.add(max(0.0, p.cumulativeMm - prev));
+      prev = p.cumulativeMm;
+    }
+
+    // While loading (or with no data) draw an even stub track.
+    final n = deltas.isEmpty ? 16 : max(deltas.length, 12);
+    final maxMm = deltas.fold(0.0, max).clamp(0.5, double.infinity);
+
+    const gap = 2.0;
+    final barW = (size.width - (n - 1) * gap) / n;
+    final stub = Paint()
+      ..color = Colors.white.withValues(alpha: 0.07);
+
+    for (var i = 0; i < n; i++) {
+      final x = i * (barW + gap);
+      final mm = i < deltas.length ? deltas[i] : 0.0;
+      final rel = (mm / maxMm).clamp(0.0, 1.0);
+      final h = mm <= 0.05
+          ? 2.0
+          : 2.0 + (size.height - 4.0) * sqrt(rel);
+      final rainPaint = Paint()
+        ..color = const Color(0xFF60A5FA)
+            .withValues(alpha: 0.40 + 0.45 * rel);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, size.height - h, barW, h),
+          const Radius.circular(1.5),
+        ),
+        mm <= 0.05 ? stub : rainPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PrecipSparklinePainter oldDelegate) =>
+      !identical(oldDelegate.series, series);
 }
