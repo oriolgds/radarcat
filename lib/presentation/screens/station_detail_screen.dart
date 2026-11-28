@@ -169,416 +169,75 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
           physics: widget.physics ?? const BouncingScrollPhysics(),
           slivers: [
             if (widget.showHeader)
-              // A. Liquid Glass Top Navigation Header (Morph-aligned with bottom modal)
-              SliverToBoxAdapter(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onVerticalDragUpdate: (dragDetails) {
-                    if (dragDetails.primaryDelta != null &&
-                        dragDetails.primaryDelta! > 8) {
-                      if (widget.onClose != null) {
-                        widget.onClose!();
-                      } else {
-                        Navigator.of(context).maybePop();
-                      }
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Pull-down indicator pill
-                        Center(
-                          child: Container(
-                            width: 38,
-                            height: 4.5,
-                            margin: const EdgeInsets.only(top: 4, bottom: 12),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.38),
-                                  Colors.white.withValues(alpha: 0.18),
-                                ],
+              if (widget.showHeader) ...[
+                // A. Liquid Glass Pinned Header (Morph-aligned with bottom modal):
+                // the compact chrome stays pinned with live glass optics while
+                // charts & metrics slide beneath it.
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _StationPinnedHeaderDelegate(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onVerticalDragUpdate: (dragDetails) {
+                        if (dragDetails.primaryDelta != null &&
+                            dragDetails.primaryDelta! > 8) {
+                          if (widget.onClose != null) {
+                            widget.onClose!();
+                          } else {
+                            Navigator.of(context).maybePop();
+                          }
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                        child: CupertinoGlassContainer(
+                          borderRadius: 22,
+                          blurSigma: 18,
+                          padding: const EdgeInsets.fromLTRB(14, 4, 8, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Pull-down indicator pill
+                              Center(
+                                child: Container(
+                                  width: 38,
+                                  height: 4.5,
+                                  margin: const EdgeInsets.only(
+                                    top: 4,
+                                    bottom: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0.38),
+                                        Colors.white.withValues(alpha: 0.18),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(2.25),
+                                  ),
+                                ),
                               ),
-                              borderRadius: BorderRadius.circular(2.25),
-                            ),
+
+                              _buildCompactHeaderRow(hasRain, distText),
+                            ],
                           ),
                         ),
-
-                        // Row 1: Gem + Titles + [Favorite, Refresh, Close]
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            // Sculpted Liquid Crystal Gem Avatar
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                gradient: LinearGradient(
-                                  begin: const Alignment(-0.8, -1.0),
-                                  end: const Alignment(0.8, 1.0),
-                                  colors: hasRain
-                                      ? const [
-                                          Color(0x55007AFF),
-                                          Color(0x220051B3),
-                                        ]
-                                      : const [
-                                          Color(0x35007AFF),
-                                          Color(0x140051B3),
-                                        ],
-                                ),
-                                border: Border.all(
-                                  color: hasRain
-                                      ? const Color(0x9960A5FA)
-                                      : Colors.white.withValues(alpha: 0.25),
-                                  width: 0.8,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color:
-                                        (hasRain
-                                                ? const Color(0xFF007AFF)
-                                                : Colors.black)
-                                            .withValues(alpha: 0.30),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: Icon(
-                                  hasRain
-                                      ? CupertinoIcons.drop_fill
-                                      : CupertinoIcons.location_fill,
-                                  color: const Color(0xFF60A5FA),
-                                  size: 17,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-
-                            // Title and Subtitle
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.station.name,
-                                    style: const TextStyle(
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.3,
-                                      color: Colors.white,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 1.5),
-                                  Text(
-                                    'Estació: ${widget.station.name}${distText != null ? ' (a $distText)' : ''}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // Actions: Favorite, Refresh & Close
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Builder(
-                                  builder: (context) {
-                                    final favoritesAsync = ref.watch(
-                                      favoritesStreamProvider,
-                                    );
-                                    final favoritesController = ref.read(
-                                      favoritesControllerProvider,
-                                    );
-                                    final isFavorite =
-                                        favoritesAsync.value?.any(
-                                          (f) =>
-                                              (f.latitude - widget.station.lat)
-                                                      .abs() <
-                                                  0.005 &&
-                                              (f.longitude - widget.station.lon)
-                                                      .abs() <
-                                                  0.005,
-                                        ) ==
-                                        true;
-
-                                    return CupertinoGlassIconButton(
-                                      icon: isFavorite
-                                          ? CupertinoIcons.star_fill
-                                          : CupertinoIcons.star,
-                                      tooltip: isFavorite
-                                          ? 'Eliminar dels preferits'
-                                          : 'Desar als preferits',
-                                      size: 34,
-                                      iconSize: 15,
-                                      isActive: isFavorite,
-                                      iconColor: isFavorite
-                                          ? const Color(0xFFFFCC00)
-                                          : Colors.white70,
-                                      onPressed: () async {
-                                        HapticFeedback.lightImpact();
-                                        final added = await favoritesController
-                                            .toggleFavorite(
-                                              name: widget.station.name,
-                                              displayName: widget.station.name,
-                                              latitude: widget.station.lat,
-                                              longitude: widget.station.lon,
-                                            );
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              backgroundColor: const Color(
-                                                0xF218202A,
-                                              ),
-                                              content: Text(
-                                                added
-                                                    ? 'Afegit "${widget.station.name}" als preferits'
-                                                    : 'Eliminat "${widget.station.name}" dels preferits',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                              duration: const Duration(
-                                                seconds: 2,
-                                              ),
-                                              behavior:
-                                                  SnackBarBehavior.floating,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(14),
-                                                side: BorderSide(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.20),
-                                                  width: 0.8,
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                    );
-                                  },
-                                ),
-                                const SizedBox(width: 6),
-                                CupertinoGlassIconButton(
-                                  icon: CupertinoIcons.arrow_clockwise,
-                                  tooltip: 'Actualitzar dades',
-                                  size: 34,
-                                  iconSize: 15,
-                                  onPressed: () {
-                                    HapticFeedback.lightImpact();
-                                    setState(() {
-                                      _loadDetails(forceRefresh: true);
-                                    });
-                                  },
-                                ),
-                                const SizedBox(width: 6),
-                                CupertinoGlassIconButton(
-                                  icon: CupertinoIcons.xmark,
-                                  tooltip: 'Tancar',
-                                  size: 34,
-                                  iconSize: 15,
-                                  onPressed: () {
-                                    if (widget.onClose != null) {
-                                      widget.onClose!();
-                                    } else {
-                                      Navigator.of(context).pop();
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        // Row 2: Summary reading row with tabular digits and liquid badges
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  totalMm.toStringAsFixed(1),
-                                  style: const TextStyle(
-                                    fontSize: 27,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.5,
-                                    color: Color(0xFF00D4FF),
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 3.5),
-                                Text(
-                                  'mm',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.70),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(width: 10),
-
-                            // Weather Intensity Liquid Glass Badge
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: hasRain
-                                    ? const Color(0xFF007AFF)
-                                          .withValues(alpha: 0.20)
-                                    : Colors.white.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: hasRain
-                                      ? const Color(0xFF007AFF)
-                                            .withValues(alpha: 0.55)
-                                      : Colors.white.withValues(alpha: 0.16),
-                                  width: 0.8,
-                                ),
-                                boxShadow: hasRain
-                                    ? [
-                                        BoxShadow(
-                                          color: const Color(0xFF007AFF)
-                                              .withValues(alpha: 0.30),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 1),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    hasRain
-                                        ? CupertinoIcons.drop_fill
-                                        : CupertinoIcons.cloud_sun_fill,
-                                    size: 12,
-                                    color: hasRain
-                                        ? const Color(0xFF60A5FA)
-                                        : Colors.white60,
-                                  ),
-                                  const SizedBox(width: 4.5),
-                                  Text(
-                                    hasRain
-                                        ? _formatIntensity(totalMm)
-                                        : 'Sense pluja',
-                                    style: TextStyle(
-                                      color: hasRain
-                                          ? const Color(0xFF90CAF9)
-                                          : Colors.white70,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const Spacer(),
-
-                            // Quick Municipal Forecast Apple Glass Pill
-                            BouncyPressable(
-                              scaleDown: 0.94,
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                FocusScope.of(context).unfocus();
-                                final mun =
-                                    MeteocatMunicipalitiesStaticData.findNearest(
-                                      widget.station.lat,
-                                      widget.station.lon,
-                                    );
-                                Navigator.of(context).push(
-                                  LiquidPageRoute(
-                                    builder: (_) => MunicipalForecastScreen(
-                                      municipalityCode: mun.code,
-                                      municipalityName: mun.name,
-                                      comarca: mun.comarcaName,
-                                      lat: widget.station.lat,
-                                      lon: widget.station.lon,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF007AFF)
-                                      .withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: const Color(0xFF007AFF)
-                                        .withValues(alpha: 0.40),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      CupertinoIcons.building_2_fill,
-                                      size: 11,
-                                      color: Color(0xFF90CAF9),
-                                    ),
-                                    SizedBox(width: 4.5),
-                                    Text(
-                                      'Predicció municipal',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF90CAF9),
-                                      ),
-                                    ),
-                                    SizedBox(width: 3),
-                                    Icon(
-                                      CupertinoIcons.chevron_right,
-                                      size: 9.5,
-                                      color: Color(0xFF90CAF9),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+
+                // Summary reading row with tabular digits and liquid badges
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: _buildSummaryRow(totalMm, hasRain),
+                  ),
+                ),
+              ],
 
             // Metadata Badges Row (Altitude, Status, Comarca, Date)
             SliverToBoxAdapter(
@@ -829,6 +488,328 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
     }
 
     return scrollable;
+  }
+
+  /// Compact pinned chrome: gem avatar + station titles + favorite/refresh/close.
+  Widget _buildCompactHeaderRow(bool hasRain, String? distText) {
+    // Row 1: Gem + Titles + [Favorite, Refresh, Close]
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Sculpted Liquid Crystal Gem Avatar
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            gradient: LinearGradient(
+              begin: const Alignment(-0.8, -1.0),
+              end: const Alignment(0.8, 1.0),
+              colors: hasRain
+                  ? const [Color(0x55007AFF), Color(0x220051B3)]
+                  : const [Color(0x35007AFF), Color(0x140051B3)],
+            ),
+            border: Border.all(
+              color: hasRain
+                  ? const Color(0x9960A5FA)
+                  : Colors.white.withValues(alpha: 0.25),
+              width: 0.8,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: (hasRain ? const Color(0xFF007AFF) : Colors.black)
+                    .withValues(alpha: 0.30),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Center(
+            child: Icon(
+              hasRain ? CupertinoIcons.drop_fill : CupertinoIcons.location_fill,
+              color: const Color(0xFF60A5FA),
+              size: 17,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+
+        // Title and Subtitle
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.station.name,
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                  color: Colors.white,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1.5),
+              Text(
+                'Estació: ${widget.station.name}${distText != null ? ' (a $distText)' : ''}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.55),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+
+        // Actions: Favorite, Refresh & Close
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Builder(
+              builder: (context) {
+                final favoritesAsync = ref.watch(favoritesStreamProvider);
+                final favoritesController = ref.read(
+                  favoritesControllerProvider,
+                );
+                final isFavorite =
+                    favoritesAsync.value?.any(
+                      (f) =>
+                          (f.latitude - widget.station.lat).abs() < 0.005 &&
+                          (f.longitude - widget.station.lon).abs() < 0.005,
+                    ) ==
+                    true;
+
+                return CupertinoGlassIconButton(
+                  icon: isFavorite
+                      ? CupertinoIcons.star_fill
+                      : CupertinoIcons.star,
+                  tooltip: isFavorite
+                      ? 'Eliminar dels preferits'
+                      : 'Desar als preferits',
+                  size: 34,
+                  iconSize: 15,
+                  isActive: isFavorite,
+                  iconColor: isFavorite
+                      ? const Color(0xFFFFCC00)
+                      : Colors.white70,
+                  onPressed: () async {
+                    HapticFeedback.lightImpact();
+                    final added = await favoritesController.toggleFavorite(
+                      name: widget.station.name,
+                      displayName: widget.station.name,
+                      latitude: widget.station.lat,
+                      longitude: widget.station.lon,
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: const Color(0xF218202A),
+                          content: Text(
+                            added
+                                ? 'Afegit "${widget.station.name}" als preferits'
+                                : 'Eliminat "${widget.station.name}" dels preferits',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          duration: const Duration(seconds: 2),
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.20),
+                              width: 0.8,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
+            const SizedBox(width: 6),
+            CupertinoGlassIconButton(
+              icon: CupertinoIcons.arrow_clockwise,
+              tooltip: 'Actualitzar dades',
+              size: 34,
+              iconSize: 15,
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                setState(() {
+                  _loadDetails(forceRefresh: true);
+                });
+              },
+            ),
+            const SizedBox(width: 6),
+            CupertinoGlassIconButton(
+              icon: CupertinoIcons.xmark,
+              tooltip: 'Tancar',
+              size: 34,
+              iconSize: 15,
+              onPressed: () {
+                if (widget.onClose != null) {
+                  widget.onClose!();
+                } else {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Summary readings row: total precipitation, intensity badge & municipal pill.
+  Widget _buildSummaryRow(double totalMm, bool hasRain) {
+    // Row 2: Summary reading row with tabular digits and liquid badges
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              totalMm.toStringAsFixed(1),
+              style: const TextStyle(
+                fontSize: 27,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: Color(0xFF00D4FF),
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: 3.5),
+            Text(
+              'mm',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.70),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(width: 10),
+
+        // Weather Intensity Liquid Glass Badge
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: hasRain
+                ? const Color(0xFF007AFF).withValues(alpha: 0.20)
+                : Colors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: hasRain
+                  ? const Color(0xFF007AFF).withValues(alpha: 0.55)
+                  : Colors.white.withValues(alpha: 0.16),
+              width: 0.8,
+            ),
+            boxShadow: hasRain
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.30),
+                      blurRadius: 8,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                hasRain
+                    ? CupertinoIcons.drop_fill
+                    : CupertinoIcons.cloud_sun_fill,
+                size: 12,
+                color: hasRain ? const Color(0xFF60A5FA) : Colors.white60,
+              ),
+              const SizedBox(width: 4.5),
+              Text(
+                hasRain ? _formatIntensity(totalMm) : 'Sense pluja',
+                style: TextStyle(
+                  color: hasRain ? const Color(0xFF90CAF9) : Colors.white70,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const Spacer(),
+
+        // Quick Municipal Forecast Apple Glass Pill
+        BouncyPressable(
+          scaleDown: 0.94,
+          onTap: () {
+            HapticFeedback.lightImpact();
+            FocusScope.of(context).unfocus();
+            final mun = MeteocatMunicipalitiesStaticData.findNearest(
+              widget.station.lat,
+              widget.station.lon,
+            );
+            Navigator.of(context).push(
+              LiquidPageRoute(
+                builder: (_) => MunicipalForecastScreen(
+                  municipalityCode: mun.code,
+                  municipalityName: mun.name,
+                  comarca: mun.comarcaName,
+                  lat: widget.station.lat,
+                  lon: widget.station.lon,
+                ),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFF007AFF).withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: const Color(0xFF007AFF).withValues(alpha: 0.40),
+                width: 0.8,
+              ),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  CupertinoIcons.building_2_fill,
+                  size: 11,
+                  color: Color(0xFF90CAF9),
+                ),
+                SizedBox(width: 4.5),
+                Text(
+                  'Predicció municipal',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF90CAF9),
+                  ),
+                ),
+                SizedBox(width: 3),
+                Icon(
+                  CupertinoIcons.chevron_right,
+                  size: 9.5,
+                  color: Color(0xFF90CAF9),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildStationMetadataRow(
@@ -4581,5 +4562,34 @@ class StationChartRenderer {
         ),
       ],
     );
+  }
+}
+
+/// Pinned glass chrome delegate for the station detail morphing sheet header.
+class _StationPinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+
+  _StationPinnedHeaderDelegate({required this.child});
+
+  static const double _extent = 84.0;
+
+  @override
+  double get minExtent => _extent;
+
+  @override
+  double get maxExtent => _extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return SizedBox(height: _extent, width: double.infinity, child: child);
+  }
+
+  @override
+  bool shouldRebuild(covariant _StationPinnedHeaderDelegate oldDelegate) {
+    return oldDelegate.child != child;
   }
 }

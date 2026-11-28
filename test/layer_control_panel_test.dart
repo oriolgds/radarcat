@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,9 +57,7 @@ void main() {
 
     // Tap close button
     expect(closed, isFalse);
-    final xmarkFinder = find.byWidgetPredicate(
-      (w) => w is Icon && w.icon?.codePoint == 0xf375, // CupertinoIcons.xmark
-    );
+    final xmarkFinder = find.byIcon(CupertinoIcons.xmark);
     if (xmarkFinder.evaluate().isNotEmpty) {
       await tester.tap(xmarkFinder);
     } else {
@@ -242,38 +241,39 @@ void main() {
     expect(find.text('50%'), findsOneWidget);
   });
 
-  testWidgets('CupertinoSlidingPillControl selects options with spring animation', (
-    tester,
-  ) async {
-    String selected = 'A';
+  testWidgets(
+    'CupertinoSlidingPillControl selects options with spring animation',
+    (tester) async {
+      String selected = 'A';
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: StatefulBuilder(
-            builder: (context, setState) => CupertinoSlidingPillControl<String>(
-              selectedValue: selected,
-              onValueChanged: (val) => setState(() => selected = val),
-              options: const [
-                CupertinoPillOption(value: 'A', label: 'Opció A'),
-                CupertinoPillOption(value: 'B', label: 'Opció B'),
-              ],
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) =>
+                  CupertinoSlidingPillControl<String>(
+                    selectedValue: selected,
+                    onValueChanged: (val) => setState(() => selected = val),
+                    options: const [
+                      CupertinoPillOption(value: 'A', label: 'Opció A'),
+                      CupertinoPillOption(value: 'B', label: 'Opció B'),
+                    ],
+                  ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
 
-    expect(find.text('Opció A'), findsOneWidget);
-    expect(find.text('Opció B'), findsOneWidget);
+      expect(find.text('Opció A'), findsOneWidget);
+      expect(find.text('Opció B'), findsOneWidget);
 
-    // Tap option B
-    await tester.tap(find.text('Opció B'));
-    await tester.pumpAndSettle();
+      // Tap option B
+      await tester.tap(find.text('Opció B'));
+      await tester.pumpAndSettle();
 
-    expect(selected, equals('B'));
-  });
+      expect(selected, equals('B'));
+    },
+  );
 }
-

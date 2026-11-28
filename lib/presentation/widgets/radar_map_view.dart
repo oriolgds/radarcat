@@ -381,8 +381,9 @@ class _XemaStationsLayerWidget extends ConsumerWidget {
   Color _getTemperatureColor(double temp) {
     if (temp <= 0) return const Color(0xFF6C5CE7); // Below 0°C: Violet/Purple
     if (temp < 10) return const Color(0xFF0984E3); // Cold: Crisp Blue
-    if (temp < 18)
+    if (temp < 18) {
       return const Color(0xFF00B894); // Mild/Pleasant: Emerald Green
+    }
     if (temp < 25) return const Color(0xFFFFA502); // Warm: Amber/Gold
     return const Color(0xFFFF4757); // Hot: Coral Red
   }

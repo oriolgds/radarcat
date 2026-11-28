@@ -62,13 +62,14 @@ class LegendWidget extends ConsumerWidget {
         break;
     }
 
+    // Detached floating crystal pill resting on the map: live backdrop
+    // sampling with iOS 27 luminous optics.
     return CupertinoGlassContainer(
       width: 320,
       borderRadius: 20,
       blurSigma: 18,
+      platformViewBackdrop: true,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      backgroundGradient: kAppleCardBackgroundGradient,
-      borderGradient: kAppleCardBorderGradient,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

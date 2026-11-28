@@ -793,7 +793,7 @@ class _MunicipalForecastScreenState
             padding: const EdgeInsets.only(bottom: 10),
             child: CupertinoGlassContainer(
               borderRadius: 20,
-              blurSigma: 16,
+              enableBlur: false,
               backgroundColor: const Color(0x2E18253A),
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -852,7 +852,7 @@ class _MunicipalForecastScreenState
 
     return CupertinoGlassContainer(
       borderRadius: 20,
-      blurSigma: 16,
+      enableBlur: false,
       backgroundColor: const Color(0x2E18253A),
       padding: const EdgeInsets.all(14),
       child: Column(

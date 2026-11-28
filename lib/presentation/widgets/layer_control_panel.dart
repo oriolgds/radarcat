@@ -4,7 +4,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../core/theme/app_glass_theme.dart';
 import '../../domain/entities/app_entities.dart';
 import '../providers/layers_providers.dart';
 import '../providers/radar_providers.dart';
@@ -99,23 +101,20 @@ class LayerControlPanel extends StatelessWidget {
                           letterSpacing: -0.4,
                         ),
                       ),
-                      BouncyPressable(
-                        onTap: onClose ?? () => Navigator.of(context).pop(),
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.12),
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              CupertinoIcons.xmark,
-                              size: 15,
-                              color: Colors.white70,
-                            ),
-                          ),
+                      // Package-native glass lens button: central specular
+                      // highlight and squishy press physics.
+                      GlassIconButton(
+                        icon: const Icon(
+                          CupertinoIcons.xmark,
+                          size: 15,
+                          color: Colors.white70,
                         ),
+                        onPressed: onClose ?? () => Navigator.of(context).pop(),
+                        size: 32,
+                        settings: AppGlassTheme.crystalControlInline(),
+                        quality: AppGlassTheme.platformDefaultQuality,
+                        useOwnLayer: false,
+                        semanticLabel: 'Tancar',
                       ),
                     ],
                   ),
