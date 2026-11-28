@@ -9,6 +9,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'core/services/rain_alert/rain_alert_bootstrap.dart';
 import 'core/theme/app_glass_theme.dart';
 import 'core/theme/app_theme.dart';
 import 'data/datasources/cache/tile_cache_manager.dart';
@@ -55,6 +56,17 @@ Future<void> main() async {
   TileCacheManager.instance.pruneOldCache().ignore();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Rain alert engine (Alerta de Pluja): schedules the WorkManager daily
+  // gate when the experiment is enabled. Fire-and-forget — a failure here
+  // must never block app startup.
+  if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+    try {
+      await bootstrapRainAlert();
+    } catch (e, st) {
+      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+    }
+  }
 
   FlutterError.onError = (errorDetails) {
     FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);

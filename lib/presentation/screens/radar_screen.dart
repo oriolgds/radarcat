@@ -15,6 +15,7 @@ import '../providers/layers_providers.dart';
 import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
+import '../providers/rain_alert_providers.dart';
 import '../widgets/cupertino_glass.dart';
 import '../widgets/glass_feedback.dart';
 import '../widgets/layer_control_panel.dart';
@@ -24,6 +25,7 @@ import '../widgets/search_bar_widget.dart';
 import '../widgets/cupertino_more_menu.dart';
 import '../widgets/timeline_slider.dart';
 import 'favorites_screen.dart';
+import 'experimental_screen.dart';
 import 'general_forecast_screen.dart';
 import 'municipal_forecast_screen.dart';
 import 'social_media_screen.dart';
@@ -306,9 +308,21 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     }
   }
 
-  Future<void> _openSocialMedia() async {
-    await Navigator.of(context)
+  void _openSocialMedia() {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context)
         .push(LiquidPageRoute(builder: (_) => const SocialMediaScreen()));
+  }
+
+  Future<void> _openExperimental() async {
+    FocusScope.of(context).unfocus();
+    await Navigator.of(context).push(
+      LiquidPageRoute(builder: (_) => const ExperimentalScreen()),
+    );
+    // Config may have changed (cadence, thresholds): refresh the status.
+    if (mounted) {
+      unawaited(ref.read(rainAlertStatusProvider.notifier).refresh());
+    }
   }
 
   void _openGeneralForecast() {
@@ -642,6 +656,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                                 _openGeneralForecast,
                                             onOpenMunicipalForecast:
                                                 _openMunicipalForecast,
+                                            onOpenExperimental:
+                                                _openExperimental,
                                           ),
                                         ],
                                       );
