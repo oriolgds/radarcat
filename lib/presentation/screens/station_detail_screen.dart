@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/theme/app_glass_theme.dart';
 import '../../data/datasources/meteocat_municipalities_static_data.dart';
 import '../../domain/entities/forecast_entities.dart';
 import '../../domain/entities/xema_entities.dart';
@@ -35,14 +36,7 @@ class StationDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF142032), Color(0xFF0C131D), Color(0xFF080D14)],
-          ),
-        ),
+      body: _StationBackdrop(
         child: SafeArea(
           child: StationDetailView(
             station: station,
@@ -52,6 +46,53 @@ class StationDetailScreen extends StatelessWidget {
             onClose: () => Navigator.of(context).maybePop(),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Shared station backdrop: deep crystal night gradient with a subtle cold
+/// radial glow rising behind the hero readout — gives the screen its own
+/// atmospheric identity instead of a flat dark fill.
+class _StationBackdrop extends StatelessWidget {
+  final Widget child;
+
+  const _StationBackdrop({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF142032), Color(0xFF0C131D), Color(0xFF080D14)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: -180,
+            left: -90,
+            right: -90,
+            height: 400,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF007AFF).withValues(alpha: 0.16),
+                      AppGlassTheme.accentCyan.withValues(alpha: 0.06),
+                      const Color(0x00000000),
+                    ],
+                    stops: const [0.0, 0.45, 1.0],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(child: child),
+        ],
       ),
     );
   }
@@ -169,416 +210,75 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
           physics: widget.physics ?? const BouncingScrollPhysics(),
           slivers: [
             if (widget.showHeader)
-              // A. Liquid Glass Top Navigation Header (Morph-aligned with bottom modal)
-              SliverToBoxAdapter(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onVerticalDragUpdate: (dragDetails) {
-                    if (dragDetails.primaryDelta != null &&
-                        dragDetails.primaryDelta! > 8) {
-                      if (widget.onClose != null) {
-                        widget.onClose!();
-                      } else {
-                        Navigator.of(context).maybePop();
-                      }
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Pull-down indicator pill
-                        Center(
-                          child: Container(
-                            width: 38,
-                            height: 4.5,
-                            margin: const EdgeInsets.only(top: 4, bottom: 12),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.38),
-                                  Colors.white.withValues(alpha: 0.18),
-                                ],
+              if (widget.showHeader) ...[
+                // A. Liquid Glass Pinned Header (Morph-aligned with bottom modal):
+                // the compact chrome stays pinned with live glass optics while
+                // charts & metrics slide beneath it.
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _StationPinnedHeaderDelegate(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onVerticalDragUpdate: (dragDetails) {
+                        if (dragDetails.primaryDelta != null &&
+                            dragDetails.primaryDelta! > 8) {
+                          if (widget.onClose != null) {
+                            widget.onClose!();
+                          } else {
+                            Navigator.of(context).maybePop();
+                          }
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                        child: CupertinoGlassContainer(
+                          borderRadius: 22,
+                          blurSigma: 18,
+                          padding: const EdgeInsets.fromLTRB(14, 4, 8, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Pull-down indicator pill
+                              Center(
+                                child: Container(
+                                  width: 38,
+                                  height: 4.5,
+                                  margin: const EdgeInsets.only(
+                                    top: 4,
+                                    bottom: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0.38),
+                                        Colors.white.withValues(alpha: 0.18),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(2.25),
+                                  ),
+                                ),
                               ),
-                              borderRadius: BorderRadius.circular(2.25),
-                            ),
+
+                              _buildCompactHeaderRow(hasRain, distText),
+                            ],
                           ),
                         ),
-
-                        // Row 1: Gem + Titles + [Favorite, Refresh, Close]
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            // Sculpted Liquid Crystal Gem Avatar
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                gradient: LinearGradient(
-                                  begin: const Alignment(-0.8, -1.0),
-                                  end: const Alignment(0.8, 1.0),
-                                  colors: hasRain
-                                      ? const [
-                                          Color(0x55007AFF),
-                                          Color(0x220051B3),
-                                        ]
-                                      : const [
-                                          Color(0x35007AFF),
-                                          Color(0x140051B3),
-                                        ],
-                                ),
-                                border: Border.all(
-                                  color: hasRain
-                                      ? const Color(0x9960A5FA)
-                                      : Colors.white.withValues(alpha: 0.25),
-                                  width: 0.8,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color:
-                                        (hasRain
-                                                ? const Color(0xFF007AFF)
-                                                : Colors.black)
-                                            .withValues(alpha: 0.30),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: Icon(
-                                  hasRain
-                                      ? CupertinoIcons.drop_fill
-                                      : CupertinoIcons.location_fill,
-                                  color: const Color(0xFF60A5FA),
-                                  size: 17,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-
-                            // Title and Subtitle
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.station.name,
-                                    style: const TextStyle(
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.3,
-                                      color: Colors.white,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 1.5),
-                                  Text(
-                                    'Estació: ${widget.station.name}${distText != null ? ' (a $distText)' : ''}',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // Actions: Favorite, Refresh & Close
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Builder(
-                                  builder: (context) {
-                                    final favoritesAsync = ref.watch(
-                                      favoritesStreamProvider,
-                                    );
-                                    final favoritesController = ref.read(
-                                      favoritesControllerProvider,
-                                    );
-                                    final isFavorite =
-                                        favoritesAsync.value?.any(
-                                          (f) =>
-                                              (f.latitude - widget.station.lat)
-                                                      .abs() <
-                                                  0.005 &&
-                                              (f.longitude - widget.station.lon)
-                                                      .abs() <
-                                                  0.005,
-                                        ) ==
-                                        true;
-
-                                    return CupertinoGlassIconButton(
-                                      icon: isFavorite
-                                          ? CupertinoIcons.star_fill
-                                          : CupertinoIcons.star,
-                                      tooltip: isFavorite
-                                          ? 'Eliminar dels preferits'
-                                          : 'Desar als preferits',
-                                      size: 34,
-                                      iconSize: 15,
-                                      isActive: isFavorite,
-                                      iconColor: isFavorite
-                                          ? const Color(0xFFFFCC00)
-                                          : Colors.white70,
-                                      onPressed: () async {
-                                        HapticFeedback.lightImpact();
-                                        final added = await favoritesController
-                                            .toggleFavorite(
-                                              name: widget.station.name,
-                                              displayName: widget.station.name,
-                                              latitude: widget.station.lat,
-                                              longitude: widget.station.lon,
-                                            );
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              backgroundColor: const Color(
-                                                0xF218202A,
-                                              ),
-                                              content: Text(
-                                                added
-                                                    ? 'Afegit "${widget.station.name}" als preferits'
-                                                    : 'Eliminat "${widget.station.name}" dels preferits',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                              duration: const Duration(
-                                                seconds: 2,
-                                              ),
-                                              behavior:
-                                                  SnackBarBehavior.floating,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(14),
-                                                side: BorderSide(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.20),
-                                                  width: 0.8,
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                    );
-                                  },
-                                ),
-                                const SizedBox(width: 6),
-                                CupertinoGlassIconButton(
-                                  icon: CupertinoIcons.arrow_clockwise,
-                                  tooltip: 'Actualitzar dades',
-                                  size: 34,
-                                  iconSize: 15,
-                                  onPressed: () {
-                                    HapticFeedback.lightImpact();
-                                    setState(() {
-                                      _loadDetails(forceRefresh: true);
-                                    });
-                                  },
-                                ),
-                                const SizedBox(width: 6),
-                                CupertinoGlassIconButton(
-                                  icon: CupertinoIcons.xmark,
-                                  tooltip: 'Tancar',
-                                  size: 34,
-                                  iconSize: 15,
-                                  onPressed: () {
-                                    if (widget.onClose != null) {
-                                      widget.onClose!();
-                                    } else {
-                                      Navigator.of(context).pop();
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        // Row 2: Summary reading row with tabular digits and liquid badges
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  totalMm.toStringAsFixed(1),
-                                  style: const TextStyle(
-                                    fontSize: 27,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.5,
-                                    color: Color(0xFF00D4FF),
-                                    fontFeatures: [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 3.5),
-                                Text(
-                                  'mm',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white.withValues(alpha: 0.70),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(width: 10),
-
-                            // Weather Intensity Liquid Glass Badge
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: hasRain
-                                    ? const Color(0xFF007AFF)
-                                          .withValues(alpha: 0.20)
-                                    : Colors.white.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: hasRain
-                                      ? const Color(0xFF007AFF)
-                                            .withValues(alpha: 0.55)
-                                      : Colors.white.withValues(alpha: 0.16),
-                                  width: 0.8,
-                                ),
-                                boxShadow: hasRain
-                                    ? [
-                                        BoxShadow(
-                                          color: const Color(0xFF007AFF)
-                                              .withValues(alpha: 0.30),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 1),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    hasRain
-                                        ? CupertinoIcons.drop_fill
-                                        : CupertinoIcons.cloud_sun_fill,
-                                    size: 12,
-                                    color: hasRain
-                                        ? const Color(0xFF60A5FA)
-                                        : Colors.white60,
-                                  ),
-                                  const SizedBox(width: 4.5),
-                                  Text(
-                                    hasRain
-                                        ? _formatIntensity(totalMm)
-                                        : 'Sense pluja',
-                                    style: TextStyle(
-                                      color: hasRain
-                                          ? const Color(0xFF90CAF9)
-                                          : Colors.white70,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const Spacer(),
-
-                            // Quick Municipal Forecast Apple Glass Pill
-                            BouncyPressable(
-                              scaleDown: 0.94,
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                FocusScope.of(context).unfocus();
-                                final mun =
-                                    MeteocatMunicipalitiesStaticData.findNearest(
-                                      widget.station.lat,
-                                      widget.station.lon,
-                                    );
-                                Navigator.of(context).push(
-                                  LiquidPageRoute(
-                                    builder: (_) => MunicipalForecastScreen(
-                                      municipalityCode: mun.code,
-                                      municipalityName: mun.name,
-                                      comarca: mun.comarcaName,
-                                      lat: widget.station.lat,
-                                      lon: widget.station.lon,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF007AFF)
-                                      .withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: const Color(0xFF007AFF)
-                                        .withValues(alpha: 0.40),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      CupertinoIcons.building_2_fill,
-                                      size: 11,
-                                      color: Color(0xFF90CAF9),
-                                    ),
-                                    SizedBox(width: 4.5),
-                                    Text(
-                                      'Predicció municipal',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: Color(0xFF90CAF9),
-                                      ),
-                                    ),
-                                    SizedBox(width: 3),
-                                    Icon(
-                                      CupertinoIcons.chevron_right,
-                                      size: 9.5,
-                                      color: Color(0xFF90CAF9),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
+
+                // Summary reading row with tabular digits and liquid badges
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: _buildSummaryRow(totalMm, hasRain),
+                  ),
+                ),
+              ],
 
             // Metadata Badges Row (Altitude, Status, Comarca, Date)
             SliverToBoxAdapter(
@@ -653,15 +353,7 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Resum Diari',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
+                      const _SectionLabel('Resum Diari'),
                       const SizedBox(height: 10),
                       _buildDailySummaryGrid(details.summary),
                     ],
@@ -679,18 +371,10 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
+                            child: _SectionLabel(
                               _selectedTimeRange == StationTimeRange.oneDay
                                   ? 'Evolució del Dia'
                                   : 'Històric ${_selectedTimeRange.label} (${_selectedTimeRange.fullTitle})',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                                letterSpacing: -0.3,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -737,7 +421,14 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                         child: CupertinoGlassContainer(
                           borderRadius: 22,
                           enableBlur: false,
-                          backgroundColor: const Color(0x2818253A),
+                          backgroundGradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0x3A1E2C40), Color(0x22152022)],
+                          ),
+                          borderGradient: AppGlassTheme.specularRim(
+                            topAlpha: 0.22,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.22),
@@ -771,21 +462,20 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                     children: [
                       Row(
                         children: [
-                          const Text(
-                            'Dades de Període (Semihoràries)',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                              letterSpacing: -0.3,
+                          const Expanded(
+                            child: _SectionLabel(
+                              'Dades de Període (Semihoràries)',
                             ),
                           ),
                           const Spacer(),
                           Text(
                             '${details.periods.length} registres',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: Colors.white54,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ],
@@ -815,20 +505,364 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
     if (widget.showHeader) {
       return Scaffold(
         backgroundColor: Colors.transparent,
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF142032), Color(0xFF0C131D), Color(0xFF080D14)],
-            ),
-          ),
-          child: SafeArea(child: scrollable),
-        ),
+        body: _StationBackdrop(child: SafeArea(child: scrollable)),
       );
     }
 
     return scrollable;
+  }
+
+  /// Compact pinned chrome: gem avatar + station titles + favorite/refresh/close.
+  Widget _buildCompactHeaderRow(bool hasRain, String? distText) {
+    // Row 1: Gem + Titles + [Favorite, Refresh, Close]
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Sculpted Liquid Crystal Gem Avatar
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            gradient: LinearGradient(
+              begin: const Alignment(-0.8, -1.0),
+              end: const Alignment(0.8, 1.0),
+              colors: hasRain
+                  ? const [Color(0x55007AFF), Color(0x220051B3)]
+                  : const [Color(0x35007AFF), Color(0x140051B3)],
+            ),
+            border: Border.all(
+              color: hasRain
+                  ? const Color(0x9960A5FA)
+                  : Colors.white.withValues(alpha: 0.25),
+              width: 0.8,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: (hasRain ? const Color(0xFF007AFF) : Colors.black)
+                    .withValues(alpha: 0.30),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Center(
+            child: Icon(
+              hasRain ? CupertinoIcons.drop_fill : CupertinoIcons.location_fill,
+              color: const Color(0xFF60A5FA),
+              size: 17,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+
+        // Title and Subtitle
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                widget.station.name,
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                  color: Colors.white,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 1.5),
+              Text(
+                'Estació: ${widget.station.name}${distText != null ? ' (a $distText)' : ''}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.55),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+
+        // Actions: Favorite, Refresh & Close
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Builder(
+              builder: (context) {
+                final favoritesAsync = ref.watch(favoritesStreamProvider);
+                final favoritesController = ref.read(
+                  favoritesControllerProvider,
+                );
+                final isFavorite =
+                    favoritesAsync.value?.any(
+                      (f) =>
+                          (f.latitude - widget.station.lat).abs() < 0.005 &&
+                          (f.longitude - widget.station.lon).abs() < 0.005,
+                    ) ==
+                    true;
+
+                return CupertinoGlassIconButton(
+                  icon: isFavorite
+                      ? CupertinoIcons.star_fill
+                      : CupertinoIcons.star,
+                  tooltip: isFavorite
+                      ? 'Eliminar dels preferits'
+                      : 'Desar als preferits',
+                  size: 34,
+                  iconSize: 15,
+                  isActive: isFavorite,
+                  iconColor: isFavorite
+                      ? const Color(0xFFFFCC00)
+                      : Colors.white70,
+                  onPressed: () async {
+                    HapticFeedback.lightImpact();
+                    final added = await favoritesController.toggleFavorite(
+                      name: widget.station.name,
+                      displayName: widget.station.name,
+                      latitude: widget.station.lat,
+                      longitude: widget.station.lon,
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: const Color(0xF218202A),
+                          content: Text(
+                            added
+                                ? 'Afegit "${widget.station.name}" als preferits'
+                                : 'Eliminat "${widget.station.name}" dels preferits',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          duration: const Duration(seconds: 2),
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.20),
+                              width: 0.8,
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
+            const SizedBox(width: 6),
+            CupertinoGlassIconButton(
+              icon: CupertinoIcons.arrow_clockwise,
+              tooltip: 'Actualitzar dades',
+              size: 34,
+              iconSize: 15,
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                setState(() {
+                  _loadDetails(forceRefresh: true);
+                });
+              },
+            ),
+            const SizedBox(width: 6),
+            CupertinoGlassIconButton(
+              icon: CupertinoIcons.xmark,
+              tooltip: 'Tancar',
+              size: 34,
+              iconSize: 15,
+              onPressed: () {
+                if (widget.onClose != null) {
+                  widget.onClose!();
+                } else {
+                  Navigator.of(context).pop();
+                }
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Hero readout instrument: crystal card with the daily accumulation, a
+  /// live intensity badge, the quick municipal forecast pill and the original
+  /// rain-intensity spectrum meter (`_RainIntensityMeter`).
+  Widget _buildSummaryRow(double totalMm, bool hasRain) {
+    return CupertinoGlassContainer(
+      borderRadius: 20,
+      enableBlur: false,
+      backgroundGradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0x3A1E2C40), Color(0x22152022)],
+      ),
+      borderGradient: AppGlassTheme.specularRim(topAlpha: 0.24),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.22),
+          blurRadius: 14,
+          offset: const Offset(0, 4),
+        ),
+      ],
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    totalMm.toStringAsFixed(1),
+                    style: const TextStyle(
+                      fontSize: 27,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      color: Color(0xFF00D4FF),
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 3.5),
+                  Text(
+                    'mm',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.70),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 10),
+
+              // Weather Intensity Liquid Glass Badge
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: hasRain
+                      ? const Color(0xFF007AFF).withValues(alpha: 0.20)
+                      : Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: hasRain
+                        ? const Color(0xFF007AFF).withValues(alpha: 0.55)
+                        : Colors.white.withValues(alpha: 0.16),
+                    width: 0.8,
+                  ),
+                  boxShadow: hasRain
+                      ? [
+                          BoxShadow(
+                            color: const Color(
+                              0xFF007AFF,
+                            ).withValues(alpha: 0.30),
+                            blurRadius: 8,
+                            offset: const Offset(0, 1),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      hasRain
+                          ? CupertinoIcons.drop_fill
+                          : CupertinoIcons.cloud_sun_fill,
+                      size: 12,
+                      color: hasRain ? const Color(0xFF60A5FA) : Colors.white60,
+                    ),
+                    const SizedBox(width: 4.5),
+                    Text(
+                      hasRain ? _formatIntensity(totalMm) : 'Sense pluja',
+                      style: TextStyle(
+                        color: hasRain ? const Color(0xFF90CAF9) : Colors.white70,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const Spacer(),
+
+              // Quick Municipal Forecast Apple Glass Pill
+              BouncyPressable(
+                scaleDown: 0.94,
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  FocusScope.of(context).unfocus();
+                  final mun = MeteocatMunicipalitiesStaticData.findNearest(
+                    widget.station.lat,
+                    widget.station.lon,
+                  );
+                  Navigator.of(context).push(
+                    LiquidPageRoute(
+                      builder: (_) => MunicipalForecastScreen(
+                        municipalityCode: mun.code,
+                        municipalityName: mun.name,
+                        comarca: mun.comarcaName,
+                        lat: widget.station.lat,
+                        lon: widget.station.lon,
+                      ),
+                    ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF007AFF).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF007AFF).withValues(alpha: 0.40),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        CupertinoIcons.building_2_fill,
+                        size: 11,
+                        color: Color(0xFF90CAF9),
+                      ),
+                      SizedBox(width: 4.5),
+                      Text(
+                        'Predicció municipal',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF90CAF9),
+                        ),
+                      ),
+                      SizedBox(width: 3),
+                      Icon(
+                        CupertinoIcons.chevron_right,
+                        size: 9.5,
+                        color: Color(0xFF90CAF9),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _RainIntensityMeter(totalMm: totalMm),
+        ],
+      ),
+    );
   }
 
   Widget _buildStationMetadataRow(
@@ -851,7 +885,12 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
     return CupertinoGlassContainer(
       borderRadius: 16,
       enableBlur: false,
-      backgroundColor: const Color(0x2818253A),
+      backgroundGradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0x331E2C40), Color(0x1E131E2C)],
+      ),
+      borderGradient: AppGlassTheme.specularRim(topAlpha: 0.18),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1088,7 +1127,12 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
       child: CupertinoGlassContainer(
         borderRadius: 18,
         enableBlur: false,
-        backgroundColor: const Color(0x2818253A),
+        backgroundGradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0x381E2C40), Color(0x22182030)],
+        ),
+        borderGradient: AppGlassTheme.specularRim(topAlpha: 0.20),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.18),
@@ -1102,8 +1146,38 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
           children: [
             Row(
               children: [
-                Icon(icon, size: 14, color: accentColor),
-                const SizedBox(width: 6),
+                // Accent icon gem: recessed crystal well with a per-metric
+                // tint and internal specular glow.
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8.5),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        accentColor.withValues(alpha: 0.28),
+                        accentColor.withValues(alpha: 0.08),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: accentColor.withValues(alpha: 0.38),
+                      width: 0.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accentColor.withValues(alpha: 0.30),
+                        blurRadius: 7,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Icon(icon, size: 13.5, color: accentColor),
+                  ),
+                ),
+                const SizedBox(width: 7),
                 Flexible(
                   child: Text(
                     title,
@@ -1119,7 +1193,7 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                 ),
               ],
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 9),
             Text(
               value,
               maxLines: 1,
@@ -1163,8 +1237,9 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
           final range = StationTimeRange.values[index];
           final isSelected = _selectedTimeRange == range;
 
-          return BouncyPressable(
-            scaleDown: 0.94,
+          return _CrystalRangePill(
+            label: range.label,
+            isSelected: isSelected,
             onTap: () {
               HapticFeedback.selectionClick();
               setState(() {
@@ -1174,69 +1249,6 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                 }
               });
             },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                gradient: isSelected
-                    ? const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF2997FF), Color(0xFF0071E3)],
-                      )
-                    : LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Colors.white.withValues(alpha: 0.08),
-                          Colors.white.withValues(alpha: 0.03),
-                        ],
-                      ),
-                border: Border.all(
-                  color: isSelected
-                      ? Colors.white.withValues(alpha: 0.55)
-                      : Colors.white.withValues(alpha: 0.12),
-                  width: 0.8,
-                ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFF007AFF)
-                              .withValues(alpha: 0.40),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-              ),
-              child: Center(
-                child: Text(
-                  range.label,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                    color: isSelected ? Colors.white : Colors.white70,
-                    shadows: isSelected
-                        ? [
-                            Shadow(
-                              color: const Color(0xFF007AFF)
-                                  .withValues(alpha: 0.5),
-                              blurRadius: 6,
-                            ),
-                          ]
-                        : null,
-                  ),
-                ),
-              ),
-            ),
           );
         },
       ),
@@ -1950,7 +1962,12 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
       return CupertinoGlassContainer(
         borderRadius: 20,
         enableBlur: false,
-        backgroundColor: const Color(0x2818253A),
+        backgroundGradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0x381E2C40), Color(0x22182030)],
+        ),
+        borderGradient: AppGlassTheme.specularRim(topAlpha: 0.20),
         padding: const EdgeInsets.all(20),
         child: const Center(
           child: Text(
@@ -1971,7 +1988,12 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
     return CupertinoGlassContainer(
       borderRadius: 20,
       enableBlur: false,
-      backgroundColor: const Color(0x2818253A),
+      backgroundGradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0x381E2C40), Color(0x22182030)],
+      ),
+      borderGradient: AppGlassTheme.specularRim(topAlpha: 0.20),
       boxShadow: [
         BoxShadow(
           color: Colors.black.withValues(alpha: 0.22),
@@ -2009,13 +2031,13 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                   height: headerHeight,
                   alignment: Alignment.centerLeft,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  color: const Color(0x253B82F6),
+                  color: const Color(0x2E007AFF),
                   child: const Text(
                     'Període',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF60A5FA),
+                      color: AppGlassTheme.accentBlueSoft,
                       letterSpacing: -0.2,
                     ),
                   ),
@@ -2063,7 +2085,7 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                     // Header row
                     Container(
                       height: headerHeight,
-                      color: const Color(0x203B82F6),
+                      color: const Color(0x26007AFF),
                       child: Row(
                         children: [
                           const _TableColHeader(title: 'Temp (°C)', width: 76),
@@ -2229,6 +2251,307 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
   }
 }
 
+/// Instrument-style section label: a small accent light-tick followed by the
+/// section title, evoking an engraved instrument panel caption rather than a
+/// generic bold heading.
+class _SectionLabel extends StatelessWidget {
+  final String title;
+
+  const _SectionLabel(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 3,
+          height: 14,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(1.5),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppGlassTheme.accentBlueSoft.withValues(alpha: 0.95),
+                AppGlassTheme.accentBlueSoft.withValues(alpha: 0.25),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Crystal time-range pill shared by the inline selector and both fullscreen
+/// layouts. Selected state bakes a specular top band into the accent gradient
+/// (top-left incident light falling into a deep blue body); idle state is a
+/// quiet pill-tint crystal capsule.
+class _CrystalRangePill extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final double fontSize;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback onTap;
+
+  const _CrystalRangePill({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.fontSize = 12.5,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncyPressable(
+      scaleDown: 0.93,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: AppGlassTheme.controlSpring,
+        curve: AppGlassTheme.spring,
+        padding: padding,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          gradient: isSelected
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomLeft,
+                  colors: [
+                    Color(0x54FFFFFF),
+                    Color(0x12FFFFFF),
+                    Color(0xFF2E9BFF),
+                    Color(0xFF0063D1),
+                  ],
+                  stops: [0.0, 0.14, 0.42, 1.0],
+                )
+              : const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomLeft,
+                  colors: [Color(0x14FFFFFF), Color(0x05FFFFFF)],
+                ),
+          border: Border.all(
+            color: isSelected
+                ? Colors.white.withValues(alpha: 0.50)
+                : Colors.white.withValues(alpha: 0.12),
+            width: 0.8,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppGlassTheme.accentBlue.withValues(alpha: 0.40),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.15),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              color: isSelected ? Colors.white : Colors.white70,
+              letterSpacing: isSelected ? 0.2 : 0,
+              shadows: isSelected
+                  ? [
+                      Shadow(
+                        color: AppGlassTheme.accentBlue.withValues(alpha: 0.5),
+                        blurRadius: 6,
+                      ),
+                    ]
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Original instrument visualization: a rain-intensity spectrum strip.
+///
+/// Maps the daily accumulation onto the Meteocat intensity scale
+/// (< 2 mm feble, < 15 mm moderada, ≥ 15 mm forta) over a 0–20 mm domain,
+/// with threshold ticks and a glowing position thumb.
+class _RainIntensityMeter extends StatelessWidget {
+  final double totalMm;
+
+  const _RainIntensityMeter({required this.totalMm});
+
+  static const double _maxScale = 20.0;
+  static const double _febleTick = 2.0;
+  static const double _moderadaTick = 15.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = totalMm.clamp(0.0, _maxScale) / _maxScale;
+    final febleStop = _febleTick / _maxScale;
+    final moderadaStop = _moderadaTick / _maxScale;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return SizedBox(
+              height: 11,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.centerLeft,
+                children: [
+                  // Spectrum track: quiet grey → cyan (feble) → blue (forta).
+                  Positioned.fill(
+                    child: Container(
+                      height: 5,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(2.5),
+                        gradient: LinearGradient(
+                          colors: [
+                            const Color(0xFF2A3850),
+                            AppGlassTheme.accentCyan,
+                            AppGlassTheme.accentBlue,
+                            const Color(0xFF0051B3),
+                          ],
+                          stops: [
+                            0.0,
+                            febleStop,
+                            moderadaStop,
+                            1.0,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Threshold ticks
+                  Positioned(
+                    left: febleStop * width - 0.5,
+                    top: 1,
+                    bottom: 1,
+                    width: 1,
+                    child: ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.40),
+                    ),
+                  ),
+                  Positioned(
+                    left: moderadaStop * width - 0.5,
+                    top: 1,
+                    bottom: 1,
+                    width: 1,
+                    child: ColoredBox(
+                      color: Colors.white.withValues(alpha: 0.40),
+                    ),
+                  ),
+                  // Glowing position thumb
+                  Positioned(
+                    left: (fraction * width).clamp(4.0, width - 14.0),
+                    top: 0,
+                    child: Container(
+                      width: 11,
+                      height: 11,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: totalMm > 0.05
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.45),
+                        border: Border.all(
+                          color: totalMm > 0.05
+                              ? AppGlassTheme.accentCyan
+                              : Colors.white24,
+                          width: 1.5,
+                        ),
+                        boxShadow: totalMm > 0.05
+                            ? [
+                                BoxShadow(
+                                  color: AppGlassTheme.accentCyan.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                  blurRadius: 8,
+                                  spreadRadius: 1,
+                                ),
+                              ]
+                            : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 5),
+        // Scale captions aligned under each intensity zone
+        SizedBox(
+          height: 12,
+          child: Stack(
+            children: [
+              Align(
+                alignment: Alignment((febleStop / 2) * 2 - 1, 0),
+                child: const Text(
+                  'FEBLE',
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white38,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment(((febleStop + moderadaStop) / 2) * 2 - 1, 0),
+                child: const Text(
+                  'MODERADA',
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white38,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment(((moderadaStop + 1.0) / 2) * 2 - 1, 0),
+                child: const Text(
+                  'FORTA',
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white38,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _TableColHeader extends StatelessWidget {
   final String title;
   final double width;
@@ -2246,7 +2569,7 @@ class _TableColHeader extends StatelessWidget {
           style: const TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF60A5FA),
+            color: AppGlassTheme.accentBlueSoft,
             letterSpacing: -0.2,
           ),
           textAlign: TextAlign.center,
@@ -2430,14 +2753,7 @@ class _StationChartFullscreenScreenState
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF142032), Color(0xFF0C131D), Color(0xFF080D14)],
-          ),
-        ),
+      body: _StationBackdrop(
         child: SafeArea(
           child: isLandscape
               ? _buildLandscapeLayout(is1D)
@@ -2458,7 +2774,12 @@ class _StationChartFullscreenScreenState
           width: 124,
           borderRadius: 18,
           enableBlur: false,
-          backgroundColor: const Color(0x2818253A),
+          backgroundGradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0x3A1E2C40), Color(0x22152022)],
+          ),
+          borderGradient: AppGlassTheme.specularRim(topAlpha: 0.20),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.22),
@@ -2609,8 +2930,11 @@ class _StationChartFullscreenScreenState
                     final r = StationTimeRange.values[index];
                     final isSelected = _range == r;
 
-                    return BouncyPressable(
-                      scaleDown: 0.94,
+                    return _CrystalRangePill(
+                      label: r.label,
+                      isSelected: isSelected,
+                      fontSize: 11,
+                      padding: const EdgeInsets.symmetric(vertical: 5),
                       onTap: () {
                         HapticFeedback.selectionClick();
                         setState(() {
@@ -2622,74 +2946,6 @@ class _StationChartFullscreenScreenState
                           _panFraction = 0.0;
                         });
                       },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(9),
-                          gradient: isSelected
-                              ? const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xFF2997FF),
-                                    Color(0xFF0071E3),
-                                  ],
-                                )
-                              : LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Colors.white.withValues(alpha: 0.08),
-                                    Colors.white.withValues(alpha: 0.03),
-                                  ],
-                                ),
-                          border: Border.all(
-                            color: isSelected
-                                ? Colors.white.withValues(alpha: 0.55)
-                                : Colors.white.withValues(alpha: 0.12),
-                            width: 0.8,
-                          ),
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: const Color(0xFF007AFF)
-                                        .withValues(alpha: 0.40),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ]
-                              : [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.15),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                        ),
-                        child: Center(
-                          child: Text(
-                            r.label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                              color: isSelected ? Colors.white : Colors.white70,
-                              shadows: isSelected
-                                  ? [
-                                      Shadow(
-                                        color: const Color(0xFF007AFF)
-                                            .withValues(alpha: 0.5),
-                                        blurRadius: 6,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                          ),
-                        ),
-                      ),
                     );
                   },
                 ),
@@ -2711,7 +2967,12 @@ class _StationChartFullscreenScreenState
             margin: const EdgeInsets.fromLTRB(4, 8, 10, 8),
             borderRadius: 18,
             enableBlur: false,
-            backgroundColor: const Color(0x2818253A),
+            backgroundGradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0x3A1E2C40), Color(0x22152022)],
+            ),
+            borderGradient: AppGlassTheme.specularRim(topAlpha: 0.20),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.22),
@@ -2867,8 +3128,14 @@ class _StationChartFullscreenScreenState
                 final r = StationTimeRange.values[index];
                 final isSelected = _range == r;
 
-                return BouncyPressable(
-                  scaleDown: 0.94,
+                return _CrystalRangePill(
+                  label: r.label,
+                  isSelected: isSelected,
+                  fontSize: 12,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     setState(() {
@@ -2880,74 +3147,6 @@ class _StationChartFullscreenScreenState
                       _panFraction = 0.0;
                     });
                   },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      gradient: isSelected
-                          ? const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFF2997FF), Color(0xFF0071E3)],
-                            )
-                          : LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Colors.white.withValues(alpha: 0.08),
-                                Colors.white.withValues(alpha: 0.03),
-                              ],
-                            ),
-                      border: Border.all(
-                        color: isSelected
-                            ? Colors.white.withValues(alpha: 0.55)
-                            : Colors.white.withValues(alpha: 0.12),
-                        width: 0.8,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: const Color(0xFF007AFF)
-                                    .withValues(alpha: 0.40),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.15),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                    ),
-                    child: Center(
-                      child: Text(
-                        r.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          color: isSelected ? Colors.white : Colors.white70,
-                          shadows: isSelected
-                              ? [
-                                  Shadow(
-                                    color: const Color(0xFF007AFF)
-                                        .withValues(alpha: 0.5),
-                                    blurRadius: 6,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ),
                 );
               },
             ),
@@ -3016,7 +3215,12 @@ class _StationChartFullscreenScreenState
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             borderRadius: 20,
             enableBlur: false,
-            backgroundColor: const Color(0x2818253A),
+            backgroundGradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0x3A1E2C40), Color(0x22152022)],
+            ),
+            borderGradient: AppGlassTheme.specularRim(topAlpha: 0.20),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.22),
@@ -4581,5 +4785,34 @@ class StationChartRenderer {
         ),
       ],
     );
+  }
+}
+
+/// Pinned glass chrome delegate for the station detail morphing sheet header.
+class _StationPinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+
+  _StationPinnedHeaderDelegate({required this.child});
+
+  static const double _extent = 84.0;
+
+  @override
+  double get minExtent => _extent;
+
+  @override
+  double get maxExtent => _extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return SizedBox(height: _extent, width: double.infinity, child: child);
+  }
+
+  @override
+  bool shouldRebuild(covariant _StationPinnedHeaderDelegate oldDelegate) {
+    return oldDelegate.child != child;
   }
 }

@@ -187,7 +187,7 @@ class AppleHourlyForecastCard extends StatelessWidget {
 
     return CupertinoGlassContainer(
       borderRadius: 22,
-      blurSigma: 20,
+      enableBlur: false,
       backgroundGradient: kAppleCardBackgroundGradient,
       borderGradient: kAppleCardBorderGradient,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -210,11 +210,14 @@ class AppleHourlyForecastCard extends StatelessWidget {
           // Horizontal Hourly Scroller (auto-adjusted height based on rain/tomorrow labels)
           Builder(
             builder: (context) {
-              final hasAnyRain =
-                  displayHourly.any((h) => (h.precipitationMm ?? 0) > 0);
+              final hasAnyRain = displayHourly.any(
+                (h) => (h.precipitationMm ?? 0) > 0,
+              );
               final hasTomorrow = displayHourly.any((h) => h.isTomorrow);
               final scrollerHeight =
-                  108.0 + (hasTomorrow ? 14.0 : 0.0) + (hasAnyRain ? 14.0 : 0.0);
+                  108.0 +
+                  (hasTomorrow ? 14.0 : 0.0) +
+                  (hasAnyRain ? 14.0 : 0.0);
 
               return SizedBox(
                 height: scrollerHeight,
@@ -453,7 +456,7 @@ class Apple7DayOutlookCard extends StatelessWidget {
 
     return CupertinoGlassContainer(
       borderRadius: 22,
-      blurSigma: 20,
+      enableBlur: false,
       backgroundGradient: kAppleCardBackgroundGradient,
       borderGradient: kAppleCardBorderGradient,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -823,7 +826,7 @@ class _AppleGridTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoGlassContainer(
       borderRadius: 22,
-      blurSigma: 18,
+      enableBlur: false,
       backgroundGradient: kAppleCardBackgroundGradient,
       borderGradient: kAppleCardBorderGradient,
       padding: const EdgeInsets.all(14),
@@ -919,7 +922,7 @@ class AppleLiveXemaStationCard extends ConsumerWidget {
 
     return CupertinoGlassContainer(
       borderRadius: 22,
-      blurSigma: 18,
+      enableBlur: false,
       backgroundGradient: kAppleCardBackgroundGradient,
       borderGradient: kAppleCardBorderGradient,
       padding: const EdgeInsets.all(16),
@@ -1158,7 +1161,7 @@ class AppleSmpWarningBanner extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 12),
             child: CupertinoGlassContainer(
               borderRadius: 20,
-              blurSigma: 18,
+              enableBlur: false,
               backgroundColor: const Color(0x353A1C00),
               borderColor: const Color(0x90FF9500),
               borderGradient: const LinearGradient(

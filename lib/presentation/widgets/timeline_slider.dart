@@ -5,7 +5,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../core/theme/app_glass_theme.dart';
 import '../../data/models/radar_frame.dart';
 import '../providers/favorites_providers.dart';
 import '../providers/location_providers.dart';
@@ -418,17 +420,25 @@ class TimelinePlayerControls extends ConsumerWidget {
         // Row 1: Smart Header (Play/Pause, Tabular Time & Context, Jump to Now)
         Row(
           children: [
-            // Liquid crystal circular Play/Pause button (38x38)
+            // Liquid crystal circular Play/Pause gem (38x38): deep refraction
+            // index, tight specular and chromatic dispersion at the bevel.
             BouncyPressable(
               scaleDown: 0.90,
               onTap: hasFrames ? () => notifier.togglePlay() : null,
               child: Container(
                 width: 38,
                 height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: hasFrames
-                      ? (state.isPlaying
+                decoration: const BoxDecoration(shape: BoxShape.circle),
+                child: ClipOval(
+                  child: AdaptiveGlass(
+                    shape: const LiquidOval(),
+                    settings: AppGlassTheme.crystalGem(),
+                    quality: AppGlassTheme.platformDefaultQuality,
+                    platformViewBackdrop: true,
+                    allowElevation: true,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: state.isPlaying
                             ? const LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
@@ -438,54 +448,42 @@ class TimelinePlayerControls extends ConsumerWidget {
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                                 colors: [
-                                  Colors.white.withValues(alpha: 0.22),
-                                  Colors.white.withValues(alpha: 0.08),
+                                  Colors.white.withValues(alpha: 0.10),
+                                  Colors.white.withValues(alpha: 0.02),
                                 ],
-                              ))
-                      : null,
-                  color: hasFrames ? null : Colors.white10,
-                  border: Border.all(
-                    color: state.isPlaying
-                        ? const Color(0xFF60A5FA)
-                        : Colors.white.withValues(alpha: 0.32),
-                    width: 1.0,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: state.isPlaying
-                          ? const Color(0xFF007AFF).withValues(alpha: 0.55)
-                          : Colors.black.withValues(alpha: 0.22),
-                      blurRadius: state.isPlaying ? 12 : 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: state.isWaitingToPlay
-                    ? const Center(
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.0,
-                            color: Color(0xFF60A5FA),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          transitionBuilder: (child, anim) =>
-                              ScaleTransition(scale: anim, child: child),
-                          child: Icon(
-                            state.isPlaying
-                                ? CupertinoIcons.pause_fill
-                                : CupertinoIcons.play_fill,
-                            key: ValueKey(state.isPlaying),
-                            color: hasFrames ? Colors.white : Colors.white30,
-                            size: 18,
-                          ),
-                        ),
+                              ),
                       ),
+                      child: state.isWaitingToPlay
+                          ? const Center(
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.0,
+                                  color: Color(0xFF60A5FA),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                transitionBuilder: (child, anim) =>
+                                    ScaleTransition(scale: anim, child: child),
+                                child: Icon(
+                                  state.isPlaying
+                                      ? CupertinoIcons.pause_fill
+                                      : CupertinoIcons.play_fill,
+                                  key: ValueKey(state.isPlaying),
+                                  color: hasFrames
+                                      ? Colors.white
+                                      : Colors.white30,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -826,11 +824,18 @@ class _RadarPredictionSwitcherState
                     progress = extAnim.value >= 0.5 ? 1.0 : 0.0;
                   } else {
                     progress = extAnim.status == AnimationStatus.reverse
-                        ? const Cubic(0.16, 1.0, 0.3, 1.0)
-                            .flipped
-                            .transform(extAnim.value)
-                        : const Cubic(0.16, 1.0, 0.3, 1.0)
-                            .transform(extAnim.value);
+                        ? const Cubic(
+                            0.16,
+                            1.0,
+                            0.3,
+                            1.0,
+                          ).flipped.transform(extAnim.value)
+                        : const Cubic(
+                            0.16,
+                            1.0,
+                            0.3,
+                            1.0,
+                          ).transform(extAnim.value);
                   }
                 } else {
                   progress = _slideAnimation.value;
@@ -1094,22 +1099,20 @@ class _RadarPredictionSwitcherState
 
     return Hero(
       tag: 'radar_prediction_switcher',
-      flightShuttleBuilder: (
-        flightContext,
-        animation,
-        flightDirection,
-        fromHeroContext,
-        toHeroContext,
-      ) {
-        return Material(
-          type: MaterialType.transparency,
-          child: RadarPredictionSwitcher(externalAnimation: animation),
-        );
-      },
-      child: Material(
-        type: MaterialType.transparency,
-        child: content,
-      ),
+      flightShuttleBuilder:
+          (
+            flightContext,
+            animation,
+            flightDirection,
+            fromHeroContext,
+            toHeroContext,
+          ) {
+            return Material(
+              type: MaterialType.transparency,
+              child: RadarPredictionSwitcher(externalAnimation: animation),
+            );
+          },
+      child: Material(type: MaterialType.transparency, child: content),
     );
   }
 }
@@ -2275,19 +2278,15 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
               const SizedBox(width: 6),
             ],
 
-            // Close button: collapses if expanded, dismisses with smooth exit animation if collapsed
+            // Close button: always dismisses the modal completely (only the
+            // timeline dock remains); collapsing back to the preview is the
+            // chevron's job.
             CupertinoCrystalPill(
               padding: const EdgeInsets.all(6),
               borderRadius: 10,
               backgroundColor: Colors.white.withValues(alpha: 0.08),
               borderColor: Colors.white.withValues(alpha: 0.16),
-              onTap: () {
-                if (t > 0.05) {
-                  _animateToCollapsed();
-                } else {
-                  _dismissSheet();
-                }
-              },
+              onTap: _dismissSheet,
               child: const Icon(
                 CupertinoIcons.xmark,
                 size: 15,

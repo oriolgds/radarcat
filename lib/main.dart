@@ -9,6 +9,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'core/theme/app_glass_theme.dart';
 import 'core/theme/app_theme.dart';
 import 'data/datasources/cache/tile_cache_manager.dart';
 import 'presentation/screens/radar_screen.dart';
@@ -62,11 +63,7 @@ Future<void> main() async {
       adaptiveQuality: false,
       respectSystemAccessibility: true,
       brightnessResolver: Theme.maybeBrightnessOf,
-      theme: GlassThemeData.simple(
-        blur: 12,
-        thickness: 20,
-        quality: GlassQuality.standard,
-      ),
+      theme: AppGlassTheme.themeData(),
       child: const ProviderScope(child: RadarCatApp()),
     ),
   );

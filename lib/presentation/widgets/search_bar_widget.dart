@@ -13,7 +13,15 @@ import 'cupertino_glass.dart';
 class SearchBarWidget extends ConsumerStatefulWidget {
   final MapController mapController;
 
-  const SearchBarWidget({super.key, required this.mapController});
+  /// Content-aware brightness verdict from [GlassContentAwareScope]: flips
+  /// the glyph colors when light map tiles sit beneath the glass bar.
+  final Brightness contentBrightness;
+
+  const SearchBarWidget({
+    super.key,
+    required this.mapController,
+    this.contentBrightness = Brightness.dark,
+  });
 
   @override
   ConsumerState<SearchBarWidget> createState() => _SearchBarWidgetState();
@@ -69,6 +77,10 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
   Widget build(BuildContext context) {
     final searchState = ref.watch(searchProvider);
     final searchNotifier = ref.read(searchProvider.notifier);
+    final isDarkChrome = widget.contentBrightness == Brightness.dark;
+    final onSurface = isDarkChrome ? Colors.white : const Color(0xFF1B1B1D);
+    final onSurfaceMuted = isDarkChrome ? Colors.white38 : Colors.black38;
+    final onSurfaceIcon = isDarkChrome ? Colors.white70 : Colors.black54;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -78,29 +90,25 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
           height: 48,
           borderRadius: 24,
           blurSigma: 20,
-          backgroundGradient: kAppleCardBackgroundGradient,
-          borderGradient: kAppleCardBorderGradient,
+          platformViewBackdrop: true,
+          backgroundColor: isDarkChrome ? null : const Color(0x59FFFFFF),
           child: Row(
             children: [
               const SizedBox(width: 14),
-              const Icon(
-                CupertinoIcons.search,
-                color: Colors.white70,
-                size: 20,
-              ),
+              Icon(CupertinoIcons.search, color: onSurfaceIcon, size: 20),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
                   controller: _textController,
                   focusNode: _focusNode,
-                  style: const TextStyle(color: Colors.white, fontSize: 14.5),
+                  style: TextStyle(color: onSurface, fontSize: 14.5),
                   cursorColor: const Color(0xFF007AFF),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Cerca una localitat o lloc...',
-                    hintStyle: TextStyle(color: Colors.white38, fontSize: 14),
+                    hintStyle: TextStyle(color: onSurfaceMuted, fontSize: 14),
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   onChanged: (val) => searchNotifier.onQueryChanged(val),
                 ),
@@ -119,9 +127,9 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
                 )
               else if (_textController.text.isNotEmpty)
                 IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     CupertinoIcons.clear_circled_solid,
-                    color: Colors.white60,
+                    color: isDarkChrome ? Colors.white60 : Colors.black45,
                     size: 18,
                   ),
                   splashRadius: 20,
@@ -174,8 +182,8 @@ class _SearchBarWidgetState extends ConsumerState<SearchBarWidget> {
                   ),
                   title: Text(
                     item.displayName,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: onSurface,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
                     ),
