@@ -195,14 +195,10 @@ class _ExperimentalScreenState extends ConsumerState<ExperimentalScreen> {
             },
           ),
           const _CardDivider(),
-          CupertinoGlassSwitchRow(
+          const _PlaceholderExperimentRow(
             label: 'Més experiments aviat',
             subtitle: 'Els propers experiments apareixeran aquí, desactivats',
             icon: CupertinoIcons.hammer_fill,
-            value: false,
-            onChanged: (_) {
-              _toast('Aquest experiment encara no està disponible.');
-            },
           ),
         ],
       ),
@@ -233,6 +229,75 @@ class _CardDivider extends StatelessWidget {
     return const Padding(
       padding: EdgeInsets.symmetric(horizontal: 14),
       child: Divider(height: 1, thickness: 0.6, color: Colors.white12),
+    );
+  }
+}
+
+/// Non-interactive placeholder row for future experiments: same icon-badge
+/// layout as [CupertinoGlassSwitchRow] but with no switch and no tap action.
+class _PlaceholderExperimentRow extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final IconData icon;
+
+  const _PlaceholderExperimentRow({
+    required this.label,
+    required this.subtitle,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.10),
+                  width: 0.8,
+                ),
+              ),
+              child: Center(
+                child: Icon(icon, size: 17, color: Colors.white24),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white38,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: Colors.white24,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

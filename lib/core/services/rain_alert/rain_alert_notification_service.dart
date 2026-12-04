@@ -18,6 +18,12 @@ class RainAlertNotificationService {
   static const String alertChannelName = 'Alerta de pluja';
   static const String liveChannelId = 'alerta-pluja-live';
   static const String liveChannelName = 'Vigilància de pluja';
+  // Dedicated test channel: channel importance is locked at creation, and the
+  // production channel above is silent/low so its notification is only
+  // noticeable once the app is backgrounded. The test needs to be visible
+  // (heads-up + status-bar icon) immediately while the app is open.
+  static const String testLiveChannelId = 'alerta-pluja-live-test';
+  static const String testLiveChannelName = 'Live Update de prova';
 
   static const int alertNotificationId = 41001;
   static const int liveNotificationId = 41002;
