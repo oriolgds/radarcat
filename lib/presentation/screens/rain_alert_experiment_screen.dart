@@ -9,16 +9,15 @@ import 'package:geolocator/geolocator.dart';
 import '../../core/services/rain_alert/rain_alert_config.dart';
 import '../../core/services/rain_alert/rain_alert_notification_service.dart';
 import '../../core/services/rain_alert/rain_alert_service.dart';
-import '../../core/services/rain_alert/rain_alert_status.dart';
 import '../providers/rain_alert_providers.dart';
 import '../widgets/cupertino_glass.dart';
 import '../widgets/glass_feedback.dart';
 import 'rain_alert_permission_flow.dart';
 
 /// Detail page for the "Actualitzacions en temps real" experiment. Holds the
-/// full configuration — explanation, permission checklist, tuning, engine
-/// status, testing tools and the nowcast fusion weights — so the experiments
-/// list stays a compact switch list as experiments multiply.
+/// configuration — explanation, permission checklist, tuning, testing tools
+/// and the nowcast fusion weights — so the experiments list stays a compact
+/// switch list as experiments multiply.
 ///
 /// Liquid Crystal rules honored: no nested backdrop filters, dynamic values
 /// isolated from glass surfaces, package-native glass controls.
@@ -32,16 +31,15 @@ class RainAlertExperimentScreen extends ConsumerStatefulWidget {
 
 class _RainAlertExperimentScreenState
     extends ConsumerState<RainAlertExperimentScreen> {
-  static const _batteryChannel = MethodChannel('radarcat/rain_alert');
+  static const _platformChannel = MethodChannel('radarcat/rain_alert');
 
   final RainAlertNotificationService _notifier = RainAlertNotificationService();
 
   @override
   void initState() {
     super.initState();
-    // Refresh the status card and the permission checklist when opened.
+    // Refresh the permission checklist when opened.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(rainAlertStatusProvider.notifier).refresh();
       _refreshPermissionStatus();
     });
   }
@@ -49,6 +47,7 @@ class _RainAlertExperimentScreenState
   // Permission checklist state (refreshed on open and after each grant).
   bool _notificationsGranted = true;
   bool _exactAlarmsGranted = true;
+  bool _batteryExemptionGranted = true;
   LocationPermission _locationPermission = LocationPermission.unableToDetermine;
 
   Future<void> _refreshPermissionStatus() async {
@@ -57,10 +56,20 @@ class _RainAlertExperimentScreenState
       var exact = true;
       try {
         exact =
-            await _batteryChannel.invokeMethod<bool>(
+            await _platformChannel.invokeMethod<bool>(
               'canScheduleExactAlarms',
             ) ??
             true;
+      } catch (_) {}
+      var battery = true;
+      try {
+        if (Platform.isAndroid) {
+          battery =
+              await _platformChannel.invokeMethod<bool>(
+                'isIgnoringBatteryOptimizations',
+              ) ??
+              true;
+        }
       } catch (_) {}
       var location = LocationPermission.unableToDetermine;
       try {
@@ -70,6 +79,7 @@ class _RainAlertExperimentScreenState
       setState(() {
         _notificationsGranted = notifications;
         _exactAlarmsGranted = exact;
+        _batteryExemptionGranted = battery;
         _locationPermission = location;
       });
     } catch (_) {}
@@ -89,13 +99,30 @@ class _RainAlertExperimentScreenState
         _toast('Només disponible a Android.');
         return;
       }
-      await _batteryChannel.invokeMethod('requestIgnoreBatteryOptimizations');
+      await _platformChannel.invokeMethod('requestIgnoreBatteryOptimizations');
+      await _refreshPermissionStatus();
     } catch (_) {
       _toast(
         "No s'ha pogut obrir el diàleg d'estalvi de bateria.",
         variant: GlassToastVariant.error,
       );
     }
+  }
+
+  /// Opens the exact system settings page for a permission via the platform
+  /// channel; falls back to the app details screen when the platform cannot
+  /// serve the dedicated page.
+  Future<void> _openSettingsPage(String method) async {
+    try {
+      if (Platform.isAndroid) {
+        final opened =
+            await _platformChannel.invokeMethod<bool>(method) ?? false;
+        if (opened) return;
+      }
+    } catch (_) {}
+    try {
+      await Geolocator.openAppSettings();
+    } catch (_) {}
   }
 
   /// The test Live Update can only appear when notifications are enabled for
@@ -137,7 +164,6 @@ class _RainAlertExperimentScreenState
   @override
   Widget build(BuildContext context) {
     final config = ref.watch(rainAlertConfigProvider);
-    final status = ref.watch(rainAlertStatusProvider);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0E1520),
@@ -175,9 +201,6 @@ class _RainAlertExperimentScreenState
                   const SizedBox(height: 20),
                   _sectionTitle('Configuració'),
                   _buildConfigCard(config),
-                  const SizedBox(height: 20),
-                  _sectionTitle('Estat del sistema'),
-                  _buildStatusCard(config, status),
                   const SizedBox(height: 20),
                   _sectionTitle('Proves'),
                   _buildTestingCard(),
@@ -265,104 +288,6 @@ class _RainAlertExperimentScreenState
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Status card (plan §5.1 card 2)
-  // ---------------------------------------------------------------------------
-
-  Widget _buildStatusCard(RainAlertConfig config, RainAlertStatus status) {
-    final enabled = config.enabled;
-    return _glassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _statusRow(
-            icon: enabled
-                ? CupertinoIcons.checkmark_circle_fill
-                : CupertinoIcons.circle,
-            color: enabled ? const Color(0xFF32ADE6) : Colors.white24,
-            label: 'Motor',
-            value: enabled ? 'actiu' : 'inactiu',
-          ),
-          const _CardDivider(),
-          _statusRow(
-            icon: CupertinoIcons.time,
-            color: Colors.white54,
-            label: 'Última comprovació',
-            value: _timeOr(status.lastCheckAt, 'mai'),
-          ),
-          const _CardDivider(),
-          _statusRow(
-            icon: CupertinoIcons.arrow_clockwise,
-            color: Colors.white54,
-            label: 'Propera comprovació',
-            value: _timeOr(status.nextCheckAt, '—'),
-          ),
-          const _CardDivider(),
-          RepaintBoundary(
-            child: _statusRow(
-              icon: CupertinoIcons.drop,
-              color: const Color(0xFF38BDF8),
-              label: 'Probabilitat fusió',
-              value: status.lastFusedProbability == null
-                  ? '—'
-                  : '${(status.lastFusedProbability! * 100).toStringAsFixed(0)} %'
-                        ' (adv ${((status.lastAdvectionProbability ?? 0) * 100).toStringAsFixed(0)} %)',
-            ),
-          ),
-          const _CardDivider(),
-          _statusRow(
-            icon: CupertinoIcons.doc_text,
-            color: Colors.white54,
-            label: 'Última decisió',
-            value: status.decisionDetail ?? '—',
-          ),
-          const _CardDivider(),
-          _statusRow(
-            icon: CupertinoIcons.bell_fill,
-            color: const Color(0xFF0A84FF),
-            label: 'Pròxim avís',
-            value: _timeOr(status.nextAlertAt, '—'),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _glassButton(
-                  label: 'Comprova ara',
-                  icon: CupertinoIcons.play_fill,
-                  onTap: () async {
-                    _toast('Executant comprovació...');
-                    await RainAlertService.instance.runRadarCheck();
-                    await ref.read(rainAlertStatusProvider.notifier).refresh();
-                    _toast('Comprovació completada.');
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _glassButton(
-                  label: 'Refresca estat',
-                  icon: CupertinoIcons.refresh,
-                  onTap: () async {
-                    await ref.read(rainAlertStatusProvider.notifier).refresh();
-                    _toast('Estat actualitzat.');
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _timeOr(DateTime? time, String fallback) {
-    if (time == null) return fallback;
-    final local = time.toLocal();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(local.day)}/${two(local.month)} ${two(local.hour)}:${two(local.minute)}';
-  }
-
   Widget _statusRow({
     required IconData icon,
     required Color color,
@@ -407,64 +332,25 @@ class _RainAlertExperimentScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _statusRow(
-            icon: CupertinoIcons.alarm,
-            color: const Color(0xFF0A84FF),
-            label: 'Avís de prova',
-            value: 'notificació exacta en ~2 min',
-          ),
-          const SizedBox(height: 10),
-          _glassButton(
-            label: 'Dispara avís de prova',
-            icon: CupertinoIcons.alarm_fill,
-            onTap: () async {
-              final ok = await RainAlertService.instance.scheduleTestAlert();
-              _toast(
-                ok
-                    ? 'Avís programat — mira la notificació en ~2 min.'
-                    : 'No s\'ha pogut programar (permís d\'alarmes exactes?).',
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-          _statusRow(
-            icon: CupertinoIcons.antenna_radiowaves_left_right,
-            color: const Color(0xFF32ADE6),
-            label: 'Força finestra de risc',
-            value: 'vigilància real amb forecast sec',
-          ),
-          const SizedBox(height: 10),
-          _glassButton(
-            label: 'Força vigilància ara',
-            icon: CupertinoIcons.play_circle_fill,
-            onTap: () async {
-              _toast('Forçant finestra de risc...');
-              await RainAlertService.instance.forceRiskWindowToday();
-              await RainAlertService.instance.runRadarCheck();
-              await ref.read(rainAlertStatusProvider.notifier).refresh();
-              _toast('Fet — l\'estat mostra el nowcast real.');
-            },
-          ),
-          const SizedBox(height: 10),
-          _statusRow(
             icon: CupertinoIcons.infinite,
             color: const Color(0xFF32ADE6),
             label: 'Live Update de prova',
-            value: 'notificació persistent (Android 17)',
+            value: 'canal visible · desapareix en 30 s',
           ),
           const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
                 child: _glassButton(
-                  label: 'Vigilant',
+                  label: 'Obre Live Update',
                   icon: CupertinoIcons.eye_fill,
                   onTap: () async {
                     if (!await _ensureNotificationsEnabledForTest()) return;
-                    final ok = await RainAlertService.instance
-                        .showTestLiveUpdate(imminent: false);
+                    final ok =
+                        await RainAlertService.instance.showTestLiveUpdate();
                     _toast(
                       ok
-                          ? 'Live Update "vigilant" publicat (cian).'
+                          ? 'Live Update de prova publicat — desapareix en 30 s.'
                           : 'No s\'ha pogut publicar. Revisa el permís de '
                                 'notificacions.',
                       variant: ok
@@ -477,34 +363,15 @@ class _RainAlertExperimentScreenState
               const SizedBox(width: 10),
               Expanded(
                 child: _glassButton(
-                  label: 'Imminent',
-                  icon: CupertinoIcons.exclamationmark_triangle_fill,
+                  label: 'Tanca Live Update',
+                  icon: CupertinoIcons.xmark_circle_fill,
                   onTap: () async {
-                    if (!await _ensureNotificationsEnabledForTest()) return;
-                    final ok = await RainAlertService.instance
-                        .showTestLiveUpdate(imminent: true);
-                    _toast(
-                      ok
-                          ? 'Live Update "imminent" publicat (blau).'
-                          : 'No s\'ha pogut publicar. Revisa el permís de '
-                                'notificacions.',
-                      variant: ok
-                          ? GlassToastVariant.info
-                          : GlassToastVariant.error,
-                    );
+                    await RainAlertService.instance.cancelTestLiveUpdate();
+                    _toast('Live Update retirat.');
                   },
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          _glassButton(
-            label: 'Cancel·la Live Update',
-            icon: CupertinoIcons.xmark_circle_fill,
-            onTap: () async {
-              await RainAlertService.instance.cancelTestLiveUpdate();
-              _toast('Live Update retirat.');
-            },
           ),
         ],
       ),
@@ -530,7 +397,8 @@ class _RainAlertExperimentScreenState
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(
               "Concedeix aquests permisos perquè l'avís funcioni amb l'app "
-              "tancada. Pots comprovar-los o tornar-los a demanar aquí.",
+              'tancada. Cada botó obre directament la pàgina d\'ajustos on '
+              'es concedeix.',
               style: const TextStyle(
                 color: Colors.white38,
                 fontSize: 12.5,
@@ -545,9 +413,9 @@ class _RainAlertExperimentScreenState
             statusText: _notificationsGranted
                 ? 'Concedit — els avisos es poden mostrar'
                 : 'Falta — sense això no veuràs cap avís',
-            actionLabel: _notificationsGranted ? null : 'Concedeix',
+            actionLabel: _notificationsGranted ? 'Ajustos' : 'Concedeix',
             onAction: () async {
-              await _notifier.requestNotificationPermission();
+              await _openSettingsPage('openNotificationSettings');
               await _refreshPermissionStatus();
             },
           ),
@@ -559,9 +427,9 @@ class _RainAlertExperimentScreenState
             statusText: _exactAlarmsGranted
                 ? "Concedit — l'avís sonarà a l'hora justa"
                 : "Falta — l'avís podria arribar amb alguns minuts de retard",
-            actionLabel: _exactAlarmsGranted ? null : 'Concedeix',
+            actionLabel: _exactAlarmsGranted ? 'Ajustos' : 'Concedeix',
             onAction: () async {
-              await _notifier.requestExactAlarmsPermission();
+              await _openSettingsPage('openExactAlarmSettings');
               await _refreshPermissionStatus();
             },
           ),
@@ -576,15 +444,28 @@ class _RainAlertExperimentScreenState
                 ? 'Concedit — "Permetre sempre" actiu'
                 : "Falta — cal \"Permetre sempre\" per vigilar el radar "
                       "amb l'app tancada",
-            actionLabel: !backgroundLocationNeeded || backgroundLocationGranted
+            actionLabel: !backgroundLocationNeeded
                 ? null
+                : backgroundLocationGranted
+                ? 'Ajustos'
                 : 'Concedeix',
-            onAction: backgroundLocationNeeded && !backgroundLocationGranted
+            onAction: backgroundLocationNeeded
                 ? () async {
-                    await ensureBackgroundLocation(context);
+                    await _openSettingsPage('openAppSettings');
                     await _refreshPermissionStatus();
                   }
                 : null,
+          ),
+          const _CardDivider(),
+          _permissionRow(
+            granted: _batteryExemptionGranted,
+            icon: CupertinoIcons.battery_75_percent,
+            label: 'Estalvi de bateria',
+            statusText: _batteryExemptionGranted
+                ? 'Concedit — Android no aturarà les comprovacions en segon pla'
+                : "Falta — Android podria aturar l'motor amb l'app tancada",
+            actionLabel: _batteryExemptionGranted ? 'Ajustos' : 'Concedeix',
+            onAction: _requestBatteryExemption,
           ),
         ],
       ),
@@ -792,36 +673,6 @@ class _RainAlertExperimentScreenState
                 .update(
                   (c) => c.copyWith(maxCadence: RainAlertMaxCadence.values[v]),
                 ),
-          ),
-          const _CardDivider(),
-          BouncyPressable(
-            scaleDown: 0.985,
-            behavior: HitTestBehavior.opaque,
-            onTap: _requestBatteryExemption,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-              child: Row(
-                children: [
-                  Icon(
-                    CupertinoIcons.battery_75_percent,
-                    size: 17,
-                    color: Colors.white60,
-                  ),
-                  SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      "Exemptar d'estalvi de bateria",
-                      style: TextStyle(color: Colors.white, fontSize: 15),
-                    ),
-                  ),
-                  Icon(
-                    CupertinoIcons.chevron_forward,
-                    size: 14,
-                    color: Colors.white30,
-                  ),
-                ],
-              ),
-            ),
           ),
         ],
       ),

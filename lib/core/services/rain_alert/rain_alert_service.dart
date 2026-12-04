@@ -550,60 +550,13 @@ class RainAlertService {
   // Testing helpers (experimental page "Proves" card)
   // ---------------------------------------------------------------------------
 
-  /// Schedules a real exact-alarm notification [delay] from now, bypassing
-  /// the engine. Exercises channels, heads-up UI and exact alarms without
-  /// waiting for rain.
-  Future<bool> scheduleTestAlert({
-    Duration delay = const Duration(minutes: 2),
-  }) {
-    return _notifier.scheduleAlert(
-      at: DateTime.now().add(delay),
-      locationName: 'Prova',
-      intensityLabel: 'feble',
-    );
-  }
-
-  /// Writes a synthetic gate snapshot (risk window for the next ~3 h, 80 %
-  /// probability) so surveillance runs today even with a dry forecast. The
-  /// nowcast itself still consumes real radar/adveccio tiles — a forced
-  /// window alone never fires an alert.
-  Future<void> forceRiskWindowToday() async {
-    final config = await _configStore.load();
-    final point = await _resolvePoint(config);
-    final municipality = point == null
-        ? null
-        : MeteocatMunicipalitiesStaticData.findNearest(
-            point.latitude,
-            point.longitude,
-          );
-    final now = DateTime.now();
-    final start = (now.hour + 1) % 24;
-    await _saveGateSnapshot(
-      RainGateResult(
-        municipalityCode: municipality?.code ?? 'prova',
-        municipalityName: municipality?.name ?? 'Prova',
-        dayMaxProbPercent: 80,
-        riskWindows: [
-          RainRiskWindow(startHour: start, endHour: (start + 3) % 24),
-        ],
-        ok: true,
-      ),
-    );
-    await _notifier.showLiveUpdate(
-      text: 'Mode de prova: vigilant el radar',
-      imminent: false,
-    );
-  }
-
-  /// Shows the ongoing Live Update notification with test content (both the
-  /// cyan "watching" and blue "imminent" semantic colors can be checked).
-  /// Returns whether the notification was accepted by the platform.
-  Future<bool> showTestLiveUpdate({required bool imminent}) {
-    return _notifier.showLiveUpdate(
-      text: imminent
-          ? 'Prova: pluja imminent a Prova — arribada ~15 min'
-          : 'Prova: vigilant pluja a Prova — propera comprovació 10 min',
-      imminent: imminent,
+  /// Shows the ongoing Live Update notification with test content on the
+  /// high-importance test channel (visible immediately while the app is
+  /// open) and lets Android withdraw it after 30 s. Returns whether the
+  /// notification was accepted by the platform.
+  Future<bool> showTestLiveUpdate() {
+    return _notifier.showTestLiveUpdate(
+      text: 'Prova: vigilant pluja a Prova — propera comprovació 10 min',
     );
   }
 

@@ -228,6 +228,50 @@ class RainAlertNotificationService {
     } catch (_) {}
   }
 
+  /// Posts the test Live Update on the high-importance test channel so it
+  /// surfaces right away while the app is open, and lets Android withdraw it
+  /// automatically after [timeout] (no manual cancel needed).
+  Future<bool> showTestLiveUpdate({
+    required String text,
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    await ensureInitialized();
+    final details = AndroidNotificationDetails(
+      testLiveChannelId,
+      testLiveChannelName,
+      channelDescription: 'Live Update de prova de RadarCAT',
+      importance: Importance.high,
+      priority: Priority.max,
+      ongoing: true,
+      onlyAlertOnce: true,
+      autoCancel: false,
+      // Android 17: same promotion request as the production Live Update.
+      requestPromotedOngoing: true,
+      color: const Color(0xFF32ADE6),
+      timeoutAfter: timeout.inMilliseconds,
+    );
+    try {
+      await _plugin.show(
+        id: liveNotificationId,
+        title: 'Alerta de pluja',
+        body: text,
+        notificationDetails: NotificationDetails(android: details),
+        payload: 'rain-live',
+      );
+      return true;
+    } catch (e, stack) {
+      debugPrint('RainAlert: test live update failed: $e');
+      try {
+        FirebaseCrashlytics.instance.recordError(
+          e,
+          stack,
+          reason: 'showTestLiveUpdate',
+        );
+      } catch (_) {}
+      return false;
+    }
+  }
+
   AndroidNotificationDetails _alertDetails() {
     return AndroidNotificationDetails(
       alertChannelId,

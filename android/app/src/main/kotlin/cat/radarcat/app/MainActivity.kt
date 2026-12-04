@@ -28,9 +28,55 @@ class MainActivity : FlutterActivity() {
                     "canScheduleExactAlarms" -> {
                         result.success(canScheduleExactAlarms())
                     }
+                    "openNotificationSettings" -> {
+                        result.success(openNotificationSettings())
+                    }
+                    "openExactAlarmSettings" -> {
+                        result.success(openExactAlarmSettings())
+                    }
+                    "openAppSettings" -> {
+                        result.success(openAppSettings())
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** Opens this app's exact notification settings page. */
+    private fun openNotificationSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Opens the exact-alarm permission page for this app (Android 12+). */
+    private fun openExactAlarmSettings(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 31) return false
+        return try {
+            val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                .setData(Uri.parse("package:$packageName"))
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Opens the app details screen (location "Permetre sempre" lives there). */
+    private fun openAppSettings(): Boolean {
+        return try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.parse("package:$packageName"))
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     /** Returns true if the system dialog was shown (opt-in diagnostic only). */
