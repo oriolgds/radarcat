@@ -140,10 +140,10 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
             const _RadarAnimationLayer(),
 
             // 4. ICGC Municipis Polygons (isolated, memoized, with hardware simplification)
-            const _MunicipisLayerWidget(),
+            _MunicipisLayerWidget(currentZoom: _currentZoom),
 
             // 5. ICGC Comarques Polygons (isolated, memoized)
-            const _ComarquesLayerWidget(),
+            _ComarquesLayerWidget(currentZoom: _currentZoom),
 
             // 6. Comarques Centroid Text Labels (only shown when zoomed in)
             _ComarquesLabelsWidget(currentZoom: _currentZoom),
@@ -403,17 +403,73 @@ class _BasemapLayerWidgetState extends ConsumerState<_BasemapLayerWidget>
 }
 
 class _MunicipisLayerWidget extends ConsumerStatefulWidget {
-  const _MunicipisLayerWidget();
+  final double currentZoom;
+
+  const _MunicipisLayerWidget({required this.currentZoom});
 
   @override
   ConsumerState<_MunicipisLayerWidget> createState() =>
       _MunicipisLayerWidgetState();
 }
 
+/// Simplifies a ring of coordinates using Douglas-Peucker to reduce vertex
+/// count and GPU tessellation cost. Tolerance is in degrees; higher = more
+/// aggressive simplification.
+List<LatLng> _simplifyRing(List<LatLng> ring, double tolerance) {
+  if (ring.length < 3) return ring;
+
+  double distSq(LatLng p, LatLng a, LatLng b) {
+    final dx = b.latitude - a.latitude;
+    final dy = b.longitude - a.longitude;
+    if (dx == 0 && dy == 0) {
+      return math.sqrt(
+          (p.latitude - a.latitude) * (p.latitude - a.latitude) +
+              (p.longitude - a.longitude) * (p.longitude - a.longitude));
+    }
+    final t = ((p.latitude - a.latitude) * dx +
+            (p.longitude - a.longitude) * dy) /
+        (dx * dx + dy * dy);
+    final clamped = t.clamp(0.0, 1.0);
+    final closest = LatLng(a.latitude + clamped * dx,
+        a.longitude + clamped * dy);
+    return math.sqrt(
+        (p.latitude - closest.latitude) * (p.latitude - closest.latitude) +
+            (p.longitude - closest.longitude) * (p.longitude - closest.longitude));
+  }
+
+  void douglasPeucker(
+      List<LatLng> points, int start, int end, double tol, Set<int> keep) {
+    if (end - start <= 1) return;
+    double maxDist = 0;
+    int index = start;
+    for (int i = start + 1; i < end; i++) {
+      final d = distSq(points[i], points[start], points[end - 1]);
+      if (d > maxDist) {
+        maxDist = d;
+        index = i;
+      }
+    }
+    if (maxDist > tol) {
+      keep.add(index);
+      douglasPeucker(points, start, index, tol, keep);
+      douglasPeucker(points, index, end - 1, tol, keep);
+    }
+  }
+
+  final keep = <int>{0, ring.length - 1};
+  douglasPeucker(ring, 0, ring.length - 1, tolerance, keep);
+  final sorted = keep.toList()..sort();
+  return sorted.map((i) => ring[i]).toList(growable: false);
+}
+
 class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
   GeoJsonLayerData? _lastData;
-  double? _lastOpacity;
+  /// Cached polyline geometry, computed once from raw GeoJSON and reused
+  /// regardless of opacity changes. Opacity is applied only at paint time via
+  /// the `PolylineLayer` color, so dragging the opacity slider never rebuilds
+  /// the geometry.
   List<Polyline>? _cachedPolylines;
+  double _lastSimplificationTolerance = 0.0;
 
   @override
   Widget build(BuildContext context) {
@@ -423,32 +479,61 @@ class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
     final opacity = ref.watch(
       layerSettingsProvider.select((s) => s.municipisOpacity),
     );
+    final currentZoom = widget.currentZoom;
 
     if (!showMunicipis || opacity <= 0.01) return const SizedBox.shrink();
 
     final municipisAsync = ref.watch(municipisDataProvider);
 
+    // Pick a simplification tolerance that coarsens as we zoom out so distant
+    // municipalities don't tessellate thousands of invisible vertices.
+    final tolerance = switch (currentZoom) {
+      >= 12 => 0.0,
+      >= 10 => 0.0005,
+      >= 8 => 0.0015,
+      >= 6 => 0.003,
+      _ => 0.006,
+    };
+
     return RepaintBoundary(
       child: municipisAsync.when(
         data: (data) {
           final clampedOpacity = opacity.clamp(0.0, 1.0);
+          final color = const Color(0xFF646464)
+              .withValues(alpha: clampedOpacity);
+          final lines = data.borderLines.isNotEmpty
+              ? data.borderLines
+              : data.features
+                    .expand((f) => f.rings.map((r) => r.points))
+                    .toList(growable: false);
+
+          // Rebuild geometry only when source data or simplification changes,
+          // NOT when opacity changes.
           if (_cachedPolylines == null ||
               _lastData != data ||
-              _lastOpacity != clampedOpacity) {
+              _lastSimplificationTolerance != tolerance) {
             _lastData = data;
-            _lastOpacity = clampedOpacity;
-            final color = const Color(0xFF646464)
-                .withValues(alpha: clampedOpacity);
-            final lines = data.borderLines.isNotEmpty
-                ? data.borderLines
-                : data.features
-                      .expand((f) => f.rings.map((r) => r.points))
-                      .toList(growable: false);
+            _lastSimplificationTolerance = tolerance;
             _cachedPolylines = lines
-                .map(
-                  (pts) =>
-                      Polyline(points: pts, color: color, strokeWidth: 0.8),
-                )
+                .map((pts) {
+                  final simplified =
+                      tolerance > 0 ? _simplifyRing(pts, tolerance) : pts;
+                  return Polyline(
+                    points: simplified,
+                    color: color,
+                    strokeWidth: 0.8,
+                  );
+                })
+                .toList(growable: false);
+          } else {
+            // Opacity changed: re-tint existing polylines without rebuilding
+            // geometry.
+            _cachedPolylines = _cachedPolylines!
+                .map((p) => Polyline(
+                      points: p.points,
+                      color: color,
+                      strokeWidth: p.strokeWidth,
+                    ))
                 .toList(growable: false);
           }
 
@@ -463,7 +548,7 @@ class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
                 Opacity(opacity: t.clamp(0.0, 1.0), child: child),
             child: PolylineLayer(
               polylines: _cachedPolylines!,
-              simplificationTolerance: 0.4,
+              simplificationTolerance: tolerance,
               cullingMargin: 10,
             ),
           );
@@ -476,7 +561,9 @@ class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
 }
 
 class _ComarquesLayerWidget extends ConsumerStatefulWidget {
-  const _ComarquesLayerWidget();
+  final double currentZoom;
+
+  const _ComarquesLayerWidget({required this.currentZoom});
 
   @override
   ConsumerState<_ComarquesLayerWidget> createState() =>
@@ -485,39 +572,67 @@ class _ComarquesLayerWidget extends ConsumerStatefulWidget {
 
 class _ComarquesLayerWidgetState extends ConsumerState<_ComarquesLayerWidget> {
   GeoJsonLayerData? _lastData;
-  double? _lastOpacity;
   List<Polyline>? _cachedPolylines;
+  double _lastSimplificationTolerance = 0.0;
 
   @override
   Widget build(BuildContext context) {
     final opacity = ref.watch(
       layerSettingsProvider.select((s) => s.comarquesOpacity),
     );
+    final currentZoom = widget.currentZoom;
     if (opacity <= 0.01) return const SizedBox.shrink();
 
     final comarquesAsync = ref.watch(comarquesDataProvider);
+
+    // Pick a simplification tolerance that coarsens as we zoom out.
+    final tolerance = switch (currentZoom) {
+      >= 12 => 0.0,
+      >= 10 => 0.0005,
+      >= 8 => 0.0015,
+      >= 6 => 0.003,
+      _ => 0.006,
+    };
 
     return RepaintBoundary(
       child: comarquesAsync.when(
         data: (data) {
           final clampedOpacity = opacity.clamp(0.0, 1.0);
+          final color = const Color(0xFF222222)
+              .withValues(alpha: clampedOpacity);
+          final lines = data.borderLines.isNotEmpty
+              ? data.borderLines
+              : data.features
+                    .expand((f) => f.rings.map((r) => r.points))
+                    .toList(growable: false);
+
+          // Rebuild geometry only when source data or simplification changes,
+          // NOT when opacity changes.
           if (_cachedPolylines == null ||
               _lastData != data ||
-              _lastOpacity != clampedOpacity) {
+              _lastSimplificationTolerance != tolerance) {
             _lastData = data;
-            _lastOpacity = clampedOpacity;
-            final color = const Color(0xFF222222)
-                .withValues(alpha: clampedOpacity);
-            final lines = data.borderLines.isNotEmpty
-                ? data.borderLines
-                : data.features
-                      .expand((f) => f.rings.map((r) => r.points))
-                      .toList(growable: false);
+            _lastSimplificationTolerance = tolerance;
             _cachedPolylines = lines
-                .map(
-                  (pts) =>
-                      Polyline(points: pts, color: color, strokeWidth: 1.5),
-                )
+                .map((pts) {
+                  final simplified =
+                      tolerance > 0 ? _simplifyRing(pts, tolerance) : pts;
+                  return Polyline(
+                    points: simplified,
+                    color: color,
+                    strokeWidth: 1.5,
+                  );
+                })
+                .toList(growable: false);
+          } else {
+            // Opacity changed: re-tint existing polylines without rebuilding
+            // geometry.
+            _cachedPolylines = _cachedPolylines!
+                .map((p) => Polyline(
+                      points: p.points,
+                      color: color,
+                      strokeWidth: p.strokeWidth,
+                    ))
                 .toList(growable: false);
           }
 
@@ -532,7 +647,7 @@ class _ComarquesLayerWidgetState extends ConsumerState<_ComarquesLayerWidget> {
                 Opacity(opacity: t.clamp(0.0, 1.0), child: child),
             child: PolylineLayer(
               polylines: _cachedPolylines!,
-              simplificationTolerance: 0.4,
+              simplificationTolerance: tolerance,
               cullingMargin: 10,
             ),
           );

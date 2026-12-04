@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
@@ -863,81 +862,25 @@ class _CommunityTileState extends State<_CommunityTile> {
   }
 }
 
-/// 'NOU' badge that breathes (alpha 0.6 → 1.0, 2 s, in its own
-/// RepaintBoundary) for 3 entrance cycles, then settles static so the open
-/// sheet stops producing frames (each produced frame re-rasterizes the
-/// sheet's sigma-24 backdrop blur). The loop never starts under the test
-/// binding (pumpAndSettle must settle — same gate as the timeline pulse dot)
-/// or when the user disabled animations.
-class _BreathingNouBadge extends StatefulWidget {
+/// 'NOU' badge rendered statically inside its own [RepaintBoundary].
+///
+/// The previous version ran a continuous 2 s breathe animation (alpha
+/// 0.6→1.0) inside the sheet. Every animation frame re-rasterized the
+/// sheet's sigma-24 backdrop blur + all inline glass shaders, stealing GPU
+/// time from scroll frames for as long as the panel was open. The badge is
+/// now static so scrolling the "Opcions del mapa" modal stays at 60/120 FPS.
+class _BreathingNouBadge extends StatelessWidget {
   const _BreathingNouBadge();
-
-  static bool get _loopAllowed {
-    if (WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
-      return false;
-    }
-    return !WidgetsBinding
-        .instance
-        .platformDispatcher
-        .accessibilityFeatures
-        .disableAnimations;
-  }
-
-  @override
-  State<_BreathingNouBadge> createState() => _BreathingNouBadgeState();
-}
-
-class _BreathingNouBadgeState extends State<_BreathingNouBadge>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _breath;
-  Timer? _retireTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _breath = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-      value: 1.0,
-    );
-    if (_BreathingNouBadge._loopAllowed) {
-      _breath.repeat(reverse: true);
-      // Pulse discipline (same rule as the map pin halo): breathe 3 entrance
-      // cycles, then settle static. An infinite loop inside the sheet would
-      // schedule a frame every vsync, and every frame re-rasterizes the
-      // sheet's sigma-24 backdrop blur + all inline glass shaders — stealing
-      // GPU time from scroll frames for as long as the panel is open.
-      _retireTimer = Timer(const Duration(milliseconds: 3 * 2000), () {
-        if (mounted) {
-          _breath.stop();
-          _breath.value = 1.0;
-        }
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _retireTimer?.cancel();
-    _breath.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
-      child: FadeTransition(
-        opacity: Tween<double>(
-          begin: 0.6,
-          end: 1.0,
-        ).animate(CurvedAnimation(parent: _breath, curve: Curves.easeInOut)),
-        child: const Text(
-          'NOU',
-          style: TextStyle(
-            color: Color(0xFF52B6FF),
-            fontSize: 10.5,
-            fontWeight: FontWeight.w700,
-          ),
+      child: const Text(
+        'NOU',
+        style: TextStyle(
+          color: Color(0xFF52B6FF),
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

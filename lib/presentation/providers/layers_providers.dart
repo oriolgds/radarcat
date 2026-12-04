@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +24,12 @@ final municipisDataProvider = FutureProvider<GeoJsonLayerData>((ref) async {
 
 class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
   static const _prefsKey = 'radarcat_layer_prefs_v1';
+
+  /// Debounce timer for persisting layer settings. Slider drags fire setter
+  // calls at 60–120 Hz; we only want to hit SharedPreferences once after the
+  // user stops changing values (debounce ~300 ms), so the UI thread isn't
+  // churning on async disk I/O during every drag frame.
+  Timer? _prefsDebounce;
 
   LayerSettingsNotifier() : super(const LayerSettings()) {
     _loadFromPrefs();
@@ -72,6 +80,9 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
     } catch (_) {}
   }
 
+  /// Persists all layer settings to SharedPreferences, debounced so that
+  /// rapid slider/switch changes during a drag only write once after the user
+  /// stops (default 300 ms). Call [_saveToPrefsDebounced] from setters.
   Future<void> _saveToPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -108,44 +119,57 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
     } catch (_) {}
   }
 
+  void _saveToPrefsDebounced() {
+    _prefsDebounce?.cancel();
+    _prefsDebounce = Timer(const Duration(milliseconds: 300), () {
+      unawaited(_saveToPrefs());
+    });
+  }
+
+  @override
+  void dispose() {
+    _prefsDebounce?.cancel();
+    super.dispose();
+  }
+
   void setBasemap(BasemapType basemap) {
     state = state.copyWith(basemap: basemap);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setRadarMode(RadarMode mode) {
     state = state.copyWith(radarMode: mode);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setRadarOpacity(double val) {
     state = state.copyWith(radarOpacity: val.clamp(0.0, 1.0));
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setSatelliteOpacity(double val) {
     state = state.copyWith(satelliteOpacity: val.clamp(0.0, 1.0));
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setComarquesOpacity(double val) {
     state = state.copyWith(comarquesOpacity: val.clamp(0.0, 1.0));
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setMunicipisOpacity(double val) {
     state = state.copyWith(municipisOpacity: val.clamp(0.0, 1.0));
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setTextOpacity(double val) {
     state = state.copyWith(textOpacity: val.clamp(0.0, 1.0));
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setTextSize(double val) {
     state = state.copyWith(textSize: val.clamp(6.0, 24.0));
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setAccumRainOpacity(double val) {
@@ -161,57 +185,57 @@ class LayerSettingsNotifier extends StateNotifier<LayerSettings> {
       textOpacity: 0.9,
       textSize: 11.0,
     );
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void toggleSatellite() {
     state = state.copyWith(satelliteEnabled: !state.satelliteEnabled);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void toggleCloudsOnly() {
     state = state.copyWith(cloudsOnly: !state.cloudsOnly);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void toggleMunicipis() {
     state = state.copyWith(showMunicipis: !state.showMunicipis);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void toggleLocation() {
     state = state.copyWith(showLocation: !state.showLocation);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setShowLocation(bool val) {
     state = state.copyWith(showLocation: val);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void toggleLegend() {
     state = state.copyWith(showLegend: !state.showLegend);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void togglePrediction() {
     state = state.copyWith(showPrediction: !state.showPrediction);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setShowPrediction(bool val) {
     state = state.copyWith(showPrediction: val);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void toggleXemaStations() {
     state = state.copyWith(showXemaStations: !state.showXemaStations);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 
   void setShowXemaStations(bool val) {
     state = state.copyWith(showXemaStations: val);
-    _saveToPrefs();
+    _saveToPrefsDebounced();
   }
 }
 
