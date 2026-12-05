@@ -39,8 +39,8 @@ class RainAlertConfigNotifier extends StateNotifier<RainAlertConfig> {
 
 final rainAlertConfigProvider =
     StateNotifierProvider<RainAlertConfigNotifier, RainAlertConfig>((ref) {
-  return RainAlertConfigNotifier();
-});
+      return RainAlertConfigNotifier();
+    });
 
 /// Snapshot of the engine's last decision for the status card.
 class RainAlertStatusNotifier extends StateNotifier<RainAlertStatus> {
@@ -53,5 +53,5 @@ class RainAlertStatusNotifier extends StateNotifier<RainAlertStatus> {
 
 final rainAlertStatusProvider =
     StateNotifierProvider<RainAlertStatusNotifier, RainAlertStatus>((ref) {
-  return RainAlertStatusNotifier();
-});
+      return RainAlertStatusNotifier();
+    });

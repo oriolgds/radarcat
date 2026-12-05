@@ -97,9 +97,11 @@ class _MeteoconLoaderState extends State<MeteoconLoader>
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     );
-    final reduced =
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-            .disableAnimations;
+    final reduced = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     if (!reduced) _pulse.repeat(reverse: true);
   }
 
@@ -117,8 +119,7 @@ class _MeteoconLoaderState extends State<MeteoconLoader>
         .map((e) => e.$1)
         .where((s) => !_shownThisCycle.contains(s) && s != _lastSlug)
         .toList();
-    final slug =
-        candidates.isEmpty ? _pool.first.$1 : candidates[0];
+    final slug = candidates.isEmpty ? _pool.first.$1 : candidates[0];
     _prevSlug = _lastSlug;
     _lastSlug = slug;
     _shownThisCycle.add(slug);
@@ -206,8 +207,7 @@ class _MeteoconLoaderState extends State<MeteoconLoader>
             AnimatedBuilder(
               animation: _pulse,
               builder: (context, _) {
-                final pulseAlpha =
-                    (0.18 + 0.12 * _pulse.value).clamp(0.0, 1.0);
+                final pulseAlpha = (0.18 + 0.12 * _pulse.value).clamp(0.0, 1.0);
                 final pulseSize = widget.size * (1.0 + 0.08 * _pulse.value);
                 return Opacity(
                   opacity: pulseAlpha,
@@ -240,8 +240,7 @@ class _MeteoconLoaderState extends State<MeteoconLoader>
                       fit: BoxFit.contain,
                       repeat: true,
                       animate: !reducedMotion,
-                      errorBuilder: (context, error, stackTrace) =>
-                          _fallback(),
+                      errorBuilder: (context, error, stackTrace) => _fallback(),
                     )
                   : _fallback(),
             ),

@@ -79,7 +79,8 @@ class TimelineState {
   }
 }
 
-class TimelineNotifier extends StateNotifier<TimelineState> {
+class TimelineNotifier extends StateNotifier<TimelineState>
+    with WidgetsBindingObserver {
   final Ref _ref;
   final bool _autoPreload;
   Timer? _playTimer;
@@ -88,6 +89,7 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   int _pollDelayMs = AppConstants.radarPollBaseMs;
   int _preloadEpoch = 0;
   bool _playWhenReady = false;
+  bool _isBackgrounded = false;
 
   TimelineNotifier(this._ref, {bool autoPoll = true, this._autoPreload = true})
     : super(const TimelineState(isLoading: true)) {
@@ -95,6 +97,7 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     if (autoPoll) {
       _startPolling();
     }
+    WidgetsBinding.instance.addObserver(this);
   }
 
   void updatePreloadProgress(double progress) {
@@ -106,6 +109,21 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   Future<void> initTimeline() async {
     final mode = _ref.read(layerSettingsProvider).radarMode;
     await refreshTimeline(mode);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final wasBackgrounded = _isBackgrounded;
+    _isBackgrounded =
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive;
+    // Resume polling when coming back to foreground; suspend when backgrounded.
+    if (wasBackgrounded && !_isBackgrounded) {
+      _pollDelayMs = AppConstants.radarPollBaseMs;
+      _startPolling();
+    } else if (!wasBackgrounded && _isBackgrounded) {
+      _pollTimer?.cancel();
+    }
   }
 
   Future<bool> refreshTimeline(RadarMode mode) async {
@@ -242,6 +260,9 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   }
 
   void _startPolling() {
+    // Suspend polling while the app is backgrounded to avoid unnecessary
+    // network fetches and provider rebuilds that compete with the frame budget.
+    if (_isBackgrounded) return;
     _pollTimer?.cancel();
     _pollTimer = Timer(Duration(milliseconds: _pollDelayMs), () async {
       final mode = _ref.read(layerSettingsProvider).radarMode;
@@ -268,10 +289,13 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
 
     _playTimer?.cancel();
     _loopPauseTimer?.cancel();
+    _pollTimer?.cancel();
 
     if (!nextPlay) {
       _playWhenReady = false;
       state = state.copyWith(isPlaying: false, isWaitingToPlay: false);
+      // Resume polling now that playback has stopped.
+      _startPolling();
       return;
     }
 

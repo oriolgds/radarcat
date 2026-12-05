@@ -105,7 +105,9 @@ class MeteoconsCacheService {
     _cacheDirAttempted = true;
     try {
       final tempDir = await getTemporaryDirectory();
-      final dir = Directory(p.join(tempDir.path, 'meteocons_3_0_0_next_10_fill'));
+      final dir = Directory(
+        p.join(tempDir.path, 'meteocons_3_0_0_next_10_fill'),
+      );
       if (!await dir.exists()) {
         await dir.create(recursive: true);
       }

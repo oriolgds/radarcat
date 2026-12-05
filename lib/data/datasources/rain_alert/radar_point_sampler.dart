@@ -26,20 +26,18 @@ class RadarPointSampler {
   /// Half side of the sampled patch, in pixels. 12 → a 25×25 patch (~5.7 km).
   final int patchRadius;
 
-  RadarPointSampler({
-    Dio? dio,
-    this.zoom = 9,
-    this.patchRadius = 12,
-  })  : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 5),
-                receiveTimeout: const Duration(seconds: 5),
-                responseType: ResponseType.bytes,
-                headers: {'User-Agent': 'RadarCAT-Flutter/1.0'},
-              ),
+  RadarPointSampler({Dio? dio, this.zoom = 9, this.patchRadius = 12})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 5),
+              receiveTimeout: const Duration(seconds: 5),
+              responseType: ResponseType.bytes,
+              headers: {'User-Agent': 'RadarCAT-Flutter/1.0'},
             ),
-        _timestampProbe = MeteocatRemoteDataSource(dio: dio);
+          ),
+      _timestampProbe = MeteocatRemoteDataSource(dio: dio);
 
   /// Fetches the newest [frameCount] observed radar patches around [point].
   /// Frames that fail to download are skipped; an empty list means the check
@@ -56,9 +54,8 @@ class RadarPointSampler {
 
     final frames = List.generate(
       frameCount,
-      (i) => latest.subtract(
-        Duration(minutes: AppConstants.intervalMinutes * i),
-      ),
+      (i) =>
+          latest.subtract(Duration(minutes: AppConstants.intervalMinutes * i)),
     );
 
     final patches = <RadarPatch>[];
@@ -92,18 +89,20 @@ class RadarPointSampler {
       final target = baseUtc.add(
         Duration(minutes: AppConstants.intervalMinutes * i),
       );
-      futures.add(_fetchPatch(
-        point: point,
-        timestampUtc: target,
-        urlBuilder: (z, x, yTms) => GeoMath.formatMeteocatAdveccioTileUrl(
-          template: AppConstants.adveccioUrlTemplate,
-          baseDateUtc: baseUtc,
-          targetDateUtc: target,
-          z: z,
-          x: x,
-          yTms: yTms,
+      futures.add(
+        _fetchPatch(
+          point: point,
+          timestampUtc: target,
+          urlBuilder: (z, x, yTms) => GeoMath.formatMeteocatAdveccioTileUrl(
+            template: AppConstants.adveccioUrlTemplate,
+            baseDateUtc: baseUtc,
+            targetDateUtc: target,
+            z: z,
+            x: x,
+            yTms: yTms,
+          ),
         ),
-      ));
+      );
     }
     final results = await futures.wait;
     return results.whereType<RadarPatch>().toList();
@@ -118,7 +117,11 @@ class RadarPointSampler {
     required String Function(int z, int x, int yTms) urlBuilder,
   }) async {
     try {
-      final frac = GeoMath.latLngToTileFrac(point.latitude, point.longitude, zoom);
+      final frac = GeoMath.latLngToTileFrac(
+        point.latitude,
+        point.longitude,
+        zoom,
+      );
       final centerX = frac.x * 256.0;
       final centerY = frac.y * 256.0;
       final r = patchRadius;
@@ -134,21 +137,24 @@ class RadarPointSampler {
       }
 
       final tiles = <String, img.Image>{};
-      await Future.wait(neededTiles.map((key) async {
-        final parts = key.split('/');
-        final tx = int.parse(parts[0]);
-        final ty = int.parse(parts[1]);
-        if (ty < 0 || ty >= (1 << zoom) || tx < 0 || tx >= (1 << zoom)) return;
-        final url = urlBuilder(zoom, tx, GeoMath.tmsY(ty, zoom));
-        try {
-          final response = await _dio.get<List<int>>(url);
-          if (response.statusCode != 200 || response.data == null) return;
-          final decoded = img.decodePng(Uint8List.fromList(response.data!));
-          if (decoded != null) tiles[key] = decoded;
-        } catch (_) {
-          // Missing frames are simply absent from the result.
-        }
-      }));
+      await Future.wait(
+        neededTiles.map((key) async {
+          final parts = key.split('/');
+          final tx = int.parse(parts[0]);
+          final ty = int.parse(parts[1]);
+          if (ty < 0 || ty >= (1 << zoom) || tx < 0 || tx >= (1 << zoom))
+            return;
+          final url = urlBuilder(zoom, tx, GeoMath.tmsY(ty, zoom));
+          try {
+            final response = await _dio.get<List<int>>(url);
+            if (response.statusCode != 200 || response.data == null) return;
+            final decoded = img.decodePng(Uint8List.fromList(response.data!));
+            if (decoded != null) tiles[key] = decoded;
+          } catch (_) {
+            // Missing frames are simply absent from the result.
+          }
+        }),
+      );
       if (tiles.isEmpty) return null;
 
       double sample(int gx, int gy) {
@@ -159,16 +165,22 @@ class RadarPointSampler {
         final lx = (gx - tx * 256).floor().clamp(0, tile.width - 1);
         final ly = (gy - ty * 256).floor().clamp(0, tile.height - 1);
         final pixel = tile.getPixel(lx, ly);
-        return GeoMath.rgbaToRainIntensity(pixel.r.toInt(), pixel.g.toInt(),
-            pixel.b.toInt(), pixel.a.toInt());
+        return GeoMath.rgbaToRainIntensity(
+          pixel.r.toInt(),
+          pixel.g.toInt(),
+          pixel.b.toInt(),
+          pixel.a.toInt(),
+        );
       }
 
       final size = 2 * r + 1;
       final values = List<double>.filled(size * size, 0.0);
       for (var j = 0; j < size; j++) {
         for (var i = 0; i < size; i++) {
-          values[j * size + i] =
-              sample((centerX - r + i).round(), (centerY - r + j).round());
+          values[j * size + i] = sample(
+            (centerX - r + i).round(),
+            (centerY - r + j).round(),
+          );
         }
       }
 

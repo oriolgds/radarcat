@@ -79,7 +79,8 @@ class PrecipLineChart extends StatelessWidget {
                   getTooltipItems: (touchedSpots) => touchedSpots.map((spot) {
                     final idx = spot.x.toInt();
                     final time = (idx >= 0 && idx < series.length)
-                        ? DateFormat('HH:mm').format(series[idx].time as DateTime)
+                        ? DateFormat('HH:mm')
+                              .format(series[idx].time as DateTime)
                         : null;
                     final label = time == null
                         ? '${spot.y.toStringAsFixed(1)} mm'

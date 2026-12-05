@@ -116,9 +116,11 @@ class _GlassToastViewState extends State<_GlassToastView>
       duration: const Duration(milliseconds: 300),
       reverseDuration: const Duration(milliseconds: 220),
     );
-    final reduced =
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-            .disableAnimations;
+    final reduced = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     if (reduced) {
       _controller.value = 1.0;
     } else {
@@ -131,9 +133,11 @@ class _GlassToastViewState extends State<_GlassToastView>
     if (_dismissed || !mounted) return;
     _dismissed = true;
     _holdTimer?.cancel();
-    final reduced =
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-            .disableAnimations;
+    final reduced = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     if (reduced) {
       widget.onDismissed();
       return;
@@ -149,11 +153,23 @@ class _GlassToastViewState extends State<_GlassToastView>
   }
 
   (IconData, Color) get _visuals => switch (widget.variant) {
-        GlassToastVariant.info => (CupertinoIcons.info_circle_fill, const Color(0xFF60A5FA)),
-        GlassToastVariant.success => (CupertinoIcons.checkmark_circle_fill, const Color(0xFF34C759)),
-        GlassToastVariant.warning => (CupertinoIcons.exclamationmark_triangle_fill, const Color(0xFFFFB020)),
-        GlassToastVariant.error => (CupertinoIcons.exclamationmark_circle_fill, const Color(0xFFFF453A)),
-      };
+    GlassToastVariant.info => (
+      CupertinoIcons.info_circle_fill,
+      const Color(0xFF60A5FA),
+    ),
+    GlassToastVariant.success => (
+      CupertinoIcons.checkmark_circle_fill,
+      const Color(0xFF34C759),
+    ),
+    GlassToastVariant.warning => (
+      CupertinoIcons.exclamationmark_triangle_fill,
+      const Color(0xFFFFB020),
+    ),
+    GlassToastVariant.error => (
+      CupertinoIcons.exclamationmark_circle_fill,
+      const Color(0xFFFF453A),
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +189,10 @@ class _GlassToastViewState extends State<_GlassToastView>
                 opacity: t.clamp(0.0, 1.0),
                 child: Transform.translate(
                   offset: Offset(0, 10 * (1 - t)),
-                  child: Transform.scale(scale: lerpDouble(0.94, 1.0, t), child: child),
+                  child: Transform.scale(
+                    scale: lerpDouble(0.94, 1.0, t),
+                    child: child,
+                  ),
                 ),
               );
             },
@@ -186,7 +205,10 @@ class _GlassToastViewState extends State<_GlassToastView>
                 borderRadius: 16,
                 blurSigma: 18,
                 platformViewBackdrop: true,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -274,9 +296,11 @@ class _LiquidProgressRingState extends State<LiquidProgressRing>
       duration: const Duration(milliseconds: 900),
     );
     if (widget.progress == null) {
-      final reduced =
-          WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-              .disableAnimations;
+      final reduced = WidgetsBinding
+          .instance
+          .platformDispatcher
+          .accessibilityFeatures
+          .disableAnimations;
       if (!reduced) _spin.repeat();
     }
   }
@@ -299,7 +323,8 @@ class _LiquidProgressRingState extends State<LiquidProgressRing>
         size: Size.square(widget.size),
         painter: _RingPainter(
           sweep: sweep,
-          startAngle: -0.5 * 3.141592653589793 + _spin.value * 2 * 3.141592653589793,
+          startAngle:
+              -0.5 * 3.141592653589793 + _spin.value * 2 * 3.141592653589793,
           strokeWidth: widget.strokeWidth,
           color: widget.color,
         ),
@@ -330,7 +355,13 @@ class _RingPainter extends CustomPainter {
       ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..color = color;
-    canvas.drawArc(Rect.fromCircle(center: center, radius: radius), startAngle, sweep, false, paint);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      startAngle,
+      sweep,
+      false,
+      paint,
+    );
   }
 
   @override
@@ -376,7 +407,11 @@ abstract final class CameraFlyTo {
       project: (v) => (
         LatLng(
           lerpDouble(mapController.camera.center.latitude, target.latitude, v)!,
-          lerpDouble(mapController.camera.center.longitude, target.longitude, v)!,
+          lerpDouble(
+            mapController.camera.center.longitude,
+            target.longitude,
+            v,
+          )!,
         ),
         lerpDouble(mapController.camera.zoom, zoom, v)!,
       ),
@@ -405,8 +440,16 @@ abstract final class CameraFlyTo {
       onArrive: onArrive,
       project: (v) => (
         LatLng(
-          lerpDouble(mapController.camera.center.latitude, fitted.center.latitude, v)!,
-          lerpDouble(mapController.camera.center.longitude, fitted.center.longitude, v)!,
+          lerpDouble(
+            mapController.camera.center.latitude,
+            fitted.center.latitude,
+            v,
+          )!,
+          lerpDouble(
+            mapController.camera.center.longitude,
+            fitted.center.longitude,
+            v,
+          )!,
         ),
         lerpDouble(mapController.camera.zoom, fitted.zoom, v)!,
       ),
@@ -422,7 +465,10 @@ abstract final class CameraFlyTo {
   }) {
     cancel();
     final ticker = Ticker((elapsed) {
-      final t = (elapsed.inMicroseconds / duration.inMicroseconds).clamp(0.0, 1.0);
+      final t = (elapsed.inMicroseconds / duration.inMicroseconds).clamp(
+        0.0,
+        1.0,
+      );
       final v = curve.transform(t);
       final (center, zoom) = project(v);
       try {

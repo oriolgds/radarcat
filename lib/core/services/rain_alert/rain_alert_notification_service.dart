@@ -13,17 +13,13 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'rain_live_update_state.dart';
+
 class RainAlertNotificationService {
   static const String alertChannelId = 'alerta-pluja';
   static const String alertChannelName = 'Alerta de pluja';
   static const String liveChannelId = 'alerta-pluja-live';
   static const String liveChannelName = 'Vigilància de pluja';
-  // Dedicated test channel: channel importance is locked at creation, and the
-  // production channel above is silent/low so its notification is only
-  // noticeable once the app is backgrounded. The test needs to be visible
-  // (heads-up + status-bar icon) immediately while the app is open.
-  static const String testLiveChannelId = 'alerta-pluja-live-test';
-  static const String testLiveChannelName = 'Live Update de prova';
 
   static const int alertNotificationId = 41001;
   static const int liveNotificationId = 41002;
@@ -59,7 +55,8 @@ class RainAlertNotificationService {
   Future<bool> requestNotificationPermission() async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (android == null) return true;
     try {
       final granted = await android.requestNotificationsPermission();
@@ -73,7 +70,8 @@ class RainAlertNotificationService {
   Future<bool> areNotificationsEnabled() async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (android == null) return true;
     try {
       return await android.areNotificationsEnabled() ?? true;
@@ -87,7 +85,8 @@ class RainAlertNotificationService {
   Future<bool?> requestExactAlarmsPermission() async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (android == null) return null;
     try {
       return await android.requestExactAlarmsPermission();
@@ -176,34 +175,74 @@ class RainAlertNotificationService {
   }
 
   /// Posts or updates the Android 17 promoted ongoing notification while a
-  /// risk window is being watched (plan §4.1). Updated only on cadence
-  /// changes to avoid notification churn. Returns whether the platform
-  /// accepted the notification (false also when notifications are disabled
-  /// for the app — Android drops those silently).
-  Future<bool> showLiveUpdate({
-    required String text,
-    required bool imminent,
-  }) async {
+  /// risk window is being watched (plan §4.1, LIVE_UPDATE_PLAN.md §2). Uses
+  /// the Live Update progress template: a rain-coloured countdown track
+  /// ending at the arrival time, with the tracker advancing as the window
+  /// closes. Re-posted only on phase/text changes by the dispatcher. Returns
+  /// whether the platform accepted the notification (false also when
+  /// notifications are disabled for the app — Android drops those silently).
+  Future<bool> showLiveUpdate({required RainLiveUpdateState state}) async {
     await ensureInitialized();
+    final nowUtc = DateTime.now().toUtc();
+    final arrival = state.arrivalAtUtc;
+    // Countdown track (plan §2): a 60-minute window ending at arrival.
+    const windowMinutes = 60;
+    final watching = arrival == null;
+    final minutesToArrival = watching
+        ? 0
+        : arrival.difference(nowUtc).inMinutes.clamp(0, windowMinutes);
+    final progress = watching
+        ? 0
+        : (windowMinutes - minutesToArrival).clamp(0, windowMinutes);
+    // Disappear after arrival + grace (plan §2 choreography); Android
+    // withdraws the notification on its own.
+    final timeoutMs = watching
+        ? null
+        : arrival
+              .add(const Duration(minutes: 15))
+              .difference(nowUtc)
+              .inMilliseconds;
+    // Cyan while watching, blue when imminent/ongoing (plan §4.1 semantics).
+    final accent = state.phase == RainLivePhase.watching
+        ? const Color(0xFF32ADE6)
+        : const Color(0xFF0A84FF);
     final details = AndroidNotificationDetails(
       liveChannelId,
       liveChannelName,
       channelDescription: 'Estat de vigilant de pluja de RadarCAT',
       importance: Importance.low,
-      priority: Priority.low,
+      // Per-notification priority: on the imminent transition this asks for a
+      // single heads-up expansion on API < 26. On newer APIs the
+      // low-importance channel keeps the countdown silent — the only heads-up
+      // the user gets remains the real alert on `alerta-pluja`.
+      priority: state.phase == RainLivePhase.imminent
+          ? Priority.high
+          : Priority.low,
       ongoing: true,
       onlyAlertOnce: true,
       silent: true,
       autoCancel: false,
       // Android 17: request promotion to the prominent Live Update slot.
       requestPromotedOngoing: true,
-      color: imminent ? const Color(0xFF0A84FF) : const Color(0xFF32ADE6),
+      timeoutAfter: timeoutMs == null
+          ? null
+          : (timeoutMs < 60000 ? 60000 : timeoutMs),
+      color: accent,
+      styleInformation: ProgressStyleInformation(
+        [ProgressStyleSegment(windowMinutes, color: accent)],
+        progress: progress,
+        progressIndeterminate: watching,
+        styledByProgress: true,
+      ),
     );
+    final title = state.phase == RainLivePhase.watching
+        ? 'Vigilància de pluja'
+        : 'Pluja a ${state.locationName}';
     try {
       await _plugin.show(
         id: liveNotificationId,
-        title: 'Alerta de pluja',
-        body: text,
+        title: title,
+        body: rainLiveUpdateText(state, nowUtc: nowUtc),
         notificationDetails: NotificationDetails(android: details),
         payload: 'rain-live',
       );
@@ -226,50 +265,6 @@ class RainAlertNotificationService {
     try {
       await _plugin.cancel(id: liveNotificationId);
     } catch (_) {}
-  }
-
-  /// Posts the test Live Update on the high-importance test channel so it
-  /// surfaces right away while the app is open, and lets Android withdraw it
-  /// automatically after [timeout] (no manual cancel needed).
-  Future<bool> showTestLiveUpdate({
-    required String text,
-    Duration timeout = const Duration(seconds: 30),
-  }) async {
-    await ensureInitialized();
-    final details = AndroidNotificationDetails(
-      testLiveChannelId,
-      testLiveChannelName,
-      channelDescription: 'Live Update de prova de RadarCAT',
-      importance: Importance.high,
-      priority: Priority.max,
-      ongoing: true,
-      onlyAlertOnce: true,
-      autoCancel: false,
-      // Android 17: same promotion request as the production Live Update.
-      requestPromotedOngoing: true,
-      color: const Color(0xFF32ADE6),
-      timeoutAfter: timeout.inMilliseconds,
-    );
-    try {
-      await _plugin.show(
-        id: liveNotificationId,
-        title: 'Alerta de pluja',
-        body: text,
-        notificationDetails: NotificationDetails(android: details),
-        payload: 'rain-live',
-      );
-      return true;
-    } catch (e, stack) {
-      debugPrint('RainAlert: test live update failed: $e');
-      try {
-        FirebaseCrashlytics.instance.recordError(
-          e,
-          stack,
-          reason: 'showTestLiveUpdate',
-        );
-      } catch (_) {}
-      return false;
-    }
   }
 
   AndroidNotificationDetails _alertDetails() {

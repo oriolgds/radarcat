@@ -46,8 +46,9 @@ class _LegendWidgetState extends ConsumerState<LegendWidget> {
     final toggleDuration = reduced
         ? Duration.zero
         : const Duration(milliseconds: 280);
-    final modeDuration =
-        reduced ? Duration.zero : const Duration(milliseconds: 260);
+    final modeDuration = reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 260);
 
     return AnimatedSize(
       duration: toggleDuration,
@@ -70,16 +71,13 @@ class _LegendWidgetState extends ConsumerState<LegendWidget> {
         ),
         layoutBuilder: (currentChild, previousChildren) => Stack(
           alignment: Alignment.topLeft,
-          children: [
-            ...previousChildren,
-            ?currentChild,
-          ],
+          children: [...previousChildren, ?currentChild],
         ),
         child: !showLegend
             ? const SizedBox.shrink(key: ValueKey('legend-hidden'))
             : _collapsed
-                ? _buildCollapsedChip()
-                : _buildSlab(mode, modeDuration),
+            ? _buildCollapsedChip()
+            : _buildSlab(mode, modeDuration),
       ),
     );
   }
@@ -116,8 +114,13 @@ class _LegendWidgetState extends ConsumerState<LegendWidget> {
   }
 
   Widget _buildSlab(RadarMode mode, Duration modeDuration) {
-    final (String title, List<Color> colors,
-        List<MapEntry<String, double>> labels) = _legendContent(mode);
+    final (
+      String title,
+      List<Color> colors,
+      List<MapEntry<String, double>> labels,
+    ) = _legendContent(
+      mode,
+    );
 
     return BouncyPressable(
       key: const ValueKey('legend-slab'),
@@ -169,8 +172,8 @@ class _LegendWidgetState extends ConsumerState<LegendWidget> {
                         color: const Color(0xFF007AFF),
                         boxShadow: [
                           BoxShadow(
-                            color:
-                                const Color(0xFF007AFF).withValues(alpha: 0.65),
+                            color: const Color(0xFF007AFF)
+                                .withValues(alpha: 0.65),
                             blurRadius: 6,
                             spreadRadius: 1,
                           ),
@@ -206,16 +209,17 @@ class _LegendWidgetState extends ConsumerState<LegendWidget> {
                         // Swatch colors tween over 300 ms on mode swap —
                         // the legend morphs instead of hard-cutting.
                         children: colors
-                            .map((c) => Expanded(
-                                  child: TweenAnimationBuilder<Color?>(
-                                    tween: Tween(end: c),
-                                    duration: modeDuration,
-                                    curve: Curves.easeOut,
-                                    builder: (context, color, _) => Container(
-                                      color: color ?? c,
-                                    ),
-                                  ),
-                                ))
+                            .map(
+                              (c) => Expanded(
+                                child: TweenAnimationBuilder<Color?>(
+                                  tween: Tween(end: c),
+                                  duration: modeDuration,
+                                  curve: Curves.easeOut,
+                                  builder: (context, color, _) =>
+                                      Container(color: color ?? c),
+                                ),
+                              ),
+                            )
                             .toList(),
                       ),
                     ),
@@ -254,11 +258,12 @@ class _LegendWidgetState extends ConsumerState<LegendWidget> {
                       Container(
                         padding: const EdgeInsets.all(2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF9333EA).withValues(alpha: 0.35),
+                          color: const Color(0xFF9333EA)
+                              .withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
-                            color:
-                                const Color(0xFFC084FC).withValues(alpha: 0.6),
+                            color: const Color(0xFFC084FC)
+                                .withValues(alpha: 0.6),
                             width: 0.8,
                           ),
                         ),

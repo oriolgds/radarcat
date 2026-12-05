@@ -33,7 +33,10 @@ const _kAppleYellow = Color(0xFFFFCC00);
 /// OS reduced-motion setting, and stay static under the test binding so
 /// `pumpAndSettle` remains deterministic.
 bool get _motionAllowed =>
-    !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+    !WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
         .disableAnimations &&
     !WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
@@ -77,6 +80,10 @@ class _MunicipalForecastScreenState
   String? _tappedKeyCity;
   final MapController _miniMapController = MapController();
 
+  /// Route entrance animation (eased) driving the content fade-in of the
+  /// swap transition. Null when the screen is not under a Navigator route.
+  CurvedAnimation? _routeEntrance;
+
   @override
   void initState() {
     super.initState();
@@ -99,9 +106,32 @@ class _MunicipalForecastScreenState
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final entrance = ModalRoute.of(context)?.animation;
+    if (entrance == null) {
+      _routeEntrance?.dispose();
+      _routeEntrance = null;
+    } else if (_routeEntrance?.parent != entrance) {
+      _routeEntrance?.dispose();
+      _routeEntrance = CurvedAnimation(parent: entrance, curve: Curves.easeOut);
+    }
+  }
+
+  @override
   void dispose() {
+    _routeEntrance?.dispose();
     _miniMapController.dispose();
     super.dispose();
+  }
+
+  /// Fades [child] with the route's entrance animation. The pinned top
+  /// navigation bar (pill control + container) is deliberately NOT wrapped:
+  /// it stays fixed in place while the rest of the screen swaps in.
+  Widget _fadeWithRouteEntrance(Widget child) {
+    final curve = _routeEntrance;
+    if (curve == null || !_motionAllowed) return child;
+    return FadeTransition(opacity: curve, child: child);
   }
 
   Future<void> _detectCurrentLocation() async {
@@ -243,7 +273,7 @@ class _MunicipalForecastScreenState
       return n == tgt || f.displayName.toLowerCase().contains(tgt);
     });
 
-    return GestureDetector(
+    final page = GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       behavior: HitTestBehavior.translucent,
       child: Scaffold(
@@ -265,41 +295,46 @@ class _MunicipalForecastScreenState
                 bottom: false,
                 child: Column(
                   children: [
-                    // Top Apple Liquid Navigation Bar
+                    // Top Apple Liquid Navigation Bar — pinned chrome: never
+                    // wrapped in the route entrance fade, so the pill control
+                    // and its container stay fixed in place while the screen
+                    // swaps in behind them.
                     _buildTopNavigationBar(isFavorited),
 
-                    // Forecast View Content
+                    // Forecast View Content — fades in with the route entrance.
                     Expanded(
-                      child: AnimatedSwitcher(
-                        duration: _motionAllowed
-                            ? const Duration(milliseconds: 320)
-                            : Duration.zero,
-                        switchInCurve: AppGlassTheme.spring,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, animation) {
-                          // Directional slide synced to the pill travel: the
-                          // incoming tab slides in from the travel side while
-                          // the outgoing one fades out the opposite way.
-                          final incoming =
-                              child.key == ValueKey<int>(_selectedTab);
-                          return FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: Tween<Offset>(
-                                begin: incoming
-                                    ? Offset(_tabSwitchDirection * 0.05, 0)
-                                    : Offset(-_tabSwitchDirection * 0.02, 0),
-                                end: Offset.zero,
-                              ).animate(animation),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: KeyedSubtree(
-                          key: ValueKey<int>(_selectedTab),
-                          child: _selectedTab == 0
-                              ? _buildMunicipalTab()
-                              : _buildCatalunyaGeneralTab(),
+                      child: _fadeWithRouteEntrance(
+                        AnimatedSwitcher(
+                          duration: _motionAllowed
+                              ? const Duration(milliseconds: 320)
+                              : Duration.zero,
+                          switchInCurve: AppGlassTheme.spring,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) {
+                            // Directional slide synced to the pill travel: the
+                            // incoming tab slides in from the travel side while
+                            // the outgoing one fades out the opposite way.
+                            final incoming =
+                                child.key == ValueKey<int>(_selectedTab);
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: incoming
+                                      ? Offset(_tabSwitchDirection * 0.05, 0)
+                                      : Offset(-_tabSwitchDirection * 0.02, 0),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: KeyedSubtree(
+                            key: ValueKey<int>(_selectedTab),
+                            child: _selectedTab == 0
+                                ? _buildMunicipalTab()
+                                : _buildCatalunyaGeneralTab(),
+                          ),
                         ),
                       ),
                     ),
@@ -313,11 +348,13 @@ class _MunicipalForecastScreenState
                 left: 0,
                 right: 0,
                 child: Center(
-                  child: RadarPredictionSwitcher(
-                    isPredictionActive: true,
-                    onTapRadar: () => Navigator.of(context).maybePop(),
-                    onTapPrediction: () =>
-                        _switchTab(_selectedTab == 0 ? 1 : 0),
+                  child: _fadeWithRouteEntrance(
+                    RadarPredictionSwitcher(
+                      isPredictionActive: true,
+                      onTapRadar: () => Navigator.of(context).maybePop(),
+                      onTapPrediction: () =>
+                          _switchTab(_selectedTab == 0 ? 1 : 0),
+                    ),
                   ),
                 ),
               ),
@@ -325,6 +362,20 @@ class _MunicipalForecastScreenState
           ),
         ),
       ),
+    );
+
+    // Swap entrance (LiquidSwapPageRoute applies no route-level transform):
+    // the pinned pill bar covers the previous screen in place from the first
+    // frame while only the content fades in above. On pop the whole page
+    // fades out as one, revealing the frozen previous screen beneath.
+    final entrance = ModalRoute.of(context)?.animation;
+    if (entrance == null || !_motionAllowed) return page;
+    return AnimatedBuilder(
+      animation: entrance,
+      child: page,
+      builder: (context, child) => entrance.status == AnimationStatus.reverse
+          ? FadeTransition(opacity: entrance, child: child)
+          : child!,
     );
   }
 
@@ -382,7 +433,9 @@ class _MunicipalForecastScreenState
               }
             },
             onAdd: () async {
-              await ref.read(favoritesControllerProvider).addFavorite(
+              await ref
+                  .read(favoritesControllerProvider)
+                  .addFavorite(
                     name: _displayName,
                     displayName: _displayComarca != null
                         ? '$_displayName ($_displayComarca)'
@@ -518,78 +571,81 @@ class _MunicipalForecastScreenState
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-        // 1. Severe Weather SMP Warning Banner (if active)
-        if (activeAlerts.isNotEmpty) ...[
-          AppleSmpWarningBanner(alerts: activeAlerts),
-          const SizedBox(height: 10),
-        ],
+              // 1. Severe Weather SMP Warning Banner (if active)
+              if (activeAlerts.isNotEmpty) ...[
+                AppleSmpWarningBanner(alerts: activeAlerts),
+                const SizedBox(height: 10),
+              ],
 
-        // 2. Apple Weather Hero Header — fades + slides up ~6 px on
-        //    municipality switch (keyed on code); temperature counts up
-        //    over 450 ms.
-        AnimatedSwitcher(
-          duration: _motionAllowed
-              ? const Duration(milliseconds: 300)
-              : Duration.zero,
-          switchInCurve: AppGlassTheme.spring,
-          switchOutCurve: Curves.easeOut,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.04),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          child: _TempCountUp(
-            key: ValueKey('hero-$_activeCode'),
-            target: currentTemp,
-            builder: (t) => AppleWeatherHeroDisplay(
-              locationName: _displayName,
-              comarca: _displayComarca,
-              currentTemp: t,
-              condition: condition,
-              minTemp: todayDaily?.minTemp,
-              maxTemp: todayDaily?.maxTemp,
-              feelsLike: feelsLike,
-              skyCode: currentHour?.skyIconUrl ?? todayDaily?.skyIconUrl,
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
+              // 2. Apple Weather Hero Header — fades + slides up ~6 px on
+              //    municipality switch (keyed on code); temperature counts up
+              //    over 450 ms.
+              AnimatedSwitcher(
+                duration: _motionAllowed
+                    ? const Duration(milliseconds: 300)
+                    : Duration.zero,
+                switchInCurve: AppGlassTheme.spring,
+                switchOutCurve: Curves.easeOut,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.04),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: _TempCountUp(
+                  key: ValueKey('hero-$_activeCode'),
+                  target: currentTemp,
+                  builder: (t) => AppleWeatherHeroDisplay(
+                    locationName: _displayName,
+                    comarca: _displayComarca,
+                    currentTemp: t,
+                    condition: condition,
+                    minTemp: todayDaily?.minTemp,
+                    maxTemp: todayDaily?.maxTemp,
+                    feelsLike: feelsLike,
+                    skyCode: currentHour?.skyIconUrl ?? todayDaily?.skyIconUrl,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
 
-        // 3. Hourly Forecast Card (Next 24h)
-        if (effectiveHourly.isNotEmpty) ...[
-          AppleHourlyForecastCard(hourly: effectiveHourly),
-          const SizedBox(height: 14),
-        ],
+              // 3. Hourly Forecast Card (Next 24h)
+              if (effectiveHourly.isNotEmpty) ...[
+                AppleHourlyForecastCard(hourly: effectiveHourly),
+                const SizedBox(height: 14),
+              ],
 
-        // 4. 7-Day Outlook Card with continuous temperature range bar
-        if (forecast.daily.isNotEmpty) ...[
-          Apple7DayOutlookCard(daily: forecast.daily, currentTemp: currentTemp),
-          const SizedBox(height: 14),
-        ],
+              // 4. 7-Day Outlook Card with continuous temperature range bar
+              if (forecast.daily.isNotEmpty) ...[
+                Apple7DayOutlookCard(
+                  daily: forecast.daily,
+                  currentTemp: currentTemp,
+                ),
+                const SizedBox(height: 14),
+              ],
 
-        // 5. Apple 2x2 Weather Modular Metric Grid
-        AppleWeatherGrid2x2(
-          currentTemp: currentTemp,
-          windSpeedKmh: windSpeed,
-          windDirectionDegrees: currentHour?.windDirectionDegrees,
-          precipitationMm:
-              currentHour?.precipitationMm ??
-              (todayDaily?.precipProbability != null &&
-                      todayDaily!.precipProbability > 0
-                  ? 0.5
-                  : 0.0),
-          precipProbability: todayDaily?.precipProbability,
-          humidity: null, // live humidity will be displayed in XEMA card
-        ),
-        const SizedBox(height: 14),
+              // 5. Apple 2x2 Weather Modular Metric Grid
+              AppleWeatherGrid2x2(
+                currentTemp: currentTemp,
+                windSpeedKmh: windSpeed,
+                windDirectionDegrees: currentHour?.windDirectionDegrees,
+                precipitationMm:
+                    currentHour?.precipitationMm ??
+                    (todayDaily?.precipProbability != null &&
+                            todayDaily!.precipProbability > 0
+                        ? 0.5
+                        : 0.0),
+                precipProbability: todayDaily?.precipProbability,
+                humidity: null, // live humidity will be displayed in XEMA card
+              ),
+              const SizedBox(height: 14),
 
-        // 6. Nearest Live XEMA Automatic Weather Station Card
-        AppleLiveXemaStationCard(lat: _activeLat, lon: _activeLon),
+              // 6. Nearest Live XEMA Automatic Weather Station Card
+              AppleLiveXemaStationCard(lat: _activeLat, lon: _activeLon),
             ]),
           ),
         ),
@@ -666,19 +722,19 @@ class _MunicipalForecastScreenState
               ],
             ),
           );
-      },
-      loading: () => const KeyedSubtree(
-        key: ValueKey('cat-loading'),
-        child: _ForecastLoader(),
-      ),
-      error: (err, _) => KeyedSubtree(
-        key: const ValueKey('cat-error'),
-        child: _MuniErrorCard(
-          title: 'Error en carregar la predicció general',
-          onRetry: () async => ref.refresh(generalForecastProvider.future),
+        },
+        loading: () => const KeyedSubtree(
+          key: ValueKey('cat-loading'),
+          child: _ForecastLoader(),
+        ),
+        error: (err, _) => KeyedSubtree(
+          key: const ValueKey('cat-error'),
+          child: _MuniErrorCard(
+            title: 'Error en carregar la predicció general',
+            onRetry: () async => ref.refresh(generalForecastProvider.future),
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -847,9 +903,7 @@ class _MunicipalForecastScreenState
                                   color: const Color(0xCC0E1724),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: Colors.white.withValues(
-                                      alpha: 0.25,
-                                    ),
+                                    color: Colors.white.withValues(alpha: 0.25),
                                     width: 0.8,
                                   ),
                                   boxShadow: const [
@@ -1196,11 +1250,7 @@ class _TempCountUp extends StatelessWidget {
   final double target;
   final Widget Function(double animatedTemp) builder;
 
-  const _TempCountUp({
-    super.key,
-    required this.target,
-    required this.builder,
-  });
+  const _TempCountUp({super.key, required this.target, required this.builder});
 
   @override
   Widget build(BuildContext context) {
@@ -1256,7 +1306,8 @@ class _ForecastLoaderState extends State<_ForecastLoader>
           ? const Duration(milliseconds: 300)
           : Duration.zero,
       curve: Curves.easeOut,
-      builder: (context, fadeIn, child) => Opacity(opacity: fadeIn, child: child),
+      builder: (context, fadeIn, child) =>
+          Opacity(opacity: fadeIn, child: child),
       child: RepaintBoundary(
         child: AnimatedBuilder(
           animation: _breathe,
@@ -1532,9 +1583,7 @@ class _MapMarkerEntranceState extends State<_MapMarkerEntrance>
       _controller.value = 1.0;
       return;
     }
-    final delay = Duration(
-      milliseconds: math.min(widget.index * 25, 240),
-    );
+    final delay = Duration(milliseconds: math.min(widget.index * 25, 240));
     if (delay == Duration.zero) {
       _controller.forward();
     } else {

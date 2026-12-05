@@ -42,7 +42,6 @@ const kCrystalTooltipTextStyle = TextStyle(
   decoration: TextDecoration.none,
 );
 
-
 /// Interactive tactile pressable wrapper with Apple spring physics scale.
 ///
 /// Press-in compresses with `easeOutCubic`; release returns through the house
@@ -113,7 +112,11 @@ class _BouncyPressableState extends State<BouncyPressable>
   /// the Apple jelly settle.
   double _scaleFor(double t) {
     if (!_isReleasing) {
-      return lerpDouble(1.0, widget.scaleDown, Curves.easeOutCubic.transform(t))!;
+      return lerpDouble(
+        1.0,
+        widget.scaleDown,
+        Curves.easeOutCubic.transform(t),
+      )!;
     }
     final r = 1.0 - t;
     const overshoot = 1.018;
@@ -126,8 +129,11 @@ class _BouncyPressableState extends State<BouncyPressable>
   }
 
   void _beginRelease() {
-    _releaseFrom =
-        lerpDouble(1.0, widget.scaleDown, Curves.easeOutCubic.transform(_controller.value))!;
+    _releaseFrom = lerpDouble(
+      1.0,
+      widget.scaleDown,
+      Curves.easeOutCubic.transform(_controller.value),
+    )!;
     _isReleasing = true;
     _controller.reverse();
   }
@@ -135,7 +141,8 @@ class _BouncyPressableState extends State<BouncyPressable>
   void _onTapDown(TapDownDetails details) {
     _tapped = false;
     _isReleasing = false;
-    if (widget.enabled && (widget.onTap != null || widget.onLongPress != null)) {
+    if (widget.enabled &&
+        (widget.onTap != null || widget.onLongPress != null)) {
       _controller.forward();
     }
   }
@@ -159,7 +166,8 @@ class _BouncyPressableState extends State<BouncyPressable>
   }
 
   void _onTapCancel() {
-    if (widget.enabled && (widget.onTap != null || widget.onLongPress != null)) {
+    if (widget.enabled &&
+        (widget.onTap != null || widget.onLongPress != null)) {
       if (_controller.value > 0.02) {
         _beginRelease();
       } else {
@@ -180,9 +188,7 @@ class _BouncyPressableState extends State<BouncyPressable>
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled) {
-      return IgnorePointer(
-        child: Opacity(opacity: 0.4, child: widget.child),
-      );
+      return IgnorePointer(child: Opacity(opacity: 0.4, child: widget.child));
     }
 
     return Semantics(
@@ -386,6 +392,7 @@ class CupertinoGlassContainer extends StatelessWidget {
                         quality: quality,
                         platformViewBackdrop: platformViewBackdrop,
                         allowElevation: false,
+                        useOwnLayer: true,
                         child: backgroundGradient != null
                             ? DecoratedBox(
                                 decoration: BoxDecoration(
@@ -965,8 +972,9 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
                   curve: AppGlassTheme.spring,
                   decoration: BoxDecoration(
                     color: value
-                        ? (activeColor ?? AppGlassTheme.accentBlue)
-                              .withValues(alpha: 0.20)
+                        ? (activeColor ?? AppGlassTheme.accentBlue).withValues(
+                            alpha: 0.20,
+                          )
                         : Colors.white.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
@@ -1010,43 +1018,43 @@ class CupertinoGlassSwitchRow extends StatelessWidget {
                       ),
                       child: Text(label),
                     ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 12,
-                          ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 12,
                         ),
-                      ],
+                      ),
                     ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (onTap != null)
+                const Padding(
+                  padding: EdgeInsets.only(right: 6),
+                  child: Icon(
+                    CupertinoIcons.chevron_forward,
+                    size: 14,
+                    color: Colors.white30,
                   ),
                 ),
-                const SizedBox(width: 12),
-                if (onTap != null)
-                  const Padding(
-                    padding: EdgeInsets.only(right: 6),
-                    child: Icon(
-                      CupertinoIcons.chevron_forward,
-                      size: 14,
-                      color: Colors.white30,
-                    ),
-                  ),
-                GlassSwitch(
-                  value: value,
-                  onChanged: onChanged,
-                  activeColor: activeColor ?? AppGlassTheme.accentBlue,
-                  settings: AppGlassTheme.crystalControlInline(),
-                  quality: AppGlassTheme.platformDefaultQuality,
-                  useOwnLayer: false,
-                  enableHaptics: true,
-                  semanticLabel: label,
-                ),
-              ],
-            ),
+              GlassSwitch(
+                value: value,
+                onChanged: onChanged,
+                activeColor: activeColor ?? AppGlassTheme.accentBlue,
+                settings: AppGlassTheme.crystalControlInline(),
+                quality: AppGlassTheme.platformDefaultQuality,
+                useOwnLayer: true,
+                enableHaptics: true,
+                semanticLabel: label,
+              ),
+            ],
           ),
         ),
+      ),
     );
   }
 }
@@ -1178,15 +1186,13 @@ class _CupertinoLiquidSliderState extends State<CupertinoLiquidSlider> {
                               FadeTransition(
                                 opacity: animation,
                                 child: ScaleTransition(
-                                  scale: Tween<double>(
-                                    begin: 0.6,
-                                    end: 1.0,
-                                  ).animate(
-                                    CurvedAnimation(
-                                      parent: animation,
-                                      curve: AppGlassTheme.spring,
-                                    ),
-                                  ),
+                                  scale: Tween<double>(begin: 0.6, end: 1.0)
+                                      .animate(
+                                        CurvedAnimation(
+                                          parent: animation,
+                                          curve: AppGlassTheme.spring,
+                                        ),
+                                      ),
                                   child: child,
                                 ),
                               ),
@@ -1264,7 +1270,7 @@ class _CupertinoLiquidSliderState extends State<CupertinoLiquidSlider> {
                 thumbRadius: 11.5,
                 settings: AppGlassTheme.crystalControlInline(),
                 quality: AppGlassTheme.platformDefaultQuality,
-                useOwnLayer: false,
+                useOwnLayer: true,
               ),
             ),
           ],
@@ -1328,7 +1334,9 @@ class CupertinoGlassIconButton extends StatelessWidget {
               width: size,
               height: size,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppGlassTheme.radiusControl),
+                borderRadius: BorderRadius.circular(
+                  AppGlassTheme.radiusControl,
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: shadowColor,
@@ -1338,7 +1346,9 @@ class CupertinoGlassIconButton extends StatelessWidget {
                 ],
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppGlassTheme.radiusControl),
+                borderRadius: BorderRadius.circular(
+                  AppGlassTheme.radiusControl,
+                ),
                 child: Stack(
                   children: [
                     // Layer 0: Real refractive crystal glass (iOS 26 tactile optics),
@@ -1352,6 +1362,7 @@ class CupertinoGlassIconButton extends StatelessWidget {
                         quality: AppGlassTheme.platformDefaultQuality,
                         platformViewBackdrop: true,
                         allowElevation: true,
+                        useOwnLayer: true,
                         child: Opacity(
                           opacity: t,
                           child: DecoratedBox(
@@ -1478,10 +1489,7 @@ class CupertinoCrystalPill extends StatelessWidget {
     final rimGradient = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [
-        effectiveBorder,
-        effectiveBorder.withValues(alpha: 0.05),
-      ],
+      colors: [effectiveBorder, effectiveBorder.withValues(alpha: 0.05)],
     );
 
     final content = enableBlur
@@ -1589,13 +1597,13 @@ class LiquidPageRoute<T> extends MaterialPageRoute<T> {
     super.settings,
     super.fullscreenDialog = false,
   }) : super(
-          // Defocus any active field and hide the keyboard on every push.
-          builder: (context) {
-            FocusManager.instance.primaryFocus?.unfocus();
-            SystemChannels.textInput.invokeMethod('TextInput.hide');
-            return builder(context);
-          },
-        );
+         // Defocus any active field and hide the keyboard on every push.
+         builder: (context) {
+           FocusManager.instance.primaryFocus?.unfocus();
+           SystemChannels.textInput.invokeMethod('TextInput.hide');
+           return builder(context);
+         },
+       );
 
   // Incoming slide+scale and the outgoing left parallax choreography are
   // provided by the theme's LiquidPageTransitionsBuilder
@@ -1606,6 +1614,28 @@ class LiquidPageRoute<T> extends MaterialPageRoute<T> {
 
   @override
   Duration get reverseTransitionDuration => const Duration(milliseconds: 440);
+}
+
+/// Page route whose transition is a plain swap: the destination page covers
+/// the frozen previous screen on the very first frame — no slide, no fade at
+/// the route level — and choreographs its own entrance from the route
+/// [ModalRoute.animation].
+///
+/// Built for screens with pinned chrome that must never move with the
+/// navigation (e.g. the forecast screen's top pill control and its container,
+/// which stay fixed in place while the radar swaps to the forecast behind
+/// them): the page keeps the chrome static and fades only its content in
+/// from the route animation, then fades the whole page back out on pop.
+class LiquidSwapPageRoute<T> extends PageRouteBuilder<T> {
+  LiquidSwapPageRoute({required WidgetBuilder builder, super.settings})
+    : super(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            builder(context),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            child,
+        transitionDuration: const Duration(milliseconds: 440),
+        reverseTransitionDuration: const Duration(milliseconds: 440),
+      );
 }
 
 /// [PageTransitionsBuilder] that applies the LiquidPageRoute incoming

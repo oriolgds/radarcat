@@ -99,7 +99,8 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
                 final isWide = MediaQuery.of(context).size.width >= 720;
                 GlassToast.show(
                   context,
-                  message: 'Només hi ha dades disponibles per a punts de '
+                  message:
+                      'Només hi ha dades disponibles per a punts de '
                       'Catalunya.',
                   variant: GlassToastVariant.info,
                   duration: const Duration(seconds: 2),
@@ -118,7 +119,9 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
               // existing search-marker machinery (plan §4.2).
               if (!GeoMath.isInsideCatalunya(point)) return;
               AppGlassTheme.hapticImpact();
-              ref.read(searchProvider.notifier).selectSuggestion(
+              ref
+                  .read(searchProvider.notifier)
+                  .selectSuggestion(
                     SearchLocation(
                       displayName: 'Punt marcat',
                       shortName: 'Punt marcat',
@@ -203,12 +206,13 @@ class _MapTapPingState extends State<_MapTapPing>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) widget.onComplete();
-      });
+    _controller =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 600),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) widget.onComplete();
+        });
     _controller.forward();
   }
 
@@ -290,14 +294,15 @@ class _BasemapLayerWidgetState extends ConsumerState<_BasemapLayerWidget>
   @override
   void initState() {
     super.initState();
-    _fadeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 250),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          setState(() => _previousBasemap = null);
-        }
-      });
+    _fadeController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 250),
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed && mounted) {
+            setState(() => _previousBasemap = null);
+          }
+        });
   }
 
   @override
@@ -423,22 +428,31 @@ List<LatLng> _simplifyRing(List<LatLng> ring, double tolerance) {
     final dy = b.longitude - a.longitude;
     if (dx == 0 && dy == 0) {
       return math.sqrt(
-          (p.latitude - a.latitude) * (p.latitude - a.latitude) +
-              (p.longitude - a.longitude) * (p.longitude - a.longitude));
+        (p.latitude - a.latitude) * (p.latitude - a.latitude) +
+            (p.longitude - a.longitude) * (p.longitude - a.longitude),
+      );
     }
-    final t = ((p.latitude - a.latitude) * dx +
-            (p.longitude - a.longitude) * dy) /
+    final t =
+        ((p.latitude - a.latitude) * dx + (p.longitude - a.longitude) * dy) /
         (dx * dx + dy * dy);
     final clamped = t.clamp(0.0, 1.0);
-    final closest = LatLng(a.latitude + clamped * dx,
-        a.longitude + clamped * dy);
+    final closest = LatLng(
+      a.latitude + clamped * dx,
+      a.longitude + clamped * dy,
+    );
     return math.sqrt(
-        (p.latitude - closest.latitude) * (p.latitude - closest.latitude) +
-            (p.longitude - closest.longitude) * (p.longitude - closest.longitude));
+      (p.latitude - closest.latitude) * (p.latitude - closest.latitude) +
+          (p.longitude - closest.longitude) * (p.longitude - closest.longitude),
+    );
   }
 
   void douglasPeucker(
-      List<LatLng> points, int start, int end, double tol, Set<int> keep) {
+    List<LatLng> points,
+    int start,
+    int end,
+    double tol,
+    Set<int> keep,
+  ) {
     if (end - start <= 1) return;
     double maxDist = 0;
     int index = start;
@@ -464,6 +478,7 @@ List<LatLng> _simplifyRing(List<LatLng> ring, double tolerance) {
 
 class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
   GeoJsonLayerData? _lastData;
+
   /// Cached polyline geometry, computed once from raw GeoJSON and reused
   /// regardless of opacity changes. Opacity is applied only at paint time via
   /// the `PolylineLayer` color, so dragging the opacity slider never rebuilds
@@ -516,8 +531,9 @@ class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
             _lastSimplificationTolerance = tolerance;
             _cachedPolylines = lines
                 .map((pts) {
-                  final simplified =
-                      tolerance > 0 ? _simplifyRing(pts, tolerance) : pts;
+                  final simplified = tolerance > 0
+                      ? _simplifyRing(pts, tolerance)
+                      : pts;
                   return Polyline(
                     points: simplified,
                     color: color,
@@ -529,20 +545,25 @@ class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
             // Opacity changed: re-tint existing polylines without rebuilding
             // geometry.
             _cachedPolylines = _cachedPolylines!
-                .map((p) => Polyline(
-                      points: p.points,
-                      color: color,
-                      strokeWidth: p.strokeWidth,
-                    ))
+                .map(
+                  (p) => Polyline(
+                    points: p.points,
+                    color: color,
+                    strokeWidth: p.strokeWidth,
+                  ),
+                )
                 .toList(growable: false);
           }
 
-          final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+          final reduced =
+              MediaQuery.maybeOf(context)?.disableAnimations ?? false;
           // GeoJSON arrival fades in over 350 ms instead of popping at full
           // opacity (plan §4.2 polygon layers).
           return TweenAnimationBuilder<double>(
             tween: Tween(end: 1.0),
-            duration: reduced ? Duration.zero : const Duration(milliseconds: 350),
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 350),
             curve: Curves.easeOut,
             builder: (context, t, child) =>
                 Opacity(opacity: t.clamp(0.0, 1.0), child: child),
@@ -615,8 +636,9 @@ class _ComarquesLayerWidgetState extends ConsumerState<_ComarquesLayerWidget> {
             _lastSimplificationTolerance = tolerance;
             _cachedPolylines = lines
                 .map((pts) {
-                  final simplified =
-                      tolerance > 0 ? _simplifyRing(pts, tolerance) : pts;
+                  final simplified = tolerance > 0
+                      ? _simplifyRing(pts, tolerance)
+                      : pts;
                   return Polyline(
                     points: simplified,
                     color: color,
@@ -628,20 +650,25 @@ class _ComarquesLayerWidgetState extends ConsumerState<_ComarquesLayerWidget> {
             // Opacity changed: re-tint existing polylines without rebuilding
             // geometry.
             _cachedPolylines = _cachedPolylines!
-                .map((p) => Polyline(
-                      points: p.points,
-                      color: color,
-                      strokeWidth: p.strokeWidth,
-                    ))
+                .map(
+                  (p) => Polyline(
+                    points: p.points,
+                    color: color,
+                    strokeWidth: p.strokeWidth,
+                  ),
+                )
                 .toList(growable: false);
           }
 
-          final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+          final reduced =
+              MediaQuery.maybeOf(context)?.disableAnimations ?? false;
           // GeoJSON arrival fades in over 350 ms instead of popping at full
           // opacity (plan §4.2 polygon layers).
           return TweenAnimationBuilder<double>(
             tween: Tween(end: 1.0),
-            duration: reduced ? Duration.zero : const Duration(milliseconds: 350),
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 350),
             curve: Curves.easeOut,
             builder: (context, t, child) =>
                 Opacity(opacity: t.clamp(0.0, 1.0), child: child),
@@ -683,53 +710,55 @@ class _ComarquesLabelsWidget extends ConsumerWidget {
             // Labels settle in with a 220 ms fade + 0.94 scale when the zoom
             // threshold mounts them, instead of strobing in (plan §4.2).
             TweenAnimationBuilder<double>(
-          tween: Tween(end: 1.0),
-          duration: reduced ? Duration.zero : const Duration(milliseconds: 220),
-          curve: AppGlassTheme.spring,
-          builder: (context, t, child) => Opacity(
-            opacity: t.clamp(0.0, 1.0),
-            child: Transform.scale(
-              scale: 0.94 + 0.06 * t,
-              alignment: Alignment.center,
-              child: child,
-            ),
-          ),
-          child: MarkerLayer(
-            markers: data.features.map((f) {
-              return Marker(
-                point: f.centroid,
-                width: 140,
-                height: 30,
-                alignment: Alignment.center,
-                child: IgnorePointer(
-                  child: Center(
-                    child: Text(
-                      f.name,
-                      style: TextStyle(
-                        fontSize: textSize,
-                        fontWeight: FontWeight.w700,
-                        color: Color.fromRGBO(20, 20, 20, textOpacity),
-                        shadows: [
-                          Shadow(
-                            color: Color.fromRGBO(
-                              255,
-                              255,
-                              255,
-                              textOpacity * 0.9,
-                            ),
-                            blurRadius: 3,
-                          ),
-                        ],
-                      ),
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+              tween: Tween(end: 1.0),
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: AppGlassTheme.spring,
+              builder: (context, t, child) => Opacity(
+                opacity: t.clamp(0.0, 1.0),
+                child: Transform.scale(
+                  scale: 0.94 + 0.06 * t,
+                  alignment: Alignment.center,
+                  child: child,
                 ),
-              );
-            }).toList(),
-          ),
-        ),
+              ),
+              child: MarkerLayer(
+                markers: data.features.map((f) {
+                  return Marker(
+                    point: f.centroid,
+                    width: 140,
+                    height: 30,
+                    alignment: Alignment.center,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Text(
+                          f.name,
+                          style: TextStyle(
+                            fontSize: textSize,
+                            fontWeight: FontWeight.w700,
+                            color: Color.fromRGBO(20, 20, 20, textOpacity),
+                            shadows: [
+                              Shadow(
+                                color: Color.fromRGBO(
+                                  255,
+                                  255,
+                                  255,
+                                  textOpacity * 0.9,
+                                ),
+                                blurRadius: 3,
+                              ),
+                            ],
+                          ),
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
         loading: () => const SizedBox.shrink(),
         error: (e, stack) => const SizedBox.shrink(),
       ),
@@ -924,21 +953,29 @@ class _StaggeredEntranceState extends State<_StaggeredEntrance> {
   void initState() {
     super.initState();
     final reduced = WidgetsBinding
-        .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     if (reduced) {
       _entered = true;
       return;
     }
-    Future.delayed(Duration(milliseconds: math.min(widget.index * 12, 300)),
-        () {
-      if (mounted) setState(() => _entered = true);
-    });
+    Future.delayed(
+      Duration(milliseconds: math.min(widget.index * 12, 300)),
+      () {
+        if (mounted) setState(() => _entered = true);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final reduced = WidgetsBinding
-        .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     return TweenAnimationBuilder<double>(
       tween: Tween(end: _entered ? 1.0 : 0.0),
       duration: (!_entered || reduced)
@@ -1288,7 +1325,10 @@ class _LiquidCrystalMapPinState extends State<_LiquidCrystalMapPin>
     );
 
     final reduced = WidgetsBinding
-        .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     if (reduced) {
       // Reduced motion: pin lands instantly, halo static at its retirement
       // alpha (plan §6.6).
@@ -1299,14 +1339,11 @@ class _LiquidCrystalMapPinState extends State<_LiquidCrystalMapPin>
       _pulseController.repeat();
       // Pulse discipline: retire after 3 cycles into a static 0.25 halo
       // (plan §4.2 pin drop + discipline).
-      _retireTimer = Timer(
-        const Duration(milliseconds: 1800 * 3),
-        () {
-          if (!mounted) return;
-          setState(() => _pulseRetired = true);
-          _pulseController.stop();
-        },
-      );
+      _retireTimer = Timer(const Duration(milliseconds: 1800 * 3), () {
+        if (!mounted) return;
+        setState(() => _pulseRetired = true);
+        _pulseController.stop();
+      });
       _dropController.forward();
     }
   }
@@ -2020,15 +2057,17 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
 
     return Opacity(
       opacity: clampedOpacity,
-      child: cloudsOnly
-          ? ColorFiltered(
-              colorFilter: const ColorFilter.mode(
-                Colors.black,
-                BlendMode.screen,
-              ),
-              child: tileLayer,
-            )
-          : tileLayer,
+      child: RepaintBoundary(
+        child: cloudsOnly
+            ? ColorFiltered(
+                colorFilter: const ColorFilter.mode(
+                  Colors.black,
+                  BlendMode.screen,
+                ),
+                child: tileLayer,
+              )
+            : tileLayer,
+      ),
     );
   }
 }
@@ -2059,8 +2098,7 @@ class _UserLocationMarkerWidgetState extends State<_UserLocationMarkerWidget> {
       return;
     }
     // Low-pass filter with angular wrap-around (factor 0.15, plan §4.2).
-    final delta =
-        ((newHeading - _smoothedHeading! + 540.0) % 360.0) - 180.0;
+    final delta = ((newHeading - _smoothedHeading! + 540.0) % 360.0) - 180.0;
     var next = (_smoothedHeading! + delta * 0.15) % 360.0;
     if (next < 0) next += 360.0;
     _smoothedHeading = next;
@@ -2081,9 +2119,7 @@ class _UserLocationMarkerWidgetState extends State<_UserLocationMarkerWidget> {
             // Direction indicator arrow (fades on heading validity)
             AnimatedOpacity(
               opacity: heading != null ? 1.0 : 0.0,
-              duration: reduced
-                  ? Duration.zero
-                  : AppGlassTheme.durMicro,
+              duration: reduced ? Duration.zero : AppGlassTheme.durMicro,
               child: AnimatedRotation(
                 turns: (heading ?? 0.0) / 360.0,
                 duration: reduced

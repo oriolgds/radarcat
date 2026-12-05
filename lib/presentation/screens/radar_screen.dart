@@ -101,7 +101,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
     // Reduced motion: the whole cascade lands instantly in its final state.
     if (WidgetsBinding
-        .instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations) {
       _revealController.value = 1.0;
     } else {
       _revealController.forward();
@@ -167,7 +170,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 // Detent haptic when the sheet crosses its snap point
                 // (haptic master table §5: sheet dock = selectionClick).
                 const snapSize = 0.78;
-                final crossed = (notification.extent >= snapSize) !=
+                final crossed =
+                    (notification.extent >= snapSize) !=
                     (_lastSheetExtent >= snapSize);
                 if (crossed) AppGlassTheme.hapticSelect();
                 _lastSheetExtent = notification.extent;
@@ -316,9 +320,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
   Future<void> _openExperimental() async {
     FocusScope.of(context).unfocus();
-    await Navigator.of(context).push(
-      LiquidPageRoute(builder: (_) => const ExperimentalScreen()),
-    );
+    await Navigator.of(context)
+        .push(LiquidPageRoute(builder: (_) => const ExperimentalScreen()));
     // Config may have changed (cadence, thresholds): refresh the status.
     if (mounted) {
       unawaited(ref.read(rainAlertStatusProvider.notifier).refresh());
@@ -327,8 +330,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
   void _openGeneralForecast() {
     FocusScope.of(context).unfocus();
-    Navigator.of(context)
-        .push(LiquidPageRoute(builder: (_) => const GeneralForecastScreen()));
+    Navigator.of(
+      context,
+    ).push(LiquidSwapPageRoute(builder: (_) => const GeneralForecastScreen()));
   }
 
   void _openMunicipalForecast() {
@@ -340,7 +344,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final targetName = precip.tappedPoint != null ? precip.locationName : null;
 
     Navigator.of(context).push(
-      LiquidPageRoute(
+      LiquidSwapPageRoute(
         builder: (_) => MunicipalForecastScreen(
           lat: targetLat,
           lon: targetLon,
@@ -445,17 +449,16 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
                     child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.97, end: 1.0)
-                          .animate(animation),
+                      scale: Tween<double>(
+                        begin: 0.97,
+                        end: 1.0,
+                      ).animate(animation),
                       child: child,
                     ),
                   ),
                   layoutBuilder: (currentChild, previousChildren) => Stack(
                     alignment: Alignment.topLeft,
-                    children: [
-                      ...previousChildren,
-                      ?currentChild,
-                    ],
+                    children: [...previousChildren, ?currentChild],
                   ),
                   child: useLateralLayout
                       ? KeyedSubtree(
@@ -572,8 +575,9 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                           iconSize: 20,
                                           isActive: showLegend,
                                           onPressed: () => ref
-                                              .read(layerSettingsProvider
-                                                  .notifier)
+                                              .read(
+                                                layerSettingsProvider.notifier,
+                                              )
                                               .toggleLegend(),
                                         ),
                                       ],
@@ -595,75 +599,77 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                               child: GlassContentAwareBrightness(
                                 builder:
                                     (context, chromeBrightness, darkAmount) {
-                                  final targetOnSurface =
-                                      chromeBrightness == Brightness.dark
+                                      final targetOnSurface =
+                                          chromeBrightness == Brightness.dark
                                           ? Colors.white
                                           : const Color(0xFF1B1B1D);
-                                  // Glyph brightness vote cross-fades over
-                                  // 220 ms instead of strobing (plan §4.1).
-                                  return TweenAnimationBuilder<Color?>(
-                                    tween: Tween<Color?>(
-                                      end: targetOnSurface,
-                                    ),
-                                    duration: isReducedMotion
-                                        ? Duration.zero
-                                        : AppGlassTheme.durSwap,
-                                    curve: Curves.easeOutCubic,
-                                    builder: (context, onSurfaceColor, _) {
-                                      final onSurface =
-                                          onSurfaceColor ?? targetOnSurface;
-                                      return Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          // Search Bar (Strictly Catalonia Cities)
-                                          Expanded(
-                                            child: SearchBarWidget(
-                                              mapController: _mapController,
-                                              contentBrightness:
-                                                  chromeBrightness,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
+                                      // Glyph brightness vote cross-fades over
+                                      // 220 ms instead of strobing (plan §4.1).
+                                      return TweenAnimationBuilder<Color?>(
+                                        tween: Tween<Color?>(
+                                          end: targetOnSurface,
+                                        ),
+                                        duration: isReducedMotion
+                                            ? Duration.zero
+                                            : AppGlassTheme.durSwap,
+                                        curve: Curves.easeOutCubic,
+                                        builder: (context, onSurfaceColor, _) {
+                                          final onSurface =
+                                              onSurfaceColor ?? targetOnSurface;
+                                          return Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              // Search Bar (Strictly Catalonia Cities)
+                                              Expanded(
+                                                child: SearchBarWidget(
+                                                  mapController: _mapController,
+                                                  contentBrightness:
+                                                      chromeBrightness,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
 
-                                          // User Location Center Button
-                                          _LocationButton(
-                                            size: 48,
-                                            iconSize: 24,
-                                            iconColor: onSurface,
-                                            isLocating: _isLocating,
-                                            animate: !isReducedMotion,
-                                            onPressed: _centerOnUserLocation,
-                                          ),
-                                          const SizedBox(width: 8),
+                                              // User Location Center Button
+                                              _LocationButton(
+                                                size: 48,
+                                                iconSize: 24,
+                                                iconColor: onSurface,
+                                                isLocating: _isLocating,
+                                                animate: !isReducedMotion,
+                                                onPressed:
+                                                    _centerOnUserLocation,
+                                              ),
+                                              const SizedBox(width: 8),
 
-                                          // Menu / Layers Button
-                                          CupertinoGlassIconButton(
-                                            icon:
-                                                CupertinoIcons.layers_alt_fill,
-                                            tooltip: 'Opcions del Mapa',
-                                            size: 48,
-                                            iconColor: onSurface,
-                                            onPressed: _showLayerOptions,
-                                          ),
-                                          const SizedBox(width: 8),
+                                              // Menu / Layers Button
+                                              CupertinoGlassIconButton(
+                                                icon: CupertinoIcons
+                                                    .layers_alt_fill,
+                                                tooltip: 'Opcions del Mapa',
+                                                size: 48,
+                                                iconColor: onSurface,
+                                                onPressed: _showLayerOptions,
+                                              ),
+                                              const SizedBox(width: 8),
 
-                                          // More Options Menu / Speed Dial (Favorites, Social Media & Forecasts)
-                                          CupertinoLiquidSpeedDial(
-                                            onOpenFavorites: _openFavorites,
-                                            onOpenSocialMedia: _openSocialMedia,
-                                            onOpenGeneralForecast:
-                                                _openGeneralForecast,
-                                            onOpenMunicipalForecast:
-                                                _openMunicipalForecast,
-                                            onOpenExperimental:
-                                                _openExperimental,
-                                          ),
-                                        ],
+                                              // More Options Menu / Speed Dial (Favorites, Social Media & Forecasts)
+                                              CupertinoLiquidSpeedDial(
+                                                onOpenFavorites: _openFavorites,
+                                                onOpenSocialMedia:
+                                                    _openSocialMedia,
+                                                onOpenGeneralForecast:
+                                                    _openGeneralForecast,
+                                                onOpenMunicipalForecast:
+                                                    _openMunicipalForecast,
+                                                onOpenExperimental:
+                                                    _openExperimental,
+                                              ),
+                                            ],
+                                          );
+                                        },
                                       );
                                     },
-                                  );
-                                },
                               ),
                             ),
                           ),
@@ -710,8 +716,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                       curve: Curves.easeOut,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () =>
-                            setState(() => _isLayerPanelOpen = false),
+                        onTap: () => setState(() => _isLayerPanelOpen = false),
                         child: const ColoredBox(color: Color(0x73000000)),
                       ),
                     ),
@@ -774,8 +779,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.94, end: 1.0)
-                          .animate(_legendReveal),
+                      scale: Tween<double>(
+                        begin: 0.94,
+                        end: 1.0,
+                      ).animate(_legendReveal),
                       alignment: Alignment.topLeft,
                       child: LegendWidget(layerPanelOpen: _isLayerPanelOpen),
                     ),

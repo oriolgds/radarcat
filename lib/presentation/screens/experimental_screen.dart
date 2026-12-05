@@ -38,8 +38,8 @@ class _ExperimentalScreenState extends ConsumerState<ExperimentalScreen> {
   // ---------------------------------------------------------------------------
 
   Future<bool> _onEnableRainAlert() async {
-    final notificationsGranted =
-        await RainAlertNotificationService().requestNotificationPermission();
+    final notificationsGranted = await RainAlertNotificationService()
+        .requestNotificationPermission();
     if (!notificationsGranted) {
       _toast(
         'Sense permís de notificacions no es poden mostrar avisos.',
@@ -55,8 +55,8 @@ class _ExperimentalScreenState extends ConsumerState<ExperimentalScreen> {
       await ensureBackgroundLocation(context);
     }
 
-    final exact =
-        await RainAlertNotificationService().requestExactAlarmsPermission();
+    final exact = await RainAlertNotificationService()
+        .requestExactAlarmsPermission();
     if (exact == false) {
       _toast(
         "Sense alarmes exactes l'avís pot arribar amb alguns minuts de retard.",
@@ -265,9 +265,7 @@ class _PlaceholderExperimentRow extends StatelessWidget {
                   width: 0.8,
                 ),
               ),
-              child: Center(
-                child: Icon(icon, size: 17, color: Colors.white24),
-              ),
+              child: Center(child: Icon(icon, size: 17, color: Colors.white24)),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -287,10 +285,7 @@ class _PlaceholderExperimentRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: Colors.white24,
-                      fontSize: 12,
-                    ),
+                    style: const TextStyle(color: Colors.white24, fontSize: 12),
                   ),
                 ],
               ),

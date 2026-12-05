@@ -21,6 +21,7 @@ import '../../../domain/usecases/rain_nowcast_engine.dart';
 import 'rain_alert_config.dart';
 import 'rain_alert_notification_service.dart';
 import 'rain_alert_status.dart';
+import 'rain_live_update_state.dart';
 
 /// Task names registered with WorkManager.
 const String kRainAlertDailyGateTask = 'rainAlert.dailyGate';
@@ -35,8 +36,11 @@ class RainAlertService {
   final RainAlertStatusStore _statusStore = RainAlertStatusStore();
   final RainGateDataSource _gate = RainGateDataSource();
   final RadarPointSampler _sampler = RadarPointSampler();
-  final RainAlertNotificationService _notifier =
-      RainAlertNotificationService();
+  final RainAlertNotificationService _notifier = RainAlertNotificationService();
+  // Single entry point for the Live Update: dedupes, prefers the in-app
+  // overlay when the app is foregrounded, falls back to the system
+  // notification otherwise (LIVE_UPDATE_PLAN.md §1).
+  final RainLiveUpdateDispatcher _live = RainLiveUpdateDispatcher.instance;
 
   // Episode persistence (plan §3.4: one alert per rain episode).
   static const String _episodeArrivalKey = 'rainAlert.episodeArrival';
@@ -52,7 +56,7 @@ class RainAlertService {
     final config = await _configStore.load();
     if (!config.enabled) {
       await _cancelRadarChecks();
-      await _notifier.cancelLiveUpdate();
+      await _live.close();
       return;
     }
 
@@ -77,7 +81,7 @@ class RainAlertService {
 
     if (result.canSleepFor(config.dayGateProbability * 100)) {
       await _cancelRadarChecks();
-      await _notifier.cancelLiveUpdate();
+      await _live.close();
       await _saveStatus(
         RainAlertStatus(
           lastCheckAt: DateTime.now(),
@@ -93,9 +97,11 @@ class RainAlertService {
     }
 
     await _scheduleNextRadarCheck(config, result);
-    await _notifier.showLiveUpdate(
-      text: _liveText(result),
-      imminent: false,
+    await _live.present(
+      RainLiveUpdateState(
+        phase: RainLivePhase.watching,
+        locationName: result.municipalityName,
+      ),
     );
     await _saveStatus(
       RainAlertStatus(
@@ -110,9 +116,6 @@ class RainAlertService {
       ),
     );
   }
-
-  String _liveText(RainGateResult result) =>
-      'Vigilant pluja a ${result.municipalityName} — finestres ${_windowsLabel(result)}';
 
   String _windowsLabel(RainGateResult result) => result.riskWindows.isEmpty
       ? '(cap)'
@@ -137,15 +140,14 @@ class RainAlertService {
     // The gate result expires after 6 h: refresh it before trusting the
     // risk windows (plan §3.1 "plus on app open").
     var gate = await _loadGateSnapshot();
-    final stale = gate == null ||
-        DateTime.now().difference(gate.fetchedAt) >
-            const Duration(hours: 6);
+    final stale =
+        gate == null ||
+        DateTime.now().difference(gate.fetchedAt) > const Duration(hours: 6);
     if (stale) {
       await runDailyGate();
       final refreshed = await _loadGateSnapshot();
       if (refreshed == null ||
-          refreshed.result
-              .canSleepFor(config.dayGateProbability * 100)) {
+          refreshed.result.canSleepFor(config.dayGateProbability * 100)) {
         return; // runDailyGate already wrote status and cancelled checks.
       }
       gate = refreshed;
@@ -189,25 +191,25 @@ class RainAlertService {
         forecastProb = (gateResult.dayMaxProbPercent / 100).clamp(0.0, 1.0);
       }
 
-      final decision = RainNowcastEngine(
-        weightAdvection: config.weightAdvection,
-        weightTrend: config.weightTrend,
-        weightForecast: config.weightForecast,
-      ).evaluate(
-        NowcastInput(
-          observed: observed,
-          predicted: predicted,
-          forecastProbability: forecastProb,
-          window: Duration(minutes: config.leadTimeMinutes + 60),
-        ),
-        nowUtc: now,
-        leadTime: Duration(minutes: config.leadTimeMinutes),
-        certaintyThreshold: config.certaintyThreshold,
-        consensusMinAdvection: config.consensusMinAdvection,
-      );
+      final decision =
+          RainNowcastEngine(
+            weightAdvection: config.weightAdvection,
+            weightTrend: config.weightTrend,
+            weightForecast: config.weightForecast,
+          ).evaluate(
+            NowcastInput(
+              observed: observed,
+              predicted: predicted,
+              forecastProbability: forecastProb,
+              window: Duration(minutes: config.leadTimeMinutes + 60),
+            ),
+            nowUtc: now,
+            leadTime: Duration(minutes: config.leadTimeMinutes),
+            certaintyThreshold: config.certaintyThreshold,
+            consensusMinAdvection: config.consensusMinAdvection,
+          );
 
-      if (best == null ||
-          decision.fusedProbability > best.fusedProbability) {
+      if (best == null || decision.fusedProbability > best.fusedProbability) {
         best = decision;
         bestName = name;
         bestFrames = observed.length;
@@ -217,8 +219,7 @@ class RainAlertService {
 
     // Chain the next check at the adaptive cadence (plan §3.2).
     final cadence = cadenceFor(DateTime.now(), gate.result.riskWindows);
-    if (cadence == RadarCheckCadence.none &&
-        !(best?.rainOngoing ?? false)) {
+    if (cadence == RadarCheckCadence.none && !(best?.rainOngoing ?? false)) {
       await _cancelRadarChecks();
     } else {
       await _scheduleNextRadarCheck(config, gate.result);
@@ -229,23 +230,25 @@ class RainAlertService {
         lastCheckAt: DateTime.now(),
         nextCheckAt: cadence == RadarCheckCadence.none
             ? _nextDailyGateTime()
-            : DateTime.now()
-                .add(Duration(minutes: _effectiveCadence(config, cadence))),
+            : DateTime.now().add(
+                Duration(minutes: _effectiveCadence(config, cadence)),
+              ),
         lastFusedProbability: best?.fusedProbability,
         lastAdvectionProbability: best?.advectionProbability,
         lastFramesChecked: bestFrames,
         decisionKind: (best?.shouldAlert ?? false)
             ? RainAlertDecisionKind.alertScheduled
             : (best?.rainOngoing ?? false)
-                ? RainAlertDecisionKind.alertFired
-                : cadence == RadarCheckCadence.none
-                    ? RainAlertDecisionKind.sleeping
-                    : RainAlertDecisionKind.watching,
+            ? RainAlertDecisionKind.alertFired
+            : cadence == RadarCheckCadence.none
+            ? RainAlertDecisionKind.sleeping
+            : RainAlertDecisionKind.watching,
         decisionDetail: best?.detail,
         lastLocationName: bestName,
         nextAlertAt: (best?.shouldAlert ?? false)
-            ? best?.arrivalTimeUtc
-                ?.subtract(Duration(minutes: config.leadTimeMinutes))
+            ? best?.arrivalTimeUtc?.subtract(
+                Duration(minutes: config.leadTimeMinutes),
+              )
             : null,
       ),
     );
@@ -279,9 +282,12 @@ class RainAlertService {
           DateTime.now().toUtc().toIso8601String(),
         );
       }
-      await _notifier.showLiveUpdate(
-        text: 'Pluja en curs a $locationName',
-        imminent: true,
+      await _live.present(
+        RainLiveUpdateState(
+          phase: RainLivePhase.ongoing,
+          locationName: locationName,
+          intensityLabel: _intensityLabel(decision.intensityNow),
+        ),
       );
       return;
     }
@@ -291,22 +297,20 @@ class RainAlertService {
     if (existing != null && !decision.shouldAlert) {
       final start = DateTime.tryParse(existing);
       if (start != null &&
-          DateTime.now().toUtc().difference(start) >= const Duration(hours: 2)) {
+          DateTime.now().toUtc().difference(start) >=
+              const Duration(hours: 2)) {
         await prefs.remove(_episodeArrivalKey);
-        await _notifier.cancelLiveUpdate();
+        await _live.close();
       }
     }
 
     if (!decision.shouldAlert || decision.arrivalTimeUtc == null) return;
 
     final arrival = decision.arrivalTimeUtc!;
-    final sameEpisode = existing != null &&
+    final sameEpisode =
+        existing != null &&
         DateTime.tryParse(existing) != null &&
-        DateTime.tryParse(existing)!
-                .difference(arrival)
-                .inMinutes
-                .abs() <
-            45;
+        DateTime.tryParse(existing)!.difference(arrival).inMinutes.abs() < 45;
     if (sameEpisode) return; // suppression (plan §3.4)
 
     final alertAt = arrival.subtract(Duration(minutes: config.leadTimeMinutes));
@@ -317,8 +321,7 @@ class RainAlertService {
       endHour: config.quietEndHour,
     );
 
-    final effectiveAt =
-        quiet ? _quietEndToday(config) : alertAt;
+    final effectiveAt = quiet ? _quietEndToday(config) : alertAt;
     final intensity = _intensityLabel(
       decision.intensityNow > 0
           ? decision.intensityNow
@@ -333,10 +336,13 @@ class RainAlertService {
 
     if (scheduled) {
       await prefs.setString(_episodeArrivalKey, arrival.toIso8601String());
-      await _notifier.showLiveUpdate(
-        text:
-            'Pluja imminent a $locationName (${arrival.toLocal().toIso8601String().substring(11, 16)})',
-        imminent: true,
+      await _live.present(
+        RainLiveUpdateState(
+          phase: RainLivePhase.imminent,
+          locationName: locationName,
+          arrivalAtUtc: arrival,
+          intensityLabel: intensity,
+        ),
       );
     }
   }
@@ -429,7 +435,7 @@ class RainAlertService {
       await Workmanager().cancelByUniqueName(kRainAlertDailyGateTask);
     } catch (_) {}
     await _notifier.cancelAlert();
-    await _notifier.cancelLiveUpdate();
+    await _live.close();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_episodeArrivalKey);
     await _statusStore.clear();
@@ -459,10 +465,10 @@ class RainAlertService {
       final favorites = await AppDatabase().getAllFavorites();
       return favorites
           .take(5)
-          .map((f) => (
-                point: LatLng(f.latitude, f.longitude),
-                name: f.displayName,
-              ))
+          .map(
+            (f) =>
+                (point: LatLng(f.latitude, f.longitude), name: f.displayName),
+          )
           .toList();
     } catch (_) {
       return const [];
@@ -511,25 +517,26 @@ class RainAlertService {
         'dayMaxProbPercent': result.dayMaxProbPercent,
         'ok': result.ok,
         'windows': [
-          for (final w in result.riskWindows)
-            [w.startHour, w.endHour],
+          for (final w in result.riskWindows) [w.startHour, w.endHour],
         ],
       }),
     );
   }
 
   Future<({RainGateResult result, DateTime fetchedAt})?>
-      _loadGateSnapshot() async {
+  _loadGateSnapshot() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_gateSnapshotKey);
       if (raw == null) return null;
       final json = jsonDecode(raw) as Map<String, Object?>;
       final windows = (json['windows'] as List)
-          .map((w) => RainRiskWindow(
-                startHour: (w as List)[0] as int,
-                endHour: w[1] as int,
-              ))
+          .map(
+            (w) => RainRiskWindow(
+              startHour: (w as List)[0] as int,
+              endHour: w[1] as int,
+            ),
+          )
           .toList();
       return (
         result: RainGateResult(
@@ -547,21 +554,33 @@ class RainAlertService {
   }
 
   // ---------------------------------------------------------------------------
-  // Testing helpers (experimental page "Proves" card)
+  // Testing helpers (experimental page "Proves" card, LIVE_UPDATE_PLAN.md §4)
   // ---------------------------------------------------------------------------
 
-  /// Shows the ongoing Live Update notification with test content on the
-  /// high-importance test channel (visible immediately while the app is
-  /// open) and lets Android withdraw it after 30 s. Returns whether the
-  /// notification was accepted by the platform.
-  Future<bool> showTestLiveUpdate() {
-    return _notifier.showTestLiveUpdate(
-      text: 'Prova: vigilant pluja a Prova — propera comprovació 10 min',
-    );
+  /// Sample episode used by both test entry points.
+  RainLiveUpdateState _testState() => RainLiveUpdateState(
+    phase: RainLivePhase.imminent,
+    locationName: 'Prova',
+    arrivalAtUtc: DateTime.now().toUtc().add(const Duration(minutes: 30)),
+    intensityLabel: 'moderada',
+  );
+
+  /// Posts a sample Live Update through the production dispatcher — the same
+  /// path the engine uses. With the app foregrounded this shows the in-app
+  /// overlay, exactly what a real live update would do in this situation.
+  Future<bool> showTestLiveUpdate() async {
+    await RainLiveUpdateDispatcher.instance.present(_testState());
+    return true;
   }
 
-  /// Removes the test Live Update notification.
-  Future<void> cancelTestLiveUpdate() => _notifier.cancelLiveUpdate();
+  /// Posts the native system Live Update directly, bypassing the in-app
+  /// overlay, so the notification surface stays QA-able from the Proves card.
+  Future<bool> previewTestLiveUpdateNotification() =>
+      _notifier.showLiveUpdate(state: _testState());
+
+  /// Removes the test Live Update (overlay and notification).
+  Future<void> cancelTestLiveUpdate() =>
+      RainLiveUpdateDispatcher.instance.close();
 
   // ---------------------------------------------------------------------------
   // Status persistence

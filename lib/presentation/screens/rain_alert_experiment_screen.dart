@@ -335,7 +335,7 @@ class _RainAlertExperimentScreenState
             icon: CupertinoIcons.infinite,
             color: const Color(0xFF32ADE6),
             label: 'Live Update de prova',
-            value: 'canal visible · desapareix en 30 s',
+            value: "overlay dins l'app · notificació en segon pla",
           ),
           const SizedBox(height: 10),
           Row(
@@ -345,18 +345,10 @@ class _RainAlertExperimentScreenState
                   label: 'Obre Live Update',
                   icon: CupertinoIcons.eye_fill,
                   onTap: () async {
-                    if (!await _ensureNotificationsEnabledForTest()) return;
-                    final ok =
-                        await RainAlertService.instance.showTestLiveUpdate();
-                    _toast(
-                      ok
-                          ? 'Live Update de prova publicat — desapareix en 30 s.'
-                          : 'No s\'ha pogut publicar. Revisa el permís de '
-                                'notificacions.',
-                      variant: ok
-                          ? GlassToastVariant.info
-                          : GlassToastVariant.error,
-                    );
+                    // Same path as production: foregrounded, so this shows
+                    // the in-app overlay exactly like a real live update
+                    // (LIVE_UPDATE_PLAN.md §4).
+                    await RainAlertService.instance.showTestLiveUpdate();
                   },
                 ),
               ),
@@ -372,6 +364,23 @@ class _RainAlertExperimentScreenState
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          _glassButton(
+            label: 'Previsualitza la notificació',
+            icon: CupertinoIcons.bell_fill,
+            onTap: () async {
+              if (!await _ensureNotificationsEnabledForTest()) return;
+              final ok = await RainAlertService.instance
+                  .previewTestLiveUpdateNotification();
+              _toast(
+                ok
+                    ? 'Live Update publicat al sistema.'
+                    : "No s'ha pogut publicar. Revisa el permís de "
+                          'notificacions.',
+                variant: ok ? GlassToastVariant.info : GlassToastVariant.error,
+              );
+            },
           ),
         ],
       ),

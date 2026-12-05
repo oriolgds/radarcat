@@ -92,8 +92,8 @@ class RainAlertStatus {
       lastCheckAt: _parseDate(json['lastCheckAt']),
       nextCheckAt: _parseDate(json['nextCheckAt']),
       lastFusedProbability: (json['lastFusedProbability'] as num?)?.toDouble(),
-      lastAdvectionProbability:
-          (json['lastAdvectionProbability'] as num?)?.toDouble(),
+      lastAdvectionProbability: (json['lastAdvectionProbability'] as num?)
+          ?.toDouble(),
       lastFramesChecked: json['lastFramesChecked'] as int? ?? 0,
       decisionKind: RainAlertDecisionKind.values.firstWhere(
         (k) => k.name == json['decisionKind'],

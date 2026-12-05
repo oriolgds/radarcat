@@ -110,13 +110,12 @@ class RainNowcastEngine {
     final window = input.window;
 
     // ---- Freshness ---------------------------------------------------------
-    final dataFresh = obs.isNotEmpty &&
+    final dataFresh =
+        obs.isNotEmpty &&
         nowUtc.difference(obs.last.timestampUtc) <= freshnessLimit;
 
     // ---- Current intensity at the point ------------------------------------
-    final intensityNow = obs.isEmpty
-        ? 0.0
-        : _centerAverage(obs.last);
+    final intensityNow = obs.isEmpty ? 0.0 : _centerAverage(obs.last);
     final rainOngoing = intensityNow >= rainThresholdMmh;
 
     // ---- Radar trend: motion + projection ----------------------------------
@@ -140,26 +139,30 @@ class RainNowcastEngine {
         advArrival ??= frame.timestampUtc;
       }
     }
-    final advectionProbability =
-        predictedTotal == 0 ? 0.0 : predictedWet / predictedTotal;
+    final advectionProbability = predictedTotal == 0
+        ? 0.0
+        : predictedWet / predictedTotal;
 
     // ---- Fusion (plan §3.3) ------------------------------------------------
-    var fused = weightAdvection * advectionProbability +
+    var fused =
+        weightAdvection * advectionProbability +
         weightTrend * trendProbability +
         weightForecast * input.forecastProbability.clamp(0.0, 1.0);
     fused = fused.clamp(0.0, 1.0);
 
     // ---- Consensus (plan §3.4) ---------------------------------------------
-    final consensus = advectionProbability >= consensusMinAdvection &&
+    final consensus =
+        advectionProbability >= consensusMinAdvection &&
         (trendProbability >= 0.5 || input.forecastProbability >= 0.5);
 
     // ---- Arrival: adveccio first, radar projection as fallback -------------
     final arrivalTimeUtc = advArrival ?? trendArrival;
 
-    final withinWindow = arrivalTimeUtc != null &&
-        !arrivalTimeUtc.isAfter(nowUtc.add(window));
+    final withinWindow =
+        arrivalTimeUtc != null && !arrivalTimeUtc.isAfter(nowUtc.add(window));
 
-    final shouldAlert = dataFresh &&
+    final shouldAlert =
+        dataFresh &&
         !rainOngoing &&
         consensus &&
         withinWindow &&
@@ -238,8 +241,11 @@ class RainNowcastEngine {
     for (var k = 1; k <= math.max(1, steps); k++) {
       final t = newest.timestampUtc.add(frameInterval * k);
       if (t.isAfter(newest.timestampUtc.add(window))) break;
-      final intensity =
-          newest.neighborhoodAverage(newest.center + dy * k, newest.center + dx * k, 2);
+      final intensity = newest.neighborhoodAverage(
+        newest.center + dy * k,
+        newest.center + dx * k,
+        2,
+      );
       maxProjected = math.max(maxProjected, intensity);
       if (intensity >= rainThresholdMmh) {
         consecutiveWet++;
@@ -262,8 +268,8 @@ class RainNowcastEngine {
     final confidence = bestConsecutive >= 3
         ? 1.0
         : bestConsecutive == 2
-            ? 0.85
-            : 0.5;
+        ? 0.85
+        : 0.5;
     return _TrendResult(
       probability: intensityFactor * confidence,
       arrivalTimeUtc: arrival,
@@ -293,7 +299,10 @@ class RainNowcastEngine {
           for (var x = 6; x < newest.size - 6; x += 2) {
             final px = x + dx;
             final py = y + dy;
-            if (px < 0 || py < 0 || px >= previous.size || py >= previous.size) {
+            if (px < 0 ||
+                py < 0 ||
+                px >= previous.size ||
+                py >= previous.size) {
               continue;
             }
             final diff =
@@ -324,8 +333,5 @@ class _TrendResult {
   final double probability;
   final DateTime? arrivalTimeUtc;
 
-  const _TrendResult({
-    required this.probability,
-    required this.arrivalTimeUtc,
-  });
+  const _TrendResult({required this.probability, required this.arrivalTimeUtc});
 }

@@ -2,8 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
 // latlong2 also exports a `Path`; alias the UI one for the radar painters.
 import 'dart:ui' as ui show Path;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -22,7 +24,10 @@ import '../widgets/glass_feedback.dart';
 /// OS reduced-motion setting, and stay static under the test binding so
 /// `pumpAndSettle` remains deterministic.
 bool get _motionAllowed =>
-    !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+    !WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
         .disableAnimations &&
     !WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
@@ -35,7 +40,6 @@ class FavoritesScreen extends ConsumerStatefulWidget {
 
 class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
   final Map<int, Future<PrecipPointResult?>> _precipFutures = {};
-  final Set<int> _entranceShownIds = {};
   bool _isLocating = false;
   int _gpsPulse = 0;
 
@@ -133,8 +137,10 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
       // spoken by the success toast that follows.
       AppGlassTheme.hapticImpact();
       if (mounted) setState(() => _gpsPulse++);
-      _showToast('Afegit "${resolved.name}" als preferits',
-          variant: GlassToastVariant.success);
+      _showToast(
+        'Afegit "${resolved.name}" als preferits',
+        variant: GlassToastVariant.success,
+      );
     } catch (_) {
       _showToast(
         "Error en obtenir la ubicació actual.",
@@ -461,9 +467,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                         ),
                       );
                     },
-                    loading: () => const Center(
-                      child: _FavoritesSkeleton(),
-                    ),
+                    loading: () => const Center(child: _FavoritesSkeleton()),
                     error: (e, _) => Center(
                       child: _GlassErrorCard(
                         title: "No s'han pogut carregar els preferits",
@@ -494,142 +498,120 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
           blurSigma: 0,
           backgroundColor: const Color(0x60182436),
           borderColor: Colors.white.withValues(alpha: 0.16),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 26,
-            vertical: 32,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // Staggered entrance (60 ms steps); the crystal radar lens
               // sweeps inside its own RepaintBoundary.
-              _StaggeredEntrance(
-                index: 0,
-                stepMs: 60,
-                child: const RepaintBoundary(child: _RadarLens()),
-              ),
+              const RepaintBoundary(child: _RadarLens()),
               const SizedBox(height: 22),
-              _StaggeredEntrance(
-                index: 1,
-                stepMs: 60,
-                child: const Text(
-                  'Sense municipis favorits',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                  ),
+              const Text(
+                'Sense municipis favorits',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
                 ),
               ),
               const SizedBox(height: 8),
-              _StaggeredEntrance(
-                index: 2,
-                stepMs: 60,
-                child: const Text(
-                  'Afegeix municipis des del cercador o desa la teva posició actual per seguir la pluja en directe.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white54,
-                    fontSize: 13.5,
-                    height: 1.45,
-                  ),
+              const Text(
+                'Afegeix municipis des del cercador o desa la teva posició actual per seguir la pluja en directe.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 13.5,
+                  height: 1.45,
                 ),
               ),
               const SizedBox(height: 24),
-              _StaggeredEntrance(
-                index: 3,
-                stepMs: 60,
-                child: BouncyPressable(
-                  scaleDown: 0.94,
-                  onTap: _isLocating ? null : _addCurrentLocationAsFavorite,
-                  child: AnimatedContainer(
-                    duration: AppGlassTheme.durMicro,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
+              BouncyPressable(
+                scaleDown: 0.94,
+                onTap: _isLocating ? null : _addCurrentLocationAsFavorite,
+                child: AnimatedContainer(
+                  duration: AppGlassTheme.durMicro,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF0A84FF), Color(0xFF0060DF)],
                     ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFF0A84FF),
-                          Color(0xFF0060DF),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: _isLocating
-                          ? const []
-                          : [
-                              BoxShadow(
-                                color: const Color(0xFF007AFF)
-                                    .withValues(alpha: 0.45),
-                                blurRadius: 16,
-                                offset: const Offset(0, 4),
-                              ),
-                              BoxShadow(
-                                color: const Color(0xFF00C7FF)
-                                    .withValues(alpha: 0.18),
-                                blurRadius: 30,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                    ),
-                    child: Stack(
-                      children: [
-                        FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 180),
-                            child: _isLocating
-                                ? const LiquidProgressRing(
-                                    key: ValueKey('cta-locating'),
-                                    size: 16,
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  )
-                                : const Icon(
-                                    key: ValueKey('cta-idle'),
-                                    CupertinoIcons.location_fill,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
-                          ),
-                          const SizedBox(width: 8),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 180),
-                            child: Text(
-                              _isLocating
-                                  ? 'Obtenint ubicació...'
-                                  : 'Afegir la meva ubicació',
-                              key: ValueKey(_isLocating),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: _isLocating
+                        ? const []
+                        : [
+                            BoxShadow(
+                              color: const Color(0xFF007AFF)
+                                  .withValues(alpha: 0.45),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
+                            ),
+                            BoxShadow(
+                              color: const Color(0xFF00C7FF)
+                                  .withValues(alpha: 0.18),
+                              blurRadius: 30,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                  ),
+                  child: Stack(
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 180),
+                              child: _isLocating
+                                  ? const LiquidProgressRing(
+                                      key: ValueKey('cta-locating'),
+                                      size: 16,
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    )
+                                  : const Icon(
+                                      key: ValueKey('cta-idle'),
+                                      CupertinoIcons.location_fill,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                            ),
+                            const SizedBox(width: 8),
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 180),
+                              child: Text(
+                                _isLocating
+                                    ? 'Obtenint ubicació...'
+                                    : 'Afegir la meva ubicació',
+                                key: ValueKey(_isLocating),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
                         ),
-                        const Positioned.fill(
-                          child: IgnorePointer(
-                            child: CustomPaint(
-                              painter: SpecularBorderPainter(
-                                borderRadius: 16,
-                                borderWidth: 1,
-                                gradient: kAppleCardBorderGradient,
-                              ),
+                      ),
+                      const Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                            painter: SpecularBorderPainter(
+                              borderRadius: 16,
+                              borderWidth: 1,
+                              gradient: kAppleCardBorderGradient,
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -646,44 +628,35 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
     FavoritesController controller,
     int index,
   ) {
-    final animateEntrance = !_entranceShownIds.contains(fav.id);
-    _entranceShownIds.add(fav.id);
-
-    return _StaggeredEntrance(
-      index: index,
-      enabled: animateEntrance,
-      child: _FavoriteItemCard(
-        favorite: fav,
-        precipFuture: _getPrecipForFavorite(fav),
-        onTap: () {
-          // Navigate back to map, centering on point and opening precip sheet
-          Navigator.of(context).pop(fav);
-        },
-        onEditNote: () => _showEditNoteDialog(fav),
-        onDelete: () async {
-          // Forget the entrance so the undo restore fades back in.
-          if (mounted) setState(() => _entranceShownIds.remove(fav.id));
-          await controller.removeFavorite(fav.id);
-          if (context.mounted) {
-            GlassToast.show(
-              context,
-              message: 'Punt "${fav.name}" eliminat',
-              variant: GlassToastVariant.info,
-              icon: CupertinoIcons.trash_fill,
-              actionLabel: 'Desfés',
-              onAction: () {
-                controller.addFavorite(
-                  name: fav.name,
-                  displayName: fav.displayName,
-                  latitude: fav.latitude,
-                  longitude: fav.longitude,
-                  note: fav.note,
-                );
-              },
-            );
-          }
-        },
-      ),
+    return _FavoriteItemCard(
+      favorite: fav,
+      precipFuture: _getPrecipForFavorite(fav),
+      onTap: () {
+        // Navigate back to map, centering on point and opening precip sheet
+        Navigator.of(context).pop(fav);
+      },
+      onEditNote: () => _showEditNoteDialog(fav),
+      onDelete: () async {
+        await controller.removeFavorite(fav.id);
+        if (context.mounted) {
+          GlassToast.show(
+            context,
+            message: 'Punt "${fav.name}" eliminat',
+            variant: GlassToastVariant.info,
+            icon: CupertinoIcons.trash_fill,
+            actionLabel: 'Desfés',
+            onAction: () {
+              controller.addFavorite(
+                name: fav.name,
+                displayName: fav.displayName,
+                latitude: fav.latitude,
+                longitude: fav.longitude,
+                note: fav.note,
+              );
+            },
+          );
+        }
+      },
     );
   }
 }
@@ -770,8 +743,7 @@ class _EditNoteDialogState extends State<_EditNoteDialog> {
                         color: const Color(0xFF007AFF).withValues(alpha: 0.25),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: const Color(0xFF60A5FA)
-                              .withValues(alpha: 0.5),
+                          color: const Color(0xFF60A5FA).withValues(alpha: 0.5),
                           width: 0.8,
                         ),
                       ),
@@ -830,10 +802,7 @@ class _EditNoteDialogState extends State<_EditNoteDialog> {
                     controller: _textCtrl,
                     focusNode: _focusNode,
                     autofocus: true,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14.5,
-                    ),
+                    style: const TextStyle(color: Colors.white, fontSize: 14.5),
                     maxLines: 3,
                     cursorColor: const Color(0xFF007AFF),
                     decoration: const InputDecoration(
@@ -1178,8 +1147,7 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
             },
             onPointerMove: (event) {
               _dragDx += event.delta.dx;
-              final fraction =
-                  (_dragDx.abs() / revealWidth).clamp(0.0, 1.0);
+              final fraction = (_dragDx.abs() / revealWidth).clamp(0.0, 1.0);
               if ((fraction - _swipeProgress.value).abs() > 0.01) {
                 _swipeProgress.value = fraction;
               }
@@ -1259,8 +1227,7 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
                               // Name, details and note pill
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       fav.name,
@@ -1292,8 +1259,9 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
                                         ),
                                         backgroundColor: Colors.white
                                             .withValues(alpha: 0.08),
-                                        borderColor: Colors.white
-                                            .withValues(alpha: 0.14),
+                                        borderColor: Colors.white.withValues(
+                                          alpha: 0.14,
+                                        ),
                                         borderRadius: 8,
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -1310,12 +1278,10 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
                                                 style: const TextStyle(
                                                   color: Colors.white70,
                                                   fontSize: 11.5,
-                                                  fontStyle:
-                                                      FontStyle.italic,
+                                                  fontStyle: FontStyle.italic,
                                                 ),
                                                 maxLines: 1,
-                                                overflow:
-                                                    TextOverflow.ellipsis,
+                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
                                             const SizedBox(width: 5),
@@ -1346,11 +1312,9 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
                                 height: 28,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: Colors.white
-                                      .withValues(alpha: 0.06),
+                                  color: Colors.white.withValues(alpha: 0.06),
                                   border: Border.all(
-                                    color: Colors.white
-                                        .withValues(alpha: 0.10),
+                                    color: Colors.white.withValues(alpha: 0.10),
                                     width: 0.8,
                                   ),
                                 ),
@@ -1399,10 +1363,12 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
                                   horizontal: 8,
                                   vertical: 3,
                                 ),
-                                backgroundColor: Colors.white
-                                    .withValues(alpha: 0.05),
-                                borderColor: Colors.white
-                                    .withValues(alpha: 0.09),
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.05,
+                                ),
+                                borderColor: Colors.white.withValues(
+                                  alpha: 0.09,
+                                ),
                                 borderRadius: 8,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -1442,9 +1408,8 @@ class _FavoriteItemCardState extends State<_FavoriteItemCard> {
                           curve: Curves.easeOut,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(20),
-                            color: const Color(0xFFFF3B30).withValues(
-                              alpha: _deleteFlash ? 0.30 : 0.0,
-                            ),
+                            color: const Color(0xFFFF3B30)
+                                .withValues(alpha: _deleteFlash ? 0.30 : 0.0),
                           ),
                         ),
                       ),
@@ -1518,10 +1483,7 @@ class _PrecipStatusPillState extends State<_PrecipStatusPill> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return CupertinoCrystalPill(
             key: const ValueKey('precip-loading'),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 3,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             backgroundColor: Colors.white.withValues(alpha: 0.06),
             borderColor: Colors.white.withValues(alpha: 0.1),
             borderRadius: 8,
@@ -1536,10 +1498,7 @@ class _PrecipStatusPillState extends State<_PrecipStatusPill> {
                 SizedBox(width: 6),
                 Text(
                   'Comprovant...',
-                  style: TextStyle(
-                    color: Colors.white38,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: Colors.white38, fontSize: 11),
                 ),
               ],
             ),
@@ -1550,19 +1509,13 @@ class _PrecipStatusPillState extends State<_PrecipStatusPill> {
         if (result == null) {
           return CupertinoCrystalPill(
             key: const ValueKey('precip-nodata'),
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8,
-              vertical: 3,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             backgroundColor: Colors.white.withValues(alpha: 0.06),
             borderColor: Colors.white.withValues(alpha: 0.1),
             borderRadius: 8,
             child: const Text(
               'Sense dades',
-              style: TextStyle(
-                color: Colors.white38,
-                fontSize: 11,
-              ),
+              style: TextStyle(color: Colors.white38, fontSize: 11),
             ),
           );
         }
@@ -1658,10 +1611,7 @@ class _PrecipStatusPillState extends State<_PrecipStatusPill> {
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [
-                            border,
-                            border.withValues(alpha: 0.05),
-                          ],
+                          colors: [border, border.withValues(alpha: 0.05)],
                         ),
                       ),
                     ),
@@ -1687,73 +1637,6 @@ class _PrecipStatusPillState extends State<_PrecipStatusPill> {
 /// Staggered fade + slide entrance for list/section items. Fires once,
 /// delayed by `index * stepMs` capped at `capMs`; instant under reduced
 /// motion (or the test binding).
-class _StaggeredEntrance extends StatefulWidget {
-  final int index;
-  final int stepMs;
-  final bool enabled;
-  final Widget child;
-
-  const _StaggeredEntrance({
-    required this.index,
-    required this.child,
-    this.stepMs = 40,
-    this.enabled = true,
-  });
-
-  @override
-  State<_StaggeredEntrance> createState() => _StaggeredEntranceState();
-}
-
-class _StaggeredEntranceState extends State<_StaggeredEntrance>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    );
-    if (!widget.enabled || !_motionAllowed) {
-      _controller.value = 1.0;
-      return;
-    }
-    final delay = Duration(
-      milliseconds: min(widget.index * widget.stepMs, 240),
-    );
-    if (delay == Duration.zero) {
-      _controller.forward();
-    } else {
-      Future<void>.delayed(delay, () {
-        if (mounted) _controller.forward();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.045),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(parent: _controller, curve: AppGlassTheme.spring),
-        ),
-        child: widget.child,
-      ),
-    );
-  }
-}
-
 /// Loading state: three crystal card placeholders with a 1,200 ms breathing
 /// tint instead of a bare Material spinner (plan 4.8 + V7).
 class _FavoritesSkeleton extends StatefulWidget {
@@ -1793,8 +1676,9 @@ class _FavoritesSkeletonState extends State<_FavoritesSkeleton>
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration:
-          _motionAllowed ? const Duration(milliseconds: 300) : Duration.zero,
+      duration: _motionAllowed
+          ? const Duration(milliseconds: 300)
+          : Duration.zero,
       curve: Curves.easeOut,
       builder: (context, t, child) => Opacity(opacity: t, child: child),
       child: ConstrainedBox(
@@ -1830,11 +1714,11 @@ class _SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardTint =
-        const Color(0xFF182436).withValues(alpha: 0.16 + 0.10 * breathe);
+    final cardTint = const Color(0xFF182436)
+        .withValues(alpha: 0.16 + 0.10 * breathe);
     final barTint = Colors.white.withValues(alpha: 0.06 + 0.05 * breathe);
-    final gemTint =
-        const Color(0xFF007AFF).withValues(alpha: 0.14 + 0.08 * breathe);
+    final gemTint = const Color(0xFF007AFF)
+        .withValues(alpha: 0.14 + 0.08 * breathe);
 
     return Container(
       height: 128,
@@ -1983,8 +1867,9 @@ class _GlassErrorCardState extends State<_GlassErrorCard>
                 animation: _shake,
                 builder: (context, child) {
                   final t = _shake.value;
-                  final dx =
-                      _motionAllowed ? 6 * sin(3 * 2 * pi * t) * (1 - t) : 0.0;
+                  final dx = _motionAllowed
+                      ? 6 * sin(3 * 2 * pi * t) * (1 - t)
+                      : 0.0;
                   return Transform.translate(
                     offset: Offset(dx, 0),
                     child: child,
@@ -2014,10 +1899,7 @@ class _GlassErrorCardState extends State<_GlassErrorCard>
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white38,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: Colors.white38, fontSize: 12),
               ),
             ],
             const SizedBox(height: 16),
@@ -2181,11 +2063,7 @@ class _ScopeBackdropPainter extends CustomPainter {
     }
     for (var i = 0; i < 8; i++) {
       final a = i * pi / 4;
-      canvas.drawLine(
-        center,
-        center + Offset(cos(a), sin(a)) * maxR,
-        spoke,
-      );
+      canvas.drawLine(center, center + Offset(cos(a), sin(a)) * maxR, spoke);
     }
 
     final topo = Paint()
@@ -2211,7 +2089,8 @@ class _ScopeBackdropPainter extends CustomPainter {
     const steps = 56;
     for (var i = 0; i <= steps; i++) {
       final a = i / steps * 2 * pi;
-      final rr = r *
+      final rr =
+          r *
           (1 +
               wobble * sin(3 * a + phase) +
               wobble * 0.6 * sin(5 * a - phase * 1.3));
@@ -2445,8 +2324,8 @@ class _RadarLensPainter extends CustomPainter {
         pos,
         2.4,
         Paint()
-          ..color =
-              const Color(0xFF90CAF9).withValues(alpha: 0.25 + 0.55 * glow),
+          ..color = const Color(0xFF90CAF9)
+              .withValues(alpha: 0.25 + 0.55 * glow),
       );
       if (glow > 0.03) {
         canvas.drawCircle(
@@ -2469,8 +2348,8 @@ class _RadarLensPainter extends CustomPainter {
       starPos,
       starR + 7,
       Paint()
-        ..color =
-            const Color(0xFFF5A623).withValues(alpha: 0.08 + 0.22 * starGlow),
+        ..color = const Color(0xFFF5A623)
+            .withValues(alpha: 0.08 + 0.22 * starGlow),
     );
     canvas.drawPath(
       _sparkle(starPos, starR),
@@ -2628,19 +2507,15 @@ class _PrecipSparklinePainter extends CustomPainter {
 
     const gap = 2.0;
     final barW = (size.width - (n - 1) * gap) / n;
-    final stub = Paint()
-      ..color = Colors.white.withValues(alpha: 0.07);
+    final stub = Paint()..color = Colors.white.withValues(alpha: 0.07);
 
     for (var i = 0; i < n; i++) {
       final x = i * (barW + gap);
       final mm = i < deltas.length ? deltas[i] : 0.0;
       final rel = (mm / maxMm).clamp(0.0, 1.0);
-      final h = mm <= 0.05
-          ? 2.0
-          : 2.0 + (size.height - 4.0) * sqrt(rel);
+      final h = mm <= 0.05 ? 2.0 : 2.0 + (size.height - 4.0) * sqrt(rel);
       final rainPaint = Paint()
-        ..color = const Color(0xFF60A5FA)
-            .withValues(alpha: 0.40 + 0.45 * rel);
+        ..color = const Color(0xFF60A5FA).withValues(alpha: 0.40 + 0.45 * rel);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(x, size.height - h, barW, h),

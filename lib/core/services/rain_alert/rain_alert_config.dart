@@ -205,9 +205,7 @@ class RainAlertConfigStore {
     final raw = prefs.getString(_key);
     if (raw == null) return const RainAlertConfig();
     try {
-      return RainAlertConfig.fromJson(
-        jsonDecode(raw) as Map<String, Object?>,
-      );
+      return RainAlertConfig.fromJson(jsonDecode(raw) as Map<String, Object?>);
     } catch (_) {
       return const RainAlertConfig();
     }

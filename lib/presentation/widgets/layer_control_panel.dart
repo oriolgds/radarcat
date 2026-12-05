@@ -109,7 +109,7 @@ class LayerControlPanel extends StatelessWidget {
                       size: 32,
                       settings: AppGlassTheme.crystalControlInline(),
                       quality: AppGlassTheme.platformDefaultQuality,
-                      useOwnLayer: false,
+                      useOwnLayer: true,
                       semanticLabel: 'Tancar',
                     ),
                   ],

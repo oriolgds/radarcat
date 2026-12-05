@@ -16,8 +16,8 @@ class RainGateDataSource {
   static const double riskHourMm = 0.2;
 
   RainGateDataSource({MeteocatForecastRemoteDataSource? forecastDataSource})
-      : _forecastDataSource =
-            forecastDataSource ?? MeteocatForecastRemoteDataSource();
+    : _forecastDataSource =
+          forecastDataSource ?? MeteocatForecastRemoteDataSource();
 
   /// Evaluates the gate for the municipality nearest to [point] over
   /// [horizonDays] days (1 = today only).
@@ -25,8 +25,10 @@ class RainGateDataSource {
     LatLng point, {
     int horizonDays = 1,
   }) async {
-    final municipality =
-        MeteocatMunicipalitiesStaticData.findNearest(point.latitude, point.longitude);
+    final municipality = MeteocatMunicipalitiesStaticData.findNearest(
+      point.latitude,
+      point.longitude,
+    );
     try {
       final forecast = await _forecastDataSource.fetchMunicipalForecast(
         municipality.code,
@@ -74,12 +76,7 @@ class RainGateDataSource {
       if (wet && runStart < 0) {
         runStart = h;
       } else if (!wet && runStart >= 0) {
-        windows.add(
-          RainRiskWindow(
-            startHour: runStart % 24,
-            endHour: h % 24,
-          ),
-        );
+        windows.add(RainRiskWindow(startHour: runStart % 24, endHour: h % 24));
         runStart = -1;
       }
     }

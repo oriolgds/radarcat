@@ -211,7 +211,8 @@ class _RadarChronoTrackPainter extends CustomPainter {
     // rubber-bands (alpha 0.5) when scrubbed past the track ends.
     if (currentIndex >= 0 && currentIndex < n) {
       final animatedX =
-          horizontalPadding + animatedIndex.clamp(0.0, (n - 1).toDouble()) * spacing;
+          horizontalPadding +
+          animatedIndex.clamp(0.0, (n - 1).toDouble()) * spacing;
       final playheadX = (animatedX + playheadOvershoot).clamp(
         horizontalPadding - 24.0,
         size.width - horizontalPadding + 24.0,
@@ -232,7 +233,10 @@ class _RadarChronoTrackPainter extends CustomPainter {
       // Ambient glow shadow
       final glowPaint = Paint()
         ..color = lensColor.withValues(alpha: 0.80 * bandAlpha)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, isPlayheadGrabbed ? 11.0 : 7.0);
+        ..maskFilter = MaskFilter.blur(
+          BlurStyle.normal,
+          isPlayheadGrabbed ? 11.0 : 7.0,
+        );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           lensRect.inflate(1.5),
@@ -242,7 +246,8 @@ class _RadarChronoTrackPainter extends CustomPainter {
       );
 
       // Pure white lens body
-      final bodyPaint = Paint()..color = Colors.white.withValues(alpha: bandAlpha);
+      final bodyPaint = Paint()
+        ..color = Colors.white.withValues(alpha: bandAlpha);
       canvas.drawRRect(
         RRect.fromRectAndRadius(lensRect, const Radius.circular(3.0)),
         bodyPaint,
@@ -307,14 +312,19 @@ class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber>
   @override
   void initState() {
     super.initState();
-    final reduced =
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-            .disableAnimations;
+    final reduced = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     _lensLerp = AnimationController(
       vsync: this,
       duration: reduced ? Duration.zero : const Duration(milliseconds: 140),
     );
-    _lensCurved = CurvedAnimation(parent: _lensLerp, curve: AppGlassTheme.spring);
+    _lensCurved = CurvedAnimation(
+      parent: _lensLerp,
+      curve: AppGlassTheme.spring,
+    );
   }
 
   @override
@@ -436,13 +446,13 @@ class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber>
       onIncrease: frames.isEmpty
           ? null
           : () => ref
-              .read(timelineProvider.notifier)
-              .setIndex((currentIndex + 1).clamp(0, frames.length - 1)),
+                .read(timelineProvider.notifier)
+                .setIndex((currentIndex + 1).clamp(0, frames.length - 1)),
       onDecrease: frames.isEmpty
           ? null
           : () => ref
-              .read(timelineProvider.notifier)
-              .setIndex((currentIndex - 1).clamp(0, frames.length - 1)),
+                .read(timelineProvider.notifier)
+                .setIndex((currentIndex - 1).clamp(0, frames.length - 1)),
       child: AnimatedBuilder(
         animation: _lensCurved,
         builder: (context, _) {
@@ -690,18 +700,14 @@ class TimelinePlayerControls extends ConsumerWidget {
                       duration: const Duration(milliseconds: 180),
                       transitionBuilder: (child, animation) {
                         final slide = Tween<Offset>(
-                          begin:
-                              animation.status == AnimationStatus.reverse
+                          begin: animation.status == AnimationStatus.reverse
                               ? const Offset(0, -0.25)
                               : const Offset(0, 0.25),
                           end: Offset.zero,
                         ).animate(animation);
                         return FadeTransition(
                           opacity: animation,
-                          child: SlideTransition(
-                            position: slide,
-                            child: child,
-                          ),
+                          child: SlideTransition(position: slide, child: child),
                         );
                       },
                       child: Semantics(
@@ -742,7 +748,9 @@ class TimelinePlayerControls extends ConsumerWidget {
                             ? 'waiting'
                             : (isAtNow
                                   ? 'live'
-                                  : (isPrediction ? 'prediction' : 'observation')),
+                                  : (isPrediction
+                                        ? 'prediction'
+                                        : 'observation')),
                       ),
                       child: contextChild,
                     ),
@@ -783,9 +791,8 @@ class TimelinePlayerControls extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(14),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF007AFF).withValues(
-                                      alpha: 0.35,
-                                    ),
+                                    color: const Color(0xFF007AFF)
+                                        .withValues(alpha: 0.35),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -900,12 +907,15 @@ class _PlayGem extends StatefulWidget {
   State<_PlayGem> createState() => _PlayGemState();
 }
 
-class _PlayGemState extends State<_PlayGem> with SingleTickerProviderStateMixin {
+class _PlayGemState extends State<_PlayGem>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _breathe;
 
-  bool get _reducedMotion =>
-      WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-          .disableAnimations;
+  bool get _reducedMotion => WidgetsBinding
+      .instance
+      .platformDispatcher
+      .accessibilityFeatures
+      .disableAnimations;
 
   @override
   void initState() {
@@ -968,6 +978,7 @@ class _PlayGemState extends State<_PlayGem> with SingleTickerProviderStateMixin 
           quality: AppGlassTheme.platformDefaultQuality,
           platformViewBackdrop: true,
           allowElevation: true,
+          useOwnLayer: true,
           child: Center(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
@@ -1004,8 +1015,7 @@ class _PlayGemState extends State<_PlayGem> with SingleTickerProviderStateMixin 
           builder: (context, child) {
             // 0..1 breathing amplitude; frozen at rest when paused or when
             // the platform disables animations.
-            final breathe =
-                (widget.isPlaying && !_reducedMotion)
+            final breathe = (widget.isPlaying && !_reducedMotion)
                 ? math.sin(_breathe.value * math.pi)
                 : 0.0;
             return DecoratedBox(
@@ -1013,9 +1023,8 @@ class _PlayGemState extends State<_PlayGem> with SingleTickerProviderStateMixin 
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0x732997FF).withValues(
-                      alpha: 0.20 + 0.25 * breathe,
-                    ),
+                    color: const Color(0x732997FF)
+                        .withValues(alpha: 0.20 + 0.25 * breathe),
                     blurRadius: 12 + 8 * breathe,
                     spreadRadius: 1 + 1.5 * breathe,
                   ),
@@ -1153,7 +1162,7 @@ class _RadarPredictionSwitcherState
 
     Navigator.of(context)
         .push(
-          LiquidPageRoute(
+          LiquidSwapPageRoute(
             builder: (_) => MunicipalForecastScreen(
               lat: targetLat,
               lon: targetLon,
@@ -1508,9 +1517,11 @@ class _PulsingLiveDotState extends State<_PulsingLiveDot>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
-    final reduced =
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-            .disableAnimations;
+    final reduced = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     if (widget.animate && !reduced) {
       _anim.repeat(reverse: true);
     } else {
@@ -1578,9 +1589,11 @@ class _ErrorShakeCardState extends State<_ErrorShakeCard>
       duration: const Duration(milliseconds: 320),
     );
     AppGlassTheme.hapticError();
-    final reduced =
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-            .disableAnimations;
+    final reduced = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
     if (reduced) {
       _shake.value = 1.0;
     } else {
@@ -1642,9 +1655,8 @@ class _ErrorShakeCardState extends State<_ErrorShakeCard>
                     vertical: 4,
                   ),
                   borderRadius: 9,
-                  backgroundColor: const Color(0xFFFF453A).withValues(
-                    alpha: 0.16,
-                  ),
+                  backgroundColor: const Color(0xFFFF453A)
+                      .withValues(alpha: 0.16),
                   borderColor: const Color(0xFFFF453A).withValues(alpha: 0.45),
                   onTap: widget.onRetry,
                   child: const Text(
@@ -1920,15 +1932,15 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
     final dy = details.globalPosition.dy - _dragStartY; // + = downward
     _dragNetDelta += details.delta.dy;
 
-    if (_dragStartValue <= 0.20 &&
-        dy > 0 &&
-        _expandController.value <= 0.001) {
+    if (_dragStartValue <= 0.20 && dy > 0 && _expandController.value <= 0.001) {
       // 1:1 dismiss tracking: the collapsed preview shrinks under the
       // finger (the entrance controller drives the same envelope the
       // dismissal animation uses).
       final travel = _modalTargetHeight > 0 ? _modalTargetHeight : 1.0;
-      _entranceController.value =
-          (_dragStartEntrance - dy / travel).clamp(0.0, 1.0);
+      _entranceController.value = (_dragStartEntrance - dy / travel).clamp(
+        0.0,
+        1.0,
+      );
     } else if (dy < 0) {
       // Trigger-driven expansion: an upward swipe plays the full spring
       // expansion instead of tracking the finger 1:1 — a short or interrupted
@@ -1942,8 +1954,10 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
       return;
     } else {
       // 1:1 collapse tracking: the envelope follows the finger downward.
-      _expandController.value =
-          (_dragStartValue - dy / travelDistance).clamp(0.0, 1.0);
+      _expandController.value = (_dragStartValue - dy / travelDistance).clamp(
+        0.0,
+        1.0,
+      );
     }
 
     // Detent haptic: one selectionClick when the drag crosses the 50%
@@ -2627,8 +2641,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                             notification
                                                                     .overscroll <
                                                                 -45) {
-                                                          HapticFeedback
-                                                              .lightImpact();
+                                                          HapticFeedback.lightImpact();
                                                           _animateToCollapsed();
                                                         } else if (notification
                                                                 is ScrollUpdateNotification &&
@@ -2636,8 +2649,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                                     .metrics
                                                                     .pixels <
                                                                 -70) {
-                                                          HapticFeedback
-                                                              .lightImpact();
+                                                          HapticFeedback.lightImpact();
                                                           _animateToCollapsed();
                                                         }
                                                         return false;
