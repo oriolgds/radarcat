@@ -49,7 +49,13 @@ class LayerControlPanel extends StatelessWidget {
       hideBottomBorder: !isDocked,
       constraints: BoxConstraints(maxHeight: maxHeight),
       padding: EdgeInsets.zero,
-      enableBlur: false,
+      // Liquid crystal blur via liquid_glass_widgets (AGENTS.md §4):
+      // - GPU-isolated layer (useOwnLayer: true in AdaptiveGlass)
+      // - Standard quality for 60/120 FPS on mobile
+      // - platformViewBackdrop for correct map sampling
+      enableBlur: true,
+      platformViewBackdrop: true,
+      quality: GlassQuality.standard,
       child: Column(
         mainAxisSize: (isDocked || scrollController != null)
             ? MainAxisSize.max
