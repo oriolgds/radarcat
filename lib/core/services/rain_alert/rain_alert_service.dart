@@ -4,6 +4,7 @@
 /// page ("run now" / status refresh).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -430,6 +431,7 @@ class RainAlertService {
 
   /// Cancels everything (user turned the experiment off).
   Future<void> cancelAll() async {
+    _cancelDemoTimers();
     await _cancelRadarChecks();
     try {
       await Workmanager().cancelByUniqueName(kRainAlertDailyGateTask);
@@ -557,30 +559,65 @@ class RainAlertService {
   // Testing helpers (experimental page "Proves" card, LIVE_UPDATE_PLAN.md §4)
   // ---------------------------------------------------------------------------
 
-  /// Sample episode used by both test entry points.
-  RainLiveUpdateState _testState() => RainLiveUpdateState(
-    phase: RainLivePhase.imminent,
-    locationName: 'Prova',
-    arrivalAtUtc: DateTime.now().toUtc().add(const Duration(minutes: 30)),
-    intensityLabel: 'moderada',
-  );
+  // Compressed demo episode (see [showTestLiveUpdate]): a full lifecycle —
+  // watching → imminent with a live countdown → rain ongoing → withdrawn —
+  // so the Proves card shows how a real live update behaves, not a static
+  // frame. Each phase is shorter than the overlay's 8 s auto-dismiss.
+  Timer? _demoImminent;
+  Timer? _demoOngoing;
+  Timer? _demoClose;
 
-  /// Posts a sample Live Update through the production dispatcher — the same
-  /// path the engine uses. With the app foregrounded this shows the in-app
-  /// overlay, exactly what a real live update would do in this situation.
+  void _cancelDemoTimers() {
+    _demoImminent?.cancel();
+    _demoOngoing?.cancel();
+    _demoClose?.cancel();
+    _demoImminent = _demoOngoing = _demoClose = null;
+  }
+
+  /// Runs the compressed demo episode through the production dispatcher —
+  /// the same path the engine uses (LIVE_UPDATE_PLAN.md §4). It plays on the
+  /// Android Live Update notification: watching → imminent → ongoing →
+  /// withdrawn.
   Future<bool> showTestLiveUpdate() async {
-    await RainLiveUpdateDispatcher.instance.present(_testState());
+    _cancelDemoTimers();
+    final live = RainLiveUpdateDispatcher.instance;
+    await live.present(
+      const RainLiveUpdateState(
+        phase: RainLivePhase.watching,
+        locationName: 'Prova',
+      ),
+    );
+    _demoImminent = Timer(const Duration(milliseconds: 2500), () {
+      live.present(
+        RainLiveUpdateState(
+          phase: RainLivePhase.imminent,
+          locationName: 'Prova',
+          arrivalAtUtc: DateTime.now().toUtc().add(const Duration(seconds: 6)),
+          intensityLabel: 'moderada',
+        ),
+      );
+      _demoOngoing = Timer(const Duration(seconds: 6), () {
+        live.present(
+          const RainLiveUpdateState(
+            phase: RainLivePhase.ongoing,
+            locationName: 'Prova',
+            intensityLabel: 'moderada',
+          ),
+        );
+        _demoClose = Timer(const Duration(seconds: 4), () {
+          live.close();
+        });
+      });
+    });
     return true;
   }
 
-  /// Posts the native system Live Update directly, bypassing the in-app
-  /// overlay, so the notification surface stays QA-able from the Proves card.
-  Future<bool> previewTestLiveUpdateNotification() =>
-      _notifier.showLiveUpdate(state: _testState());
-
-  /// Removes the test Live Update (overlay and notification).
-  Future<void> cancelTestLiveUpdate() =>
-      RainLiveUpdateDispatcher.instance.close();
+  /// Removes the test Live Update and stops the demo episode if it is
+  /// mid-flight.
+  Future<void> cancelTestLiveUpdate() {
+    _cancelDemoTimers();
+    return RainLiveUpdateDispatcher.instance.close();
+  }
 
   // ---------------------------------------------------------------------------
   // Status persistence

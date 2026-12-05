@@ -1616,28 +1616,6 @@ class LiquidPageRoute<T> extends MaterialPageRoute<T> {
   Duration get reverseTransitionDuration => const Duration(milliseconds: 440);
 }
 
-/// Page route whose transition is a plain swap: the destination page covers
-/// the frozen previous screen on the very first frame — no slide, no fade at
-/// the route level — and choreographs its own entrance from the route
-/// [ModalRoute.animation].
-///
-/// Built for screens with pinned chrome that must never move with the
-/// navigation (e.g. the forecast screen's top pill control and its container,
-/// which stay fixed in place while the radar swaps to the forecast behind
-/// them): the page keeps the chrome static and fades only its content in
-/// from the route animation, then fades the whole page back out on pop.
-class LiquidSwapPageRoute<T> extends PageRouteBuilder<T> {
-  LiquidSwapPageRoute({required WidgetBuilder builder, super.settings})
-    : super(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            builder(context),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-            child,
-        transitionDuration: const Duration(milliseconds: 440),
-        reverseTransitionDuration: const Duration(milliseconds: 440),
-      );
-}
-
 /// [PageTransitionsBuilder] that applies the LiquidPageRoute incoming
 /// slide+scale and outgoing parallax choreography to every MaterialPageRoute
 /// via ThemeData.pageTransitionsTheme.

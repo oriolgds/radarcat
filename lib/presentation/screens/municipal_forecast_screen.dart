@@ -19,7 +19,6 @@ import '../providers/favorites_providers.dart';
 import '../providers/forecast_providers.dart';
 import '../providers/location_providers.dart';
 import '../widgets/apple_weather_components.dart';
-import '../widgets/timeline_slider.dart';
 import '../widgets/cupertino_glass.dart';
 import '../widgets/glass_feedback.dart';
 import '../widgets/meteocon_loader.dart';
@@ -80,10 +79,6 @@ class _MunicipalForecastScreenState
   String? _tappedKeyCity;
   final MapController _miniMapController = MapController();
 
-  /// Route entrance animation (eased) driving the content fade-in of the
-  /// swap transition. Null when the screen is not under a Navigator route.
-  CurvedAnimation? _routeEntrance;
-
   @override
   void initState() {
     super.initState();
@@ -106,32 +101,9 @@ class _MunicipalForecastScreenState
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final entrance = ModalRoute.of(context)?.animation;
-    if (entrance == null) {
-      _routeEntrance?.dispose();
-      _routeEntrance = null;
-    } else if (_routeEntrance?.parent != entrance) {
-      _routeEntrance?.dispose();
-      _routeEntrance = CurvedAnimation(parent: entrance, curve: Curves.easeOut);
-    }
-  }
-
-  @override
   void dispose() {
-    _routeEntrance?.dispose();
     _miniMapController.dispose();
     super.dispose();
-  }
-
-  /// Fades [child] with the route's entrance animation. The pinned top
-  /// navigation bar (pill control + container) is deliberately NOT wrapped:
-  /// it stays fixed in place while the rest of the screen swaps in.
-  Widget _fadeWithRouteEntrance(Widget child) {
-    final curve = _routeEntrance;
-    if (curve == null || !_motionAllowed) return child;
-    return FadeTransition(opacity: curve, child: child);
   }
 
   Future<void> _detectCurrentLocation() async {
@@ -273,7 +245,7 @@ class _MunicipalForecastScreenState
       return n == tgt || f.displayName.toLowerCase().contains(tgt);
     });
 
-    final page = GestureDetector(
+    return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       behavior: HitTestBehavior.translucent,
       child: Scaffold(
@@ -295,46 +267,41 @@ class _MunicipalForecastScreenState
                 bottom: false,
                 child: Column(
                   children: [
-                    // Top Apple Liquid Navigation Bar — pinned chrome: never
-                    // wrapped in the route entrance fade, so the pill control
-                    // and its container stay fixed in place while the screen
-                    // swaps in behind them.
+                    // Top Apple Liquid Navigation Bar
                     _buildTopNavigationBar(isFavorited),
 
-                    // Forecast View Content — fades in with the route entrance.
+                    // Forecast View Content
                     Expanded(
-                      child: _fadeWithRouteEntrance(
-                        AnimatedSwitcher(
-                          duration: _motionAllowed
-                              ? const Duration(milliseconds: 320)
-                              : Duration.zero,
-                          switchInCurve: AppGlassTheme.spring,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) {
-                            // Directional slide synced to the pill travel: the
-                            // incoming tab slides in from the travel side while
-                            // the outgoing one fades out the opposite way.
-                            final incoming =
-                                child.key == ValueKey<int>(_selectedTab);
-                            return FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: incoming
-                                      ? Offset(_tabSwitchDirection * 0.05, 0)
-                                      : Offset(-_tabSwitchDirection * 0.02, 0),
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: KeyedSubtree(
-                            key: ValueKey<int>(_selectedTab),
-                            child: _selectedTab == 0
-                                ? _buildMunicipalTab()
-                                : _buildCatalunyaGeneralTab(),
-                          ),
+                      child: AnimatedSwitcher(
+                        duration: _motionAllowed
+                            ? const Duration(milliseconds: 320)
+                            : Duration.zero,
+                        switchInCurve: AppGlassTheme.spring,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, animation) {
+                          // Directional slide synced to the pill travel: the
+                          // incoming tab slides in from the travel side while
+                          // the outgoing one fades out the opposite way.
+                          final incoming =
+                              child.key == ValueKey<int>(_selectedTab);
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: incoming
+                                    ? Offset(_tabSwitchDirection * 0.05, 0)
+                                    : Offset(-_tabSwitchDirection * 0.02, 0),
+                                end: Offset.zero,
+                              ).animate(animation),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: KeyedSubtree(
+                          key: ValueKey<int>(_selectedTab),
+                          child: _selectedTab == 0
+                              ? _buildMunicipalTab()
+                              : _buildCatalunyaGeneralTab(),
                         ),
                       ),
                     ),
@@ -343,39 +310,15 @@ class _MunicipalForecastScreenState
               ),
 
               // ── Floating Bottom Mode Switcher Capsule ───────────────────────
-              Positioned(
-                bottom: MediaQuery.of(context).padding.bottom + 14,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: _fadeWithRouteEntrance(
-                    RadarPredictionSwitcher(
-                      isPredictionActive: true,
-                      onTapRadar: () => Navigator.of(context).maybePop(),
-                      onTapPrediction: () =>
-                          _switchTab(_selectedTab == 0 ? 1 : 0),
-                    ),
-                  ),
-                ),
-              ),
+              // Not embedded here: the Radar | Predicció capsule is a single
+              // shared widget hosted above the Navigator
+              // (RadarPredictionCapsuleHost) so it stays fixed in place across
+              // the radar ↔ prediction page transitions; only its internal
+              // indicator pill animates.
             ],
           ),
         ),
       ),
-    );
-
-    // Swap entrance (LiquidSwapPageRoute applies no route-level transform):
-    // the pinned pill bar covers the previous screen in place from the first
-    // frame while only the content fades in above. On pop the whole page
-    // fades out as one, revealing the frozen previous screen beneath.
-    final entrance = ModalRoute.of(context)?.animation;
-    if (entrance == null || !_motionAllowed) return page;
-    return AnimatedBuilder(
-      animation: entrance,
-      child: page,
-      builder: (context, child) => entrance.status == AnimationStatus.reverse
-          ? FadeTransition(opacity: entrance, child: child)
-          : child!,
     );
   }
 
@@ -398,7 +341,7 @@ class _MunicipalForecastScreenState
           ),
           const SizedBox(width: 8),
 
-          // Central Apple Sliding Segmented Control
+          // Central Apple Sliding Segmented Control.
           Expanded(
             child: CupertinoSlidingPillControl<int>(
               selectedValue: _selectedTab,

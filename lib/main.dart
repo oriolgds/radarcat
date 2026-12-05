@@ -13,9 +13,8 @@ import 'core/services/rain_alert/rain_alert_bootstrap.dart';
 import 'core/theme/app_glass_theme.dart';
 import 'core/theme/app_theme.dart';
 import 'data/datasources/cache/tile_cache_manager.dart';
-import 'presentation/providers/rain_live_update_providers.dart';
 import 'presentation/screens/radar_screen.dart';
-import 'presentation/widgets/rain_live_overlay.dart' show rainLiveNavigatorKey;
+import 'presentation/widgets/radar_prediction_capsule_host.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -68,11 +67,6 @@ Future<void> main() async {
     }
   }
 
-  // In-app Live Update overlay takes the state when the app is foregrounded
-  // (LIVE_UPDATE_PLAN.md §1.2); background checks keep using the system
-  // notification. Must run before the first gate can present a state.
-  registerRainLiveInAppHandler();
-
   FlutterError.onError = (errorDetails) {
     FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
   };
@@ -109,7 +103,10 @@ class RadarCatApp extends StatelessWidget {
       title: 'RadarCAT',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      navigatorKey: rainLiveNavigatorKey,
+      navigatorKey: radarPredictionNavigatorKey,
+      navigatorObservers: [radarPredictionCapsuleCoordinator],
+      builder: (context, child) =>
+          Stack(children: [child!, const RadarPredictionCapsuleHost()]),
       scrollBehavior: _scrollBehavior,
       home: const RadarScreen(),
     );

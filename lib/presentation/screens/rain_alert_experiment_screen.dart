@@ -335,7 +335,7 @@ class _RainAlertExperimentScreenState
             icon: CupertinoIcons.infinite,
             color: const Color(0xFF32ADE6),
             label: 'Live Update de prova',
-            value: "overlay dins l'app · notificació en segon pla",
+            value: 'demo: vigilant → iminent → pluja → es tanca',
           ),
           const SizedBox(height: 10),
           Row(
@@ -345,10 +345,21 @@ class _RainAlertExperimentScreenState
                   label: 'Obre Live Update',
                   icon: CupertinoIcons.eye_fill,
                   onTap: () async {
-                    // Same path as production: foregrounded, so this shows
-                    // the in-app overlay exactly like a real live update
-                    // (LIVE_UPDATE_PLAN.md §4).
-                    await RainAlertService.instance.showTestLiveUpdate();
+                    // Same path as production: the Android Live Update
+                    // notification (LIVE_UPDATE_PLAN.md §4). The demo episode
+                    // transitions watching → imminent → ongoing → close.
+                    if (!await _ensureNotificationsEnabledForTest()) return;
+                    final ok = await RainAlertService.instance
+                        .showTestLiveUpdate();
+                    _toast(
+                      ok
+                          ? "Demo en curs: mira la notificació d'Android."
+                          : "No s'ha pogut publicar. Revisa el permís de "
+                                'notificacions.',
+                      variant: ok
+                          ? GlassToastVariant.info
+                          : GlassToastVariant.error,
+                    );
                   },
                 ),
               ),
@@ -364,23 +375,6 @@ class _RainAlertExperimentScreenState
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          _glassButton(
-            label: 'Previsualitza la notificació',
-            icon: CupertinoIcons.bell_fill,
-            onTap: () async {
-              if (!await _ensureNotificationsEnabledForTest()) return;
-              final ok = await RainAlertService.instance
-                  .previewTestLiveUpdateNotification();
-              _toast(
-                ok
-                    ? 'Live Update publicat al sistema.'
-                    : "No s'ha pogut publicar. Revisa el permís de "
-                          'notificacions.',
-                variant: ok ? GlassToastVariant.info : GlassToastVariant.error,
-              );
-            },
           ),
         ],
       ),

@@ -10,11 +10,9 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' hide GlassToast;
 import '../../core/theme/app_glass_theme.dart';
 import '../../data/models/radar_frame.dart';
 import '../providers/favorites_providers.dart';
-import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
 import '../providers/search_providers.dart';
-import '../screens/municipal_forecast_screen.dart';
 import '../screens/station_detail_screen.dart';
 import 'cupertino_glass.dart';
 import 'glass_feedback.dart';
@@ -1066,7 +1064,6 @@ class _RadarPredictionSwitcherState
     with SingleTickerProviderStateMixin {
   late final AnimationController _slideController;
   late final Animation<double> _slideAnimation;
-  bool _isNavigating = false;
 
   final GlobalKey _radarKey = GlobalKey();
   final GlobalKey _predictionKey = GlobalKey();
@@ -1092,6 +1089,18 @@ class _RadarPredictionSwitcherState
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureSegments());
+  }
+
+  @override
+  void didUpdateWidget(covariant RadarPredictionSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isPredictionActive != oldWidget.isPredictionActive) {
+      if (widget.isPredictionActive) {
+        _slideController.forward();
+      } else {
+        _slideController.reverse();
+      }
+    }
   }
 
   @override
@@ -1128,11 +1137,6 @@ class _RadarPredictionSwitcherState
     if (widget.onTapRadar != null) {
       HapticFeedback.lightImpact();
       widget.onTapRadar!();
-      return;
-    }
-    if (_slideController.value > 0.0 && !_isNavigating) {
-      HapticFeedback.selectionClick();
-      _slideController.reverse();
     }
   }
 
@@ -1140,43 +1144,7 @@ class _RadarPredictionSwitcherState
     if (widget.onTapPrediction != null) {
       HapticFeedback.lightImpact();
       widget.onTapPrediction!();
-      return;
     }
-    if (_isNavigating) return;
-    _isNavigating = true;
-
-    HapticFeedback.lightImpact();
-    FocusScope.of(context).unfocus();
-
-    final precip = ref.read(pointPrecipitationProvider);
-    final userPos = ref.read(userPositionStreamProvider).value;
-    final targetLat = precip.tappedPoint?.latitude ?? userPos?.latitude;
-    final targetLon = precip.tappedPoint?.longitude ?? userPos?.longitude;
-    final targetName = precip.tappedPoint != null ? precip.locationName : null;
-
-    // Navigate immediately so the pill and page transition share the exact
-    // same route animation timeline.
-    setState(() {
-      _isNavigating = true;
-    });
-
-    Navigator.of(context)
-        .push(
-          LiquidSwapPageRoute(
-            builder: (_) => MunicipalForecastScreen(
-              lat: targetLat,
-              lon: targetLon,
-              municipalityName: targetName,
-            ),
-          ),
-        )
-        .then((_) {
-          if (mounted) {
-            setState(() {
-              _isNavigating = false;
-            });
-          }
-        });
   }
 
   @override
@@ -2688,21 +2656,6 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                     ),
                   ),
                 ),
-
-                // 3. Floating Independent Mode Switcher Island (Radar | Predicció)
-                if (!widget.useLateralLayout)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 12.0 + mq.padding.bottom,
-                    child: Opacity(
-                      opacity: (1.0 - t * 3.0).clamp(0.0, 1.0),
-                      child: IgnorePointer(
-                        ignoring: t > 0.12,
-                        child: const Center(child: RadarPredictionSwitcher()),
-                      ),
-                    ),
-                  ),
               ],
             );
           },

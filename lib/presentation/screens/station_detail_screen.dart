@@ -19,6 +19,7 @@ import '../providers/forecast_providers.dart';
 import '../providers/xema_providers.dart';
 import '../widgets/cupertino_glass.dart';
 import '../widgets/glass_feedback.dart';
+import '../widgets/radar_prediction_capsule_host.dart' show kForecastRouteName;
 import 'municipal_forecast_screen.dart';
 
 /// Screen displaying comprehensive real-time and historical meteorological data
@@ -1055,7 +1056,8 @@ class StationDetailViewState extends ConsumerState<StationDetailView> {
                     widget.station.lon,
                   );
                   Navigator.of(context).push(
-                    LiquidSwapPageRoute(
+                    LiquidPageRoute(
+                      settings: const RouteSettings(name: kForecastRouteName),
                       builder: (_) => MunicipalForecastScreen(
                         municipalityCode: mun.code,
                         municipalityName: mun.name,

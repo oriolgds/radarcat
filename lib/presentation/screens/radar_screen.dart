@@ -17,6 +17,8 @@ import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
 import '../providers/rain_alert_providers.dart';
 import '../widgets/cupertino_glass.dart';
+import '../widgets/radar_prediction_capsule_host.dart'
+    show kForecastRouteName, kGeneralForecastRouteName;
 import '../widgets/glass_feedback.dart';
 import '../widgets/layer_control_panel.dart';
 import '../widgets/legend_widget.dart';
@@ -330,9 +332,12 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
   void _openGeneralForecast() {
     FocusScope.of(context).unfocus();
-    Navigator.of(
-      context,
-    ).push(LiquidSwapPageRoute(builder: (_) => const GeneralForecastScreen()));
+    Navigator.of(context).push(
+      LiquidPageRoute(
+        settings: const RouteSettings(name: kGeneralForecastRouteName),
+        builder: (_) => const GeneralForecastScreen(),
+      ),
+    );
   }
 
   void _openMunicipalForecast() {
@@ -344,7 +349,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final targetName = precip.tappedPoint != null ? precip.locationName : null;
 
     Navigator.of(context).push(
-      LiquidSwapPageRoute(
+      LiquidPageRoute(
+        settings: const RouteSettings(name: kForecastRouteName),
         builder: (_) => MunicipalForecastScreen(
           lat: targetLat,
           lon: targetLon,
