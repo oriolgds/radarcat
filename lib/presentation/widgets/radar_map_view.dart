@@ -65,6 +65,7 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
     return Stack(
       fit: StackFit.expand,
       children: [
+        // Base FlutterMap with basemap, satellite, polygons, markers (NO radar)
         FlutterMap(
           mapController: widget.mapController,
           options: MapOptions(
@@ -139,27 +140,32 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
             // 2. EUMETSAT Satellite Layer (WMS)
             const _SatelliteLayerWidget(),
 
-            // 3. High-Performance Radar Layer
-            const _RadarAnimationLayer(),
-
-            // 4. ICGC Municipis Polygons (isolated, memoized, with hardware simplification)
+            // 3. ICGC Municipis Polygons (isolated, memoized, with hardware simplification)
             _MunicipisLayerWidget(currentZoom: _currentZoom),
 
-            // 5. ICGC Comarques Polygons (isolated, memoized)
+            // 4. ICGC Comarques Polygons (isolated, memoized)
             _ComarquesLayerWidget(currentZoom: _currentZoom),
 
-            // 6. Comarques Centroid Text Labels (only shown when zoomed in)
+            // 5. Comarques Centroid Text Labels (only shown when zoomed in)
             _ComarquesLabelsWidget(currentZoom: _currentZoom),
 
-            // 7. Meteocat XEMA Weather Stations Layer
+            // 6. Meteocat XEMA Weather Stations Layer
             const _XemaStationsLayerWidget(),
 
-            // 8. Favorite & Search Markers
+            // 7. Favorite & Search Markers
             const _SearchAndFavoritesMarkersWidget(),
 
-            // 9. User GPS Location & Compass Cone (isolated to prevent 60fps full-map rebuilds)
+            // 8. User GPS Location & Compass Cone (isolated to prevent 60fps full-map rebuilds)
             const _UserLocationLayerWidget(),
           ],
+        ),
+
+        // 3. High-Performance Radar Layer — EXTRACTED outside FlutterMap
+        // (plan §4.2): isolating radar frame updates from basemap/satellite/polygons
+        // prevents full-map repaints when radar frames cross-fade.
+        RepaintBoundary(
+          key: const ValueKey('radar_animation_layer'),
+          child: const _RadarAnimationLayer(),
         ),
 
         // Tap-acknowledgment pings, one RepaintBoundary each (plan §4.2).
@@ -224,52 +230,50 @@ class _MapTapPingState extends State<_MapTapPing>
 
   @override
   Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) {
-          final t = Curves.easeOutCubic.transform(_controller.value);
-          final ringColor = Color.lerp(
-            const Color(0x80007AFF),
-            const Color(0x00007AFF),
-            t,
-          )!;
-          return Center(
-            child: SizedBox(
-              width: 80,
-              height: 80,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Transform.scale(
-                    scale: 0.4 + (1.8 - 0.4) * t,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: ringColor, width: 2.5),
-                      ),
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = Curves.easeOutCubic.transform(_controller.value);
+        final ringColor = Color.lerp(
+          const Color(0x80007AFF),
+          const Color(0x00007AFF),
+          t,
+        )!;
+        return Center(
+          child: SizedBox(
+            width: 80,
+            height: 80,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Transform.scale(
+                  scale: 0.4 + (1.8 - 0.4) * t,
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: ringColor, width: 2.5),
                     ),
                   ),
-                  // White core dot marking the exact pressed point.
-                  Opacity(
-                    opacity: 1.0 - t,
-                    child: Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
-                      ),
+                ),
+                // White core dot marking the exact pressed point.
+                Opacity(
+                  opacity: 1.0 - t,
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -704,64 +708,62 @@ class _ComarquesLabelsWidget extends ConsumerWidget {
 
     final comarquesAsync = ref.watch(comarquesDataProvider);
     final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return RepaintBoundary(
-      child: comarquesAsync.when(
-        data: (data) =>
-            // Labels settle in with a 220 ms fade + 0.94 scale when the zoom
-            // threshold mounts them, instead of strobing in (plan §4.2).
-            TweenAnimationBuilder<double>(
-              tween: Tween(end: 1.0),
-              duration: reduced
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              curve: AppGlassTheme.spring,
-              builder: (context, t, child) => Opacity(
-                opacity: t.clamp(0.0, 1.0),
-                child: Transform.scale(
-                  scale: 0.94 + 0.06 * t,
-                  alignment: Alignment.center,
-                  child: child,
-                ),
-              ),
-              child: MarkerLayer(
-                markers: data.features.map((f) {
-                  return Marker(
-                    point: f.centroid,
-                    width: 140,
-                    height: 30,
-                    alignment: Alignment.center,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Text(
-                          f.name,
-                          style: TextStyle(
-                            fontSize: textSize,
-                            fontWeight: FontWeight.w700,
-                            color: Color.fromRGBO(20, 20, 20, textOpacity),
-                            shadows: [
-                              Shadow(
-                                color: Color.fromRGBO(
-                                  255,
-                                  255,
-                                  255,
-                                  textOpacity * 0.9,
-                                ),
-                                blurRadius: 3,
-                              ),
-                            ],
-                          ),
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
+    return comarquesAsync.when(
+      data: (data) =>
+          // Labels settle in with a 220 ms fade + 0.94 scale when the zoom
+          // threshold mounts them, instead of strobing in (plan §4.2).
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: 1.0),
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            curve: AppGlassTheme.spring,
+            builder: (context, t, child) => Opacity(
+              opacity: t.clamp(0.0, 1.0),
+              child: Transform.scale(
+                scale: 0.94 + 0.06 * t,
+                alignment: Alignment.center,
+                child: child,
               ),
             ),
-        loading: () => const SizedBox.shrink(),
-        error: (e, stack) => const SizedBox.shrink(),
-      ),
+            child: MarkerLayer(
+              markers: data.features.map((f) {
+                return Marker(
+                  point: f.centroid,
+                  width: 140,
+                  height: 30,
+                  alignment: Alignment.center,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Text(
+                        f.name,
+                        style: TextStyle(
+                          fontSize: textSize,
+                          fontWeight: FontWeight.w700,
+                          color: Color.fromRGBO(20, 20, 20, textOpacity),
+                          shadows: [
+                            Shadow(
+                              color: Color.fromRGBO(
+                                255,
+                                255,
+                                255,
+                                textOpacity * 0.9,
+                              ),
+                              blurRadius: 3,
+                            ),
+                          ],
+                        ),
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+      loading: () => const SizedBox.shrink(),
+      error: (e, stack) => const SizedBox.shrink(),
     );
   }
 }
@@ -986,7 +988,7 @@ class _StaggeredEntranceState extends State<_StaggeredEntrance> {
         opacity: t.clamp(0.0, 1.0),
         child: Transform.scale(
           scale: 0.6 + 0.4 * t,
-          child: RepaintBoundary(child: child),
+          child: child,
         ),
       ),
       child: widget.child,

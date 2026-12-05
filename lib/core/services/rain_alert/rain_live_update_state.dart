@@ -39,11 +39,19 @@ class RainLiveUpdateState {
   /// feble / moderada / forta. Null while only watching.
   final String? intensityLabel;
 
+  /// Total track length for the progress bar, in seconds. The bar reads
+  /// (window - time until arrival) / window, so it starts at 0 when the
+  /// phase is presented and fills as the countdown runs. Null falls back to
+  /// the production 60-minute window; the demo passes its (seconds-scale)
+  /// countdown so the bar visibly progresses.
+  final int? progressWindowSeconds;
+
   const RainLiveUpdateState({
     required this.phase,
     required this.locationName,
     this.arrivalAtUtc,
     this.intensityLabel,
+    this.progressWindowSeconds,
   });
 }
 

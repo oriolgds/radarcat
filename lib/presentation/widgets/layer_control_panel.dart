@@ -49,6 +49,7 @@ class LayerControlPanel extends StatelessWidget {
       hideBottomBorder: !isDocked,
       constraints: BoxConstraints(maxHeight: maxHeight),
       padding: EdgeInsets.zero,
+      enableBlur: false,
       child: Column(
         mainAxisSize: (isDocked || scrollController != null)
             ? MainAxisSize.max
@@ -485,160 +486,305 @@ class _OpacitiesSection extends ConsumerWidget {
   }
 }
 
-class _RadarOpacitySlider extends ConsumerWidget {
+class _RadarOpacitySlider extends ConsumerStatefulWidget {
   const _RadarOpacitySlider();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final opacity = ref.watch(
-      layerSettingsProvider.select((s) => s.radarOpacity),
-    );
-    final settingsNotifier = ref.read(layerSettingsProvider.notifier);
+  ConsumerState<_RadarOpacitySlider> createState() => _RadarOpacitySliderState();
+}
 
-    return _GlidingSliderValue(
-      value: opacity,
-      onChanged: (v) => settingsNotifier.setRadarOpacity(v),
-      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+class _RadarOpacitySliderState extends ConsumerState<_RadarOpacitySlider> {
+  late double _localValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.radarOpacity));
+  }
+
+  @override
+  void didUpdateWidget(_RadarOpacitySlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Sync with provider when externally changed (e.g., reset button)
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.radarOpacity));
+  }
+
+  void _onDragUpdate(double v) {
+    setState(() => _localValue = v);
+  }
+
+  void _onDragEnd(double v) {
+    ref.read(layerSettingsProvider.notifier).setRadarOpacity(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CupertinoLiquidSlider(
         label: 'Opacitat Radar',
-        value: thumbValue,
+        value: _localValue,
         defaultValue: 0.8,
-        // 5% detents: the package GlassSlider snaps and fires
-        // hapticSelect ticks per detent crossing.
         divisions: 20,
         displayValueFormatter: (v) => '${(v * 100).round()}%',
-        onChanged: onChanged,
-        onReset: () => settingsNotifier.setRadarOpacity(0.8),
+        onChanged: _onDragUpdate,
+        onChangeEnd: _onDragEnd,
+        onReset: () {
+          setState(() => _localValue = 0.8);
+          ref.read(layerSettingsProvider.notifier).setRadarOpacity(0.8);
+        },
       ),
     );
   }
 }
 
-class _SatelliteOpacitySlider extends ConsumerWidget {
+class _SatelliteOpacitySlider extends ConsumerStatefulWidget {
   const _SatelliteOpacitySlider();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final opacity = ref.watch(
-      layerSettingsProvider.select((s) => s.satelliteOpacity),
-    );
-    final settingsNotifier = ref.read(layerSettingsProvider.notifier);
+  ConsumerState<_SatelliteOpacitySlider> createState() => _SatelliteOpacitySliderState();
+}
 
-    return _GlidingSliderValue(
-      value: opacity,
-      onChanged: (v) => settingsNotifier.setSatelliteOpacity(v),
-      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+class _SatelliteOpacitySliderState extends ConsumerState<_SatelliteOpacitySlider> {
+  late double _localValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.satelliteOpacity));
+  }
+
+  @override
+  void didUpdateWidget(_SatelliteOpacitySlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.satelliteOpacity));
+  }
+
+  void _onDragUpdate(double v) {
+    setState(() => _localValue = v);
+  }
+
+  void _onDragEnd(double v) {
+    ref.read(layerSettingsProvider.notifier).setSatelliteOpacity(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CupertinoLiquidSlider(
         label: 'Opacitat Satèl·lit',
-        value: thumbValue,
+        value: _localValue,
         defaultValue: 0.85,
         divisions: 20,
         displayValueFormatter: (v) => '${(v * 100).round()}%',
-        onChanged: onChanged,
-        onReset: () => settingsNotifier.setSatelliteOpacity(0.85),
+        onChanged: _onDragUpdate,
+        onChangeEnd: _onDragEnd,
+        onReset: () {
+          setState(() => _localValue = 0.85);
+          ref.read(layerSettingsProvider.notifier).setSatelliteOpacity(0.85);
+        },
       ),
     );
   }
 }
 
-class _ComarquesOpacitySlider extends ConsumerWidget {
+class _ComarquesOpacitySlider extends ConsumerStatefulWidget {
   const _ComarquesOpacitySlider();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final opacity = ref.watch(
-      layerSettingsProvider.select((s) => s.comarquesOpacity),
-    );
-    final settingsNotifier = ref.read(layerSettingsProvider.notifier);
+  ConsumerState<_ComarquesOpacitySlider> createState() => _ComarquesOpacitySliderState();
+}
 
-    return _GlidingSliderValue(
-      value: opacity,
-      onChanged: (v) => settingsNotifier.setComarquesOpacity(v),
-      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+class _ComarquesOpacitySliderState extends ConsumerState<_ComarquesOpacitySlider> {
+  late double _localValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.comarquesOpacity));
+  }
+
+  @override
+  void didUpdateWidget(_ComarquesOpacitySlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.comarquesOpacity));
+  }
+
+  void _onDragUpdate(double v) {
+    setState(() => _localValue = v);
+  }
+
+  void _onDragEnd(double v) {
+    ref.read(layerSettingsProvider.notifier).setComarquesOpacity(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CupertinoLiquidSlider(
         label: 'Opacitat Comarques',
-        value: thumbValue,
+        value: _localValue,
         defaultValue: 0.6,
         divisions: 20,
         displayValueFormatter: (v) => '${(v * 100).round()}%',
-        onChanged: onChanged,
-        onReset: () => settingsNotifier.setComarquesOpacity(0.6),
+        onChanged: _onDragUpdate,
+        onChangeEnd: _onDragEnd,
+        onReset: () {
+          setState(() => _localValue = 0.6);
+          ref.read(layerSettingsProvider.notifier).setComarquesOpacity(0.6);
+        },
       ),
     );
   }
 }
 
-class _MunicipisOpacitySlider extends ConsumerWidget {
+class _MunicipisOpacitySlider extends ConsumerStatefulWidget {
   const _MunicipisOpacitySlider();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final opacity = ref.watch(
-      layerSettingsProvider.select((s) => s.municipisOpacity),
-    );
-    final settingsNotifier = ref.read(layerSettingsProvider.notifier);
+  ConsumerState<_MunicipisOpacitySlider> createState() => _MunicipisOpacitySliderState();
+}
 
-    return _GlidingSliderValue(
-      value: opacity,
-      onChanged: (v) => settingsNotifier.setMunicipisOpacity(v),
-      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+class _MunicipisOpacitySliderState extends ConsumerState<_MunicipisOpacitySlider> {
+  late double _localValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.municipisOpacity));
+  }
+
+  @override
+  void didUpdateWidget(_MunicipisOpacitySlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.municipisOpacity));
+  }
+
+  void _onDragUpdate(double v) {
+    setState(() => _localValue = v);
+  }
+
+  void _onDragEnd(double v) {
+    ref.read(layerSettingsProvider.notifier).setMunicipisOpacity(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CupertinoLiquidSlider(
         label: 'Opacitat Municipis',
-        value: thumbValue,
+        value: _localValue,
         defaultValue: 0.4,
         divisions: 20,
         displayValueFormatter: (v) => '${(v * 100).round()}%',
-        onChanged: onChanged,
-        onReset: () => settingsNotifier.setMunicipisOpacity(0.4),
+        onChanged: _onDragUpdate,
+        onChangeEnd: _onDragEnd,
+        onReset: () {
+          setState(() => _localValue = 0.4);
+          ref.read(layerSettingsProvider.notifier).setMunicipisOpacity(0.4);
+        },
       ),
     );
   }
 }
 
-class _TextOpacitySlider extends ConsumerWidget {
+class _TextOpacitySlider extends ConsumerStatefulWidget {
   const _TextOpacitySlider();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final opacity = ref.watch(
-      layerSettingsProvider.select((s) => s.textOpacity),
-    );
-    final settingsNotifier = ref.read(layerSettingsProvider.notifier);
+  ConsumerState<_TextOpacitySlider> createState() => _TextOpacitySliderState();
+}
 
-    return _GlidingSliderValue(
-      value: opacity,
-      onChanged: (v) => settingsNotifier.setTextOpacity(v),
-      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+class _TextOpacitySliderState extends ConsumerState<_TextOpacitySlider> {
+  late double _localValue;
+
+  @override
+  void initState() {
+    super.initState();
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.textOpacity));
+  }
+
+  @override
+  void didUpdateWidget(_TextOpacitySlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _localValue = ref.read(layerSettingsProvider.select((s) => s.textOpacity));
+  }
+
+  void _onDragUpdate(double v) {
+    setState(() => _localValue = v);
+  }
+
+  void _onDragEnd(double v) {
+    ref.read(layerSettingsProvider.notifier).setTextOpacity(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CupertinoLiquidSlider(
         label: 'Opacitat Text',
-        value: thumbValue,
+        value: _localValue,
         defaultValue: 0.9,
         divisions: 20,
         displayValueFormatter: (v) => '${(v * 100).round()}%',
-        onChanged: onChanged,
-        onReset: () => settingsNotifier.setTextOpacity(0.9),
+        onChanged: _onDragUpdate,
+        onChangeEnd: _onDragEnd,
+        onReset: () {
+          setState(() => _localValue = 0.9);
+          ref.read(layerSettingsProvider.notifier).setTextOpacity(0.9);
+        },
       ),
     );
   }
 }
 
-class _TextSizeSlider extends ConsumerWidget {
+class _TextSizeSlider extends ConsumerStatefulWidget {
   const _TextSizeSlider();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final textSize = ref.watch(layerSettingsProvider.select((s) => s.textSize));
-    final settingsNotifier = ref.read(layerSettingsProvider.notifier);
+  ConsumerState<_TextSizeSlider> createState() => _TextSizeSliderState();
+}
 
-    return _GlidingSliderValue(
-      value: (textSize - 6.0) / (24.0 - 6.0),
-      onChanged: (v) {
-        final size = 6.0 + v * (24.0 - 6.0);
-        settingsNotifier.setTextSize(size);
-      },
-      builder: (context, thumbValue, onChanged) => CupertinoLiquidSlider(
+class _TextSizeSliderState extends ConsumerState<_TextSizeSlider> {
+  late double _localValue;
+
+  @override
+  void initState() {
+    super.initState();
+    final textSize = ref.read(layerSettingsProvider.select((s) => s.textSize));
+    _localValue = (textSize - 6.0) / (24.0 - 6.0);
+  }
+
+  @override
+  void didUpdateWidget(_TextSizeSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final textSize = ref.read(layerSettingsProvider.select((s) => s.textSize));
+    _localValue = (textSize - 6.0) / (24.0 - 6.0);
+  }
+
+  void _onDragUpdate(double v) {
+    setState(() => _localValue = v);
+  }
+
+  void _onDragEnd(double v) {
+    final size = 6.0 + v * (24.0 - 6.0);
+    ref.read(layerSettingsProvider.notifier).setTextSize(size);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: CupertinoLiquidSlider(
         label: 'Mida Text Comarques',
-        value: thumbValue,
+        value: _localValue,
         defaultValue: (11.0 - 6.0) / (24.0 - 6.0),
         divisions: 20,
         displayValueFormatter: (v) => '${(6.0 + v * (24.0 - 6.0)).round()} px',
-        onChanged: onChanged,
-        onReset: () => settingsNotifier.setTextSize(11.0),
+        onChanged: _onDragUpdate,
+        onChangeEnd: _onDragEnd,
+        onReset: () {
+          setState(() => _localValue = (11.0 - 6.0) / (24.0 - 6.0));
+          ref.read(layerSettingsProvider.notifier).setTextSize(11.0);
+        },
       ),
     );
   }
@@ -938,55 +1084,10 @@ class _ConditionalReveal extends StatelessWidget {
   }
 }
 
-/// Feeds [CupertinoLiquidSlider] a thumb value that GLIDES to externally
-/// driven changes — the per-slider reset gem or the global 'Restablir' chip —
-/// with the house spring (TweenAnimationBuilder, 320 ms), while user drags
-/// stay strictly 1:1: provider echoes of a value the user just pushed
-/// retarget with zero duration.
-class _GlidingSliderValue extends StatefulWidget {
-  final double value;
-  final ValueChanged<double> onChanged;
-  final Widget Function(
-    BuildContext context,
-    double thumbValue,
-    ValueChanged<double> onChanged,
-  )
-  builder;
 
-  const _GlidingSliderValue({
-    required this.value,
-    required this.onChanged,
-    required this.builder,
-  });
-
-  @override
-  State<_GlidingSliderValue> createState() => _GlidingSliderValueState();
-}
-
-class _GlidingSliderValueState extends State<_GlidingSliderValue> {
-  double? _lastPushed;
-
-  void _handleDrag(double v) {
-    _lastPushed = v;
-    widget.onChanged(v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Epsilon compare: the text-size slider round-trips px → normalized, so
-    // exact double equality would misread echo frames as external changes.
-    final isDragEcho =
-        _lastPushed != null && (widget.value - _lastPushed!).abs() < 0.001;
-
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: widget.value),
-      duration: isDragEcho ? Duration.zero : AppGlassTheme.controlSpring,
-      curve: AppGlassTheme.spring,
-      builder: (context, animatedValue, _) =>
-          widget.builder(context, animatedValue, _handleDrag),
-    );
-  }
-}
+// NOTE: _GlidingSliderValue was removed in favor of isolated ConsumerStatefulWidget
+// sliders with local drag state (RepaintBoundary + onChangeEnd commit).
+// This prevents provider-driven rebuilds on every drag frame (plan §4.2).
 
 class _CupertinoSectionTitle extends StatelessWidget {
   final String title;

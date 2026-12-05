@@ -33,6 +33,9 @@ class TimelineState {
   final double preloadProgress;
   final bool isAllPreloaded;
   final bool isWaitingToPlay;
+  /// Performance: when true, the play gem breathe animation pauses to save GPU
+  /// cycles during active scrubbing (plan §4.2).
+  final bool isPlayheadGrabbed;
 
   const TimelineState({
     this.frames = const [],
@@ -44,6 +47,7 @@ class TimelineState {
     this.preloadProgress = 0.0,
     this.isAllPreloaded = false,
     this.isWaitingToPlay = false,
+    this.isPlayheadGrabbed = false,
   });
 
   RadarFrame? get currentFrame =>
@@ -64,6 +68,7 @@ class TimelineState {
     double? preloadProgress,
     bool? isAllPreloaded,
     bool? isWaitingToPlay,
+    bool? isPlayheadGrabbed,
   }) {
     return TimelineState(
       frames: frames ?? this.frames,
@@ -75,6 +80,7 @@ class TimelineState {
       preloadProgress: preloadProgress ?? this.preloadProgress,
       isAllPreloaded: isAllPreloaded ?? this.isAllPreloaded,
       isWaitingToPlay: isWaitingToPlay ?? this.isWaitingToPlay,
+      isPlayheadGrabbed: isPlayheadGrabbed ?? this.isPlayheadGrabbed,
     );
   }
 }
@@ -384,6 +390,12 @@ class TimelineNotifier extends StateNotifier<TimelineState>
         }
       },
     );
+  }
+
+  /// Performance: Update isPlayheadGrabbed without exposing protected state setter.
+  /// Called from _RadarChronoScrubber when user starts/stops scrubbing.
+  void updateIsPlayheadGrabbed(bool grabbed) {
+    state = state.copyWith(isPlayheadGrabbed: grabbed);
   }
 
   @override

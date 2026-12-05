@@ -73,7 +73,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
       }
       final now = DateTime.now();
       if (now.difference(_lastSampleRequest) <
-          const Duration(milliseconds: 250)) {
+          const Duration(milliseconds: 500)) { // Increased from 250ms to 500ms for performance (plan §4.2)
         return;
       }
       _lastSampleRequest = now;
@@ -417,6 +417,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
     final screenContent = GlassContentAwareScope(
       key: _contentAwareKey,
+      sampleInterval: const Duration(milliseconds: 500), // Increased from 250ms to 500ms for performance (plan §4.2)
       child: Focus(
         autofocus: true,
         onKeyEvent: _handleKeyEvent,

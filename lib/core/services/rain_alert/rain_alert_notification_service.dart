@@ -191,10 +191,9 @@ class RainAlertNotificationService {
   Future<bool> showLiveUpdate({
     required RainLiveUpdateState state,
     int iconVariant = 0,
-    bool animateIcon = false,
   }) async {
     await ensureInitialized();
-    final native = await _showLiveUpdateNative(state, iconVariant, animateIcon);
+    final native = await _showLiveUpdateNative(state, iconVariant);
     if (native != null) return native;
     return _showLiveUpdateViaPlugin(state);
   }
@@ -205,7 +204,6 @@ class RainAlertNotificationService {
   Future<bool?> _showLiveUpdateNative(
     RainLiveUpdateState state,
     int iconVariant,
-    bool animateIcon,
   ) async {
     final nowUtc = DateTime.now().toUtc();
     final arrival = state.arrivalAtUtc;
@@ -227,16 +225,6 @@ class RainAlertNotificationService {
     final iconVariantForPhase = state.phase == RainLivePhase.startingNow
         ? 3
         : iconVariant.clamp(0, 2);
-    // Force the pill icon rebind on every determinate post (imminent /
-    // startingNow): those transitions are rare, so the one-frame teardown
-    // is invisible, and it guarantees the heavy glyph lands in the pill.
-    // Indeterminate phases (watching/ongoing) never tear down — a cancel +
-    // re-post restarts their indeterminate progress sweep, which reads as
-    // glitching in the expanded view (the native side enforces this too).
-    final forceIconRebind =
-        animateIcon ||
-        state.phase == RainLivePhase.imminent ||
-        state.phase == RainLivePhase.startingNow;
     final accent = state.phase == RainLivePhase.watching
         ? 0xFF32ADE6
         : 0xFF0A84FF;
@@ -255,15 +243,11 @@ class RainAlertNotificationService {
         'accent': accent,
         'watching': watching,
         'phase': state.phase.name,
-        'indeterminate': state.phase == RainLivePhase.watching ||
-            state.phase == RainLivePhase.ongoing,
+        'indeterminate': state.phase == RainLivePhase.ongoing,
         'icon': iconVariantForPhase,
-        // True on determinate re-posts: the promoted pill caches its small
-        // icon and only rebinds it on expand/collapse, so the native side
-        // cancels + re-posts to force a rebind of the glyph frame. The
-        // native side suppresses the teardown on indeterminate bars.
-        'animateIcon': forceIconRebind,
-        'windowMinutes': 60,
+        // Determinate window in seconds: 0 during the watching text (the
+        // bar fills as the countdown advances), full at startingNow.
+        'windowSeconds': state.progressWindowSeconds ?? 3600,
         'arrivalMs': arrival?.millisecondsSinceEpoch,
         'timeoutMs': timeoutMs,
         'priorityHigh': imminent,
@@ -282,19 +266,21 @@ class RainAlertNotificationService {
   Future<bool> _showLiveUpdateViaPlugin(RainLiveUpdateState state) async {
     final nowUtc = DateTime.now().toUtc();
     final arrival = state.arrivalAtUtc;
-    // Countdown track (plan §2): a 60-minute window ending at arrival.
-    const windowMinutes = 60;
+    // Determinate countdown track: a window of [progressWindowSeconds]
+    // (production: 60 min) ending at arrival. 0 during the watching text —
+    // it fills as the countdown advances — and full at startingNow.
+    final windowSeconds = state.progressWindowSeconds ?? 3600;
     final watching = arrival == null;
     final imminent = state.phase == RainLivePhase.imminent;
     final startingNow = state.phase == RainLivePhase.startingNow;
-    final minutesToArrival = watching
+    final secondsToArrival = watching
         ? 0
-        : arrival.difference(nowUtc).inMinutes.clamp(0, windowMinutes);
+        : arrival.difference(nowUtc).inSeconds.clamp(0, windowSeconds);
     final progress = startingNow
-        ? windowMinutes
+        ? windowSeconds
         : watching
         ? 0
-        : (windowMinutes - minutesToArrival).clamp(0, windowMinutes);
+        : (windowSeconds - secondsToArrival).clamp(0, windowSeconds);
     // Disappear after arrival + grace (plan §2 choreography); Android
     // withdraws the notification on its own. Imminent: withdraw shortly
     // after arrival so the countdown never sits at a stuck "0s".
@@ -344,10 +330,9 @@ class RainAlertNotificationService {
           : (timeoutMs < 60000 ? 60000 : timeoutMs),
       color: accent,
       styleInformation: ProgressStyleInformation(
-        [ProgressStyleSegment(windowMinutes, color: accent)],
+        [ProgressStyleSegment(windowSeconds, color: accent)],
         progress: progress,
-        progressIndeterminate: watching ||
-            state.phase == RainLivePhase.ongoing,
+        progressIndeterminate: state.phase == RainLivePhase.ongoing,
         styledByProgress: true,
       ),
     );

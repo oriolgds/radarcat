@@ -346,6 +346,8 @@ class _RadarChronoScrubberState extends ConsumerState<RadarChronoScrubber>
     if (_isPlayheadGrabbed == grabbed) return;
     setState(() => _isPlayheadGrabbed = grabbed);
     if (grabbed) AppGlassTheme.hapticTap();
+    // Update provider so _PlayGem can gate its breathe animation (plan §4.2)
+    ref.read(timelineProvider.notifier).updateIsPlayheadGrabbed(grabbed);
   }
 
   void _handleScrub(
@@ -682,6 +684,10 @@ class TimelinePlayerControls extends ConsumerWidget {
                       notifier.togglePlay();
                     }
                   : null,
+              // Performance: gate breathe animation when user is scrubbing (plan §4.2)
+              isPlayheadGrabbed: ref.watch(
+                timelineProvider.select((s) => s.isPlayheadGrabbed),
+              ),
             ),
             const SizedBox(width: 10),
 
@@ -886,12 +892,16 @@ class TimelinePlayerControls extends ConsumerWidget {
 /// 1,400 ms live rhythm while playing — isolated in its own RepaintBoundary
 /// so the glass core never re-renders per glow frame. Gated on
 /// disableAnimations (reduced motion gets a static glow).
+/// 
+/// Performance: breathe animation is gated by [isPlayheadGrabbed] — when the
+/// user is scrubbing, the glow stops to save GPU cycles (plan §4.2).
 class _PlayGem extends StatefulWidget {
   final bool hasFrames;
   final bool isPlaying;
   final bool isWaitingToPlay;
   final double preloadProgress;
   final VoidCallback? onToggle;
+  final bool isPlayheadGrabbed;
 
   const _PlayGem({
     required this.hasFrames,
@@ -899,6 +909,7 @@ class _PlayGem extends StatefulWidget {
     required this.isWaitingToPlay,
     required this.preloadProgress,
     this.onToggle,
+    this.isPlayheadGrabbed = false,
   });
 
   @override
@@ -923,16 +934,18 @@ class _PlayGemState extends State<_PlayGem>
       duration: const Duration(milliseconds: 1400),
       value: 0.5,
     );
-    if (widget.isPlaying && !_reducedMotion) {
-      _breathe.repeat(reverse: true);
-    }
+    _updateBreathe();
   }
 
   @override
   void didUpdateWidget(_PlayGem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isPlaying == oldWidget.isPlaying) return;
-    if (widget.isPlaying && !_reducedMotion) {
+    _updateBreathe();
+  }
+
+  void _updateBreathe() {
+    // Performance: Only breathe when playing AND not scrubbing (plan §4.2)
+    if (widget.isPlaying && !widget.isPlayheadGrabbed && !_reducedMotion) {
       _breathe.repeat(reverse: true);
     } else {
       _breathe.stop();
@@ -1011,9 +1024,11 @@ class _PlayGemState extends State<_PlayGem>
         child: AnimatedBuilder(
           animation: _breathe,
           builder: (context, child) {
-            // 0..1 breathing amplitude; frozen at rest when paused or when
-            // the platform disables animations.
-            final breathe = (widget.isPlaying && !_reducedMotion)
+            // 0..1 breathing amplitude; frozen at rest when paused, scrubbing,
+            // or when the platform disables animations.
+            final breathe = (widget.isPlaying &&
+                    !widget.isPlayheadGrabbed &&
+                    !_reducedMotion)
                 ? math.sin(_breathe.value * math.pi)
                 : 0.0;
             return DecoratedBox(

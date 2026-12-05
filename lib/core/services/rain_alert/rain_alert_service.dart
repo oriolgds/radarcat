@@ -607,21 +607,18 @@ class RainAlertService {
       locationName: 'Prova',
     );
     await live.present(state);
-    // Glyph animation runs from the very first frame — the pill icon cycles
-    // its three drawable frames for the whole episode. On the startingNow
-    // beat the service swaps to the dense heavy glyph, so the anim stops
-    // there to keep that silhouette on screen.
+    // Glyph animation runs from the very first frame — the rain glyph cycles
+    // its three drawable frames for the whole episode (visible in the shade
+    // and the expanded notification). On the startingNow beat the service
+    // swaps to the dense heavy glyph, so the anim stops there to keep that
+    // silhouette on screen.
     var frame = 0;
     _demoAnim = Timer.periodic(const Duration(milliseconds: 600), (_) {
       frame = (frame + 1) % 3;
-      // animateIcon: the promoted pill caches its small icon between
-      // expand/collapse, so each frame re-post must cancel + re-post
-      // natively to force the pill to rebind the glyph.
       unawaited(
         _notifier.showLiveUpdate(
           state: state,
           iconVariant: frame,
-          animateIcon: true,
         ),
       );
     });
@@ -631,6 +628,9 @@ class RainAlertService {
         locationName: 'Prova',
         arrivalAtUtc: DateTime.now().toUtc().add(countdown),
         intensityLabel: 'moderada',
+        // The progress bar spans exactly this countdown, so it starts at 0
+        // and fills as the chip's timer ticks down to the arrival.
+        progressWindowSeconds: countdown.inSeconds,
       );
       live.present(state);
       // The "ara" beat lands at the arrival instant (as the production

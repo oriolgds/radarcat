@@ -41,7 +41,7 @@ object RainLiveUpdateNotification {
             val phase = args["phase"] as? String
             val startingNow = phase == "startingNow"
             val indeterminate = args["indeterminate"] == true
-            val windowMinutes = (args["windowMinutes"] as Number).toInt()
+            val windowSeconds = (args["windowSeconds"] as? Number)?.toInt() ?: 3600
             val arrivalMs = (args["arrivalMs"] as? Number)?.toLong()
             val timeoutMs = (args["timeoutMs"] as? Number)?.toLong()
             val icon = when ((args["icon"] as? Number)?.toInt()) {
@@ -86,7 +86,7 @@ object RainLiveUpdateNotification {
             val style = NotificationCompat.ProgressStyle()
                 .setProgressSegments(
                     listOf(
-                        NotificationCompat.ProgressStyle.Segment(windowMinutes)
+                        NotificationCompat.ProgressStyle.Segment(windowSeconds)
                             .setColor(accent)
                     )
                 )
@@ -96,29 +96,21 @@ object RainLiveUpdateNotification {
                 style.setProgressIndeterminate(true)
             } else if (startingNow) {
                 // The countdown is done: the track reads full while the chip
-                // announces "Començarà a ploure ara".
-                style.setProgress(windowMinutes)
+                // announces "Comença a ploure ara".
+                style.setProgress(windowSeconds)
             } else if (arrivalMs != null) {
-                val remainingMs = (arrivalMs - System.currentTimeMillis())
-                    .coerceIn(0L, windowMinutes * 60_000L)
-                style.setProgress(windowMinutes - (remainingMs / 60_000L).toInt())
+                // Determinate countdown: 0 when the phase is presented, then
+                // filling linearly with the countdown until arrival.
+                val remainingSeconds =
+                    ((arrivalMs - System.currentTimeMillis()) / 1000L)
+                        .coerceIn(0L, windowSeconds.toLong())
+                style.setProgress(windowSeconds - remainingSeconds.toInt())
+            } else {
+                // Watching without an arrival yet: empty track.
+                style.setProgress(0)
             }
             builder.setStyle(style)
 
-            // The promoted pill caches its small icon and only rebinds it
-            // when the notification view is re-inflated (expand/collapse) —
-            // a plain notify() update never refreshes it. On animation
-            // re-posts, cancel + re-post first: that tears the entry down
-            // and rebuilds it, forcing the pill to show the new glyph
-            // frame. The chronometer is keyed on `when`, so the countdown
-            // keeps ticking through the cycle. This is only safe while the
-            // progress bar is determinate: on an indeterminate bar
-            // (watching/ongoing) the teardown restarts the sweep animation
-            // from zero, which reads as glitching in the expanded view —
-            // those phases update in place instead.
-            if (args["animateIcon"] == true && !indeterminate) {
-                nm.cancel(id)
-            }
             nm.notify(id, builder.build())
             true
         } catch (e: SecurityException) {
