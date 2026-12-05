@@ -68,6 +68,13 @@ void main() {
       );
     });
 
+    test('startingNow announces the immediate arrival', () {
+      final text = rainLiveUpdateText(
+        _sample(phase: RainLivePhase.startingNow),
+      );
+      expect(text, 'Comença a ploure ara');
+    });
+
     test('ongoing reports rain in progress', () {
       final text = rainLiveUpdateText(_sample(phase: RainLivePhase.ongoing));
       expect(text, 'Pluja en curs a Girona');

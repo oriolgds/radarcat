@@ -30,7 +30,8 @@ class RainAlertExperimentScreen extends ConsumerStatefulWidget {
 }
 
 class _RainAlertExperimentScreenState
-    extends ConsumerState<RainAlertExperimentScreen> {
+    extends ConsumerState<RainAlertExperimentScreen>
+    with WidgetsBindingObserver {
   static const _platformChannel = MethodChannel('radarcat/rain_alert');
 
   final RainAlertNotificationService _notifier = RainAlertNotificationService();
@@ -42,6 +43,21 @@ class _RainAlertExperimentScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshPermissionStatus();
     });
+    // ...and whenever the app comes back to the foreground: the user grants
+    // permissions in system Settings, and returning must reflect the real
+    // state instead of the stale values from before leaving.
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshPermissionStatus();
   }
 
   // Permission checklist state (refreshed on open and after each grant).
@@ -49,6 +65,11 @@ class _RainAlertExperimentScreenState
   bool _exactAlarmsGranted = true;
   bool _batteryExemptionGranted = true;
   LocationPermission _locationPermission = LocationPermission.unableToDetermine;
+
+  // Demo timing for the test Live Update (seconds). UI-only — production
+  // countdowns come from the rain config, not this card.
+  double _testCountdownSeconds = 15;
+  double _testTextSeconds = 30;
 
   Future<void> _refreshPermissionStatus() async {
     try {
@@ -126,9 +147,11 @@ class _RainAlertExperimentScreenState
   }
 
   /// The test Live Update can only appear when notifications are enabled for
-  /// the app; Android drops the call silently otherwise, so gate on it first.
+  /// the app; Android drops the call silently otherwise. Requests the runtime
+  /// permission first (the system dialog, shown on click — never at enable
+  /// time); when the user has denied it, offers the path to system settings.
   Future<bool> _ensureNotificationsEnabledForTest() async {
-    final enabled = await _notifier.areNotificationsEnabled();
+    var enabled = await _notifier.requestNotificationPermission();
     if (enabled || !mounted) return enabled;
     var openSettings = false;
     await showCupertinoDialog<bool>(
@@ -199,13 +222,13 @@ class _RainAlertExperimentScreenState
                   _sectionTitle('Permisos necessaris'),
                   _buildPermissionsCard(config),
                   const SizedBox(height: 20),
-                  _sectionTitle('Configuració'),
+                  _sectionTitle('Configuració', onReset: _resetConfig),
                   _buildConfigCard(config),
                   const SizedBox(height: 20),
-                  _sectionTitle('Proves'),
+                  _sectionTitle('Proves', onReset: _resetTestCountdown),
                   _buildTestingCard(),
                   const SizedBox(height: 20),
-                  _sectionTitle('Avançat · fusió del nowcast'),
+                  _sectionTitle('Avançat · fusió del nowcast', onReset: _resetAdvancedWeights),
                   _buildAdvancedCard(config),
                 ],
               ),
@@ -216,17 +239,63 @@ class _RainAlertExperimentScreenState
     );
   }
 
-  Widget _sectionTitle(String title) {
+  Widget _sectionTitle(String title, {VoidCallback? onReset}) {
     return Padding(
       padding: const EdgeInsets.only(left: 6, bottom: 8, top: 6),
-      child: Text(
-        title.toUpperCase(),
-        style: const TextStyle(
-          color: Colors.white38,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-        ),
+      child: Row(
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: const TextStyle(
+              color: Colors.white38,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const Spacer(),
+          // Always-visible reset chip, as in the 'Opcions del mapa' modal
+          // section headers: one tap returns every value of the section to
+          // its default.
+          if (onReset != null)
+            BouncyPressable(
+              scaleDown: 0.92,
+              onTap: onReset,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF007AFF).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFF007AFF).withValues(alpha: 0.3),
+                    width: 0.8,
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      CupertinoIcons.arrow_counterclockwise,
+                      size: 12,
+                      color: Color(0xFF60A5FA),
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'Restablir',
+                      style: TextStyle(
+                        color: Color(0xFF60A5FA),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -323,6 +392,44 @@ class _RainAlertExperimentScreenState
   }
 
   // ---------------------------------------------------------------------------
+  // Section resets ('Restablir' chips): every tunable of the section back to
+  // its default in one tap. `enabled` is preserved — resetting the tunables
+  // must never silently switch the experiment off.
+  // ---------------------------------------------------------------------------
+
+  void _resetConfig() {
+    ref.read(rainAlertConfigProvider.notifier).update(
+          (c) => c.copyWith(
+            leadTimeMinutes: 15,
+            sensitivity: RainAlertSensitivity.conservative,
+            locationMode: RainAlertLocationMode.alwaysGps,
+            quietHoursEnabled: false,
+            quietStartHour: 23,
+            quietEndHour: 8,
+            forecastHorizonDays: 1,
+            maxCadence: RainAlertMaxCadence.minutes10,
+          ),
+        );
+  }
+
+  void _resetAdvancedWeights() {
+    ref.read(rainAlertConfigProvider.notifier).update(
+          (c) => c.copyWith(
+            weightAdvection: 0.5,
+            weightTrend: 0.3,
+            weightForecast: 0.2,
+          ),
+        );
+  }
+
+  void _resetTestCountdown() {
+    setState(() {
+      _testCountdownSeconds = 15;
+      _testTextSeconds = 30;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
   // Testing card: exercise the pipeline without waiting for rain
   // ---------------------------------------------------------------------------
 
@@ -335,7 +442,35 @@ class _RainAlertExperimentScreenState
             icon: CupertinoIcons.infinite,
             color: const Color(0xFF32ADE6),
             label: 'Live Update de prova',
-            value: 'demo: vigilant → iminent → pluja → es tanca',
+            value: "vigilant → compte enrere → 'Comença a ploure ara'",
+          ),
+          const SizedBox(height: 6),
+          // Demo timing. Each of the two text phases (watching and "ara")
+          // holds for the text duration; the countdown between them scales
+          // on its own slider.
+          _RangeSlider(
+            value: _testCountdownSeconds,
+            min: 5,
+            max: 60,
+            divisions: 11,
+            label: "Durada del compte enrere",
+            defaultValue: 15,
+            onReset: () => setState(() => _testCountdownSeconds = 15),
+            displayValueFormatter: (v) => '${v.round()} s',
+            onChanged: (v) => setState(() => _testCountdownSeconds = v),
+            onChangeEnd: (v) => setState(() => _testCountdownSeconds = v),
+          ),
+          _RangeSlider(
+            value: _testTextSeconds,
+            min: 5,
+            max: 60,
+            divisions: 11,
+            label: "Durada dels textos (vigilància i 'ara')",
+            defaultValue: 30,
+            onReset: () => setState(() => _testTextSeconds = 30),
+            displayValueFormatter: (v) => '${v.round()} s',
+            onChanged: (v) => setState(() => _testTextSeconds = v),
+            onChangeEnd: (v) => setState(() => _testTextSeconds = v),
           ),
           const SizedBox(height: 10),
           Row(
@@ -350,7 +485,14 @@ class _RainAlertExperimentScreenState
                     // transitions watching → imminent → ongoing → close.
                     if (!await _ensureNotificationsEnabledForTest()) return;
                     final ok = await RainAlertService.instance
-                        .showTestLiveUpdate();
+                        .showTestLiveUpdate(
+                          countdown: Duration(
+                            seconds: _testCountdownSeconds.round(),
+                          ),
+                          textPhase: Duration(
+                            seconds: _testTextSeconds.round(),
+                          ),
+                        );
                     _toast(
                       ok
                           ? "Demo en curs: mira la notificació d'Android."
@@ -454,7 +596,7 @@ class _RainAlertExperimentScreenState
                 : 'Concedeix',
             onAction: backgroundLocationNeeded
                 ? () async {
-                    await _openSettingsPage('openAppSettings');
+                    await _openSettingsPage('openLocationPermissionSettings');
                     await _refreshPermissionStatus();
                   }
                 : null,
@@ -567,6 +709,10 @@ class _RainAlertExperimentScreenState
             max: 60,
             divisions: 11,
             label: 'Antelació de l\'avís',
+            defaultValue: 15,
+            onReset: () => ref
+                .read(rainAlertConfigProvider.notifier)
+                .update((c) => c.copyWith(leadTimeMinutes: 15)),
             displayValueFormatter: (v) => '${v.round()} min',
             onChanged: (_) {},
             onChangeEnd: (v) => ref
@@ -629,6 +775,10 @@ class _RainAlertExperimentScreenState
               max: 23,
               divisions: 23,
               label: 'Inici silenci',
+              defaultValue: 23,
+              onReset: () => ref
+                  .read(rainAlertConfigProvider.notifier)
+                  .update((c) => c.copyWith(quietStartHour: 23)),
               displayValueFormatter: (v) => '${v.round()}:00',
               onChanged: (_) {},
               onChangeEnd: (v) => ref
@@ -641,6 +791,10 @@ class _RainAlertExperimentScreenState
               max: 23,
               divisions: 23,
               label: 'Fi silenci',
+              defaultValue: 8,
+              onReset: () => ref
+                  .read(rainAlertConfigProvider.notifier)
+                  .update((c) => c.copyWith(quietEndHour: 8)),
               displayValueFormatter: (v) => '${v.round()}:00',
               onChanged: (_) {},
               onChangeEnd: (v) => ref
@@ -655,6 +809,10 @@ class _RainAlertExperimentScreenState
             max: 3,
             divisions: 2,
             label: 'Rang de dies de la porta diària',
+            defaultValue: 1,
+            onReset: () => ref
+                .read(rainAlertConfigProvider.notifier)
+                .update((c) => c.copyWith(forecastHorizonDays: 1)),
             displayValueFormatter: (v) => '${v.round()} d',
             onChanged: (_) {},
             onChangeEnd: (v) => ref
@@ -695,6 +853,10 @@ class _RainAlertExperimentScreenState
             min: 0.1,
             max: 1.0,
             label: 'Pes advecció (MeteoCat nowcast)',
+            defaultValue: 0.5,
+            onReset: () => ref
+                .read(rainAlertConfigProvider.notifier)
+                .update((c) => c.copyWith(weightAdvection: 0.5)),
             displayValueFormatter: (v) => v.toStringAsFixed(2),
             onChanged: (_) {},
             onChangeEnd: (v) => ref
@@ -707,6 +869,10 @@ class _RainAlertExperimentScreenState
             min: 0.0,
             max: 0.6,
             label: 'Pes tendència radar',
+            defaultValue: 0.3,
+            onReset: () => ref
+                .read(rainAlertConfigProvider.notifier)
+                .update((c) => c.copyWith(weightTrend: 0.3)),
             displayValueFormatter: (v) => v.toStringAsFixed(2),
             onChanged: (_) {},
             onChangeEnd: (v) => ref
@@ -719,6 +885,10 @@ class _RainAlertExperimentScreenState
             min: 0.0,
             max: 0.5,
             label: 'Pes predicció diària',
+            defaultValue: 0.2,
+            onReset: () => ref
+                .read(rainAlertConfigProvider.notifier)
+                .update((c) => c.copyWith(weightForecast: 0.2)),
             displayValueFormatter: (v) => v.toStringAsFixed(2),
             onChanged: (_) {},
             onChangeEnd: (v) => ref
@@ -834,12 +1004,15 @@ class _CardDivider extends StatelessWidget {
 
 /// Maps a [min, max] range onto the normalized (0–1) [CupertinoLiquidSlider].
 /// Keeps the jelly-thumb/slider visuals of the shared control while exposing
-/// physical units (minutes, hours, weights).
+/// physical units (minutes, hours, weights). [defaultValue] + [onReset]
+/// enable the package's per-slider reset gem, as in the layer panel.
 class _RangeSlider extends StatelessWidget {
   final double min;
   final double max;
   final int? divisions;
   final double value;
+  final double? defaultValue;
+  final VoidCallback? onReset;
   final String? label;
   final String Function(double value)? displayValueFormatter;
   final ValueChanged<double>? onChanged;
@@ -851,6 +1024,8 @@ class _RangeSlider extends StatelessWidget {
     required this.value,
     required this.onChangeEnd,
     this.divisions,
+    this.defaultValue,
+    this.onReset,
     this.label,
     this.displayValueFormatter,
     this.onChanged,
@@ -863,6 +1038,10 @@ class _RangeSlider extends StatelessWidget {
       value: norm,
       divisions: divisions,
       label: label,
+      defaultValue: defaultValue == null
+          ? null
+          : ((defaultValue! - min) / (max - min)).clamp(0.0, 1.0),
+      onReset: onReset,
       displayValueFormatter: (v) =>
           displayValueFormatter?.call(min + v * (max - min)) ??
           (min + v * (max - min)).toStringAsFixed(1),

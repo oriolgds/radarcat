@@ -274,8 +274,11 @@ class RainAlertService {
     final prefs = await SharedPreferences.getInstance();
 
     if (decision.rainOngoing) {
-      // Episode active: close any pending alert, mark the episode.
+      // Episode active: close any pending alert, mark the episode. Also
+      // cancel any still-pending scheduled "Comença a ploure ara" re-post
+      // so it cannot overwrite the ongoing notification later.
       await _notifier.cancelAlert();
+      await _notifier.cancelLiveUpdate();
       final existing = prefs.getString(_episodeArrivalKey);
       if (existing == null) {
         await prefs.setString(
@@ -343,6 +346,14 @@ class RainAlertService {
           locationName: locationName,
           arrivalAtUtc: arrival,
           intensityLabel: intensity,
+        ),
+      );
+      // The final "Comença a ploure ara" expansion must happen at the
+      // arrival time even when no radar check is running then.
+      unawaited(
+        _notifier.scheduleLiveUpdateStartingNow(
+          at: arrival,
+          locationName: locationName,
         ),
       );
     }
@@ -560,54 +571,86 @@ class RainAlertService {
   // ---------------------------------------------------------------------------
 
   // Compressed demo episode (see [showTestLiveUpdate]): a full lifecycle —
-  // watching → imminent with a live countdown → rain ongoing → withdrawn —
-  // so the Proves card shows how a real live update behaves, not a static
-  // frame. Each phase is shorter than the overlay's 8 s auto-dismiss.
+  // watching → imminent with a live countdown → "Comença a ploure ara" →
+  // withdrawn — so the Proves card shows how a real live update behaves, not
+  // a static frame. The rain glyph animates through the whole episode by
+  // cycling its three frames (drops fall → land → reform); the re-posts keep
+  // `when` fixed, so the chip countdown is unaffected.
   Timer? _demoImminent;
-  Timer? _demoOngoing;
+  Timer? _demoAnim;
+  Timer? _demoStartingNow;
   Timer? _demoClose;
 
   void _cancelDemoTimers() {
     _demoImminent?.cancel();
-    _demoOngoing?.cancel();
+    _demoAnim?.cancel();
+    _demoStartingNow?.cancel();
     _demoClose?.cancel();
-    _demoImminent = _demoOngoing = _demoClose = null;
+    _demoImminent = _demoAnim = _demoStartingNow = _demoClose = null;
   }
 
   /// Runs the compressed demo episode through the production dispatcher —
   /// the same path the engine uses (LIVE_UPDATE_PLAN.md §4). It plays on the
-  /// Android Live Update notification: watching → imminent → ongoing →
-  /// withdrawn.
-  Future<bool> showTestLiveUpdate() async {
+  /// Android Live Update notification: watching → imminent (animated rain
+  /// glyph + countdown) → "Comença a ploure ara" → withdrawn. [countdown]
+  /// scales the imminent phase; [textPhase] sets how long each of the two
+  /// text phases (watching and "ara") stays readable — in production those
+  /// phases last minutes (lead times ≥ 15 min), not seconds.
+  Future<bool> showTestLiveUpdate({
+    Duration countdown = const Duration(seconds: 15),
+    Duration textPhase = const Duration(seconds: 30),
+  }) async {
     _cancelDemoTimers();
     final live = RainLiveUpdateDispatcher.instance;
-    await live.present(
-      const RainLiveUpdateState(
-        phase: RainLivePhase.watching,
-        locationName: 'Prova',
-      ),
+    var state = const RainLiveUpdateState(
+      phase: RainLivePhase.watching,
+      locationName: 'Prova',
     );
-    _demoImminent = Timer(const Duration(milliseconds: 2500), () {
-      live.present(
-        RainLiveUpdateState(
-          phase: RainLivePhase.imminent,
-          locationName: 'Prova',
-          arrivalAtUtc: DateTime.now().toUtc().add(const Duration(seconds: 6)),
-          intensityLabel: 'moderada',
+    await live.present(state);
+    // Glyph animation runs from the very first frame — the pill icon cycles
+    // its three drawable frames for the whole episode. On the startingNow
+    // beat the service swaps to the dense heavy glyph, so the anim stops
+    // there to keep that silhouette on screen.
+    var frame = 0;
+    _demoAnim = Timer.periodic(const Duration(milliseconds: 600), (_) {
+      frame = (frame + 1) % 3;
+      // animateIcon: the promoted pill caches its small icon between
+      // expand/collapse, so each frame re-post must cancel + re-post
+      // natively to force the pill to rebind the glyph.
+      unawaited(
+        _notifier.showLiveUpdate(
+          state: state,
+          iconVariant: frame,
+          animateIcon: true,
         ),
       );
-      _demoOngoing = Timer(const Duration(seconds: 6), () {
+    });
+    _demoImminent = Timer(textPhase, () {
+      state = RainLiveUpdateState(
+        phase: RainLivePhase.imminent,
+        locationName: 'Prova',
+        arrivalAtUtc: DateTime.now().toUtc().add(countdown),
+        intensityLabel: 'moderada',
+      );
+      live.present(state);
+      // The "ara" beat lands at the arrival instant (as the production
+      // exact-alarm re-post does) and then holds a full reading phase.
+      _demoStartingNow = Timer(countdown, () {
+        _demoAnim?.cancel();
         live.present(
           const RainLiveUpdateState(
-            phase: RainLivePhase.ongoing,
+            phase: RainLivePhase.startingNow,
             locationName: 'Prova',
             intensityLabel: 'moderada',
           ),
         );
-        _demoClose = Timer(const Duration(seconds: 4), () {
-          live.close();
-        });
       });
+      _demoClose = Timer(
+        countdown + textPhase,
+        () {
+          live.close();
+        },
+      );
     });
     return true;
   }

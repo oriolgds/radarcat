@@ -37,6 +37,24 @@ class MainActivity : FlutterActivity() {
                     "openAppSettings" -> {
                         result.success(openAppSettings())
                     }
+                    "openLocationPermissionSettings" -> {
+                        result.success(openLocationPermissionSettings())
+                    }
+                    "showLiveUpdate" -> {
+                        // Native Android 16/17 progress-template Live Update
+                        // with the chip countdown chronometer (see
+                        // RainLiveUpdateNotification). Dart falls back to the
+                        // flutter_local_notifications path when this is not
+                        // implemented (background isolate).
+                        val args = call.arguments as? Map<*, *>
+                        result.success(
+                            if (args == null) {
+                                false
+                            } else {
+                                RainLiveUpdateNotification.show(this, args)
+                            }
+                        )
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -76,6 +94,27 @@ class MainActivity : FlutterActivity() {
             true
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /** Opens the app's Location permission page directly — the screen where
+     * "Permetre sempre" is chosen. The action and the permission extra are
+     * hidden from the SDK but handled by AOSP Settings (the single-permission
+     * extra since Android 12); falls back to the app details page when the
+     * platform cannot resolve the dedicated page. */
+    private fun openLocationPermissionSettings(): Boolean {
+        return try {
+            val intent = Intent("android.settings.MANAGE_APP_PERMISSIONS").apply {
+                putExtra(Intent.EXTRA_PACKAGE_NAME, packageName)
+                putExtra(
+                    "android.intent.extra.PERMISSION_NAME",
+                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                )
+            }
+            startActivity(intent)
+            true
+        } catch (e: Exception) {
+            openAppSettings()
         }
     }
 

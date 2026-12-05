@@ -75,6 +75,10 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // NotificationCompat.ProgressStyle + setRequestPromotedOngoing for the
+    // native Live Update builder (RainLiveUpdateNotification.kt); the plugin's
+    // own 1.19.0 does not leak to the app module.
+    implementation("androidx.core:core:1.19.0")
 }
 
 flutter {

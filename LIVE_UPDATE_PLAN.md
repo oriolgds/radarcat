@@ -123,9 +123,48 @@ source), not on hardware.
 
 ## 5. Open assumptions
 
-- If a future iteration wants a *live-ticking* countdown inside the
-  notification between radar checks, that requires a native RemoteViews
-  Chronometer or cadence-aligned re-posts; the current design intentionally
-  updates only on phase/text change to avoid notification churn.
+- **No "0s" flash, final expansion, animated glyph.** The chronometer runs
+  only during the imminent count-down — a fresh count-up always starts by
+  flashing "0s", so watching/ongoing/startingNow show the icon alone. When
+  the countdown is finishing, a `startingNow` phase re-posts with
+  "Començarà a ploure ara", the heavy-rain glyph and the full track (the
+  re-post is what makes the system animate/expand the chip), and the episode
+  then closes. In production that re-post is scheduled at the arrival time
+  (exact alarm, plugin fallback path) so it happens even with no radar check
+  running then. The rain glyph animates by cycling three frames (long
+  streaks → landed dots → fresh drops under the cloud — silhouettes chosen
+  to be distinct at chip size) via ~600 ms re-posts while the demo runs —
+  re-posts keep `when` fixed, so the countdown is unaffected; a system
+  notification cannot loop an animation on its own, so production relies on
+  the phase-based icon changes (base → heavy rain).
+- **Status-bar chip (implemented).** The promoted pill renders only the small
+  icon plus the system timer text — never the title/body, so custom copy like
+  "Començarà a ploure ara" is visible only when the notification is expanded
+  in the shade/lock screen. Without a chronometer the timer defaults to
+  elapsed-since-post (the meaningless "0s"), which every non-imminent phase
+  now hides with `setShowWhen(false)` natively and `showWhen: false` on the
+  plugin paths. The native builder sets no `contentIntent`, so the pill is
+  not clickable (the plugin fallback always attaches a launch intent —
+  accepted limitation for the background-isolate path). The §5 fallback
+  builder landed natively (`RainLiveUpdateNotification.kt` on the
+  `radarcat/rain_alert` channel): full progress template + rain-glyph small
+  icon (`res/drawable/ic_rain_live*.xml`) + a chronometer tuned per phase —
+  count-down to arrival while imminent ("~29 min"), nothing while
+  watching/startingNow/ongoing — so the chip ticks without any re-post
+  or click. Dart calls the native path first and falls back to the plugin's
+  `ProgressStyleInformation` with the same
+  `when`/`usesChronometer`/`chronometerCountDown` fields when the channel is
+  unreachable (WorkManager background isolate).
+- **Permissions are never requested at enable time.** Toggling the experiment
+  on just flips the config. The notification permission is requested (runtime
+  dialog) when the test button is clicked; the checklist card surfaces each
+  permission with a direct jump — background location goes straight to the
+  app's Location permission page (hidden `MANAGE_APP_PERMISSIONS` action with
+  the single-permission extra, app-details fallback) — and the checklist
+  re-checks on every app resume so returning from Settings reflects reality.
+- If a future iteration wants a *live-ticking* countdown in the shade body
+  text between radar checks, that needs cadence-aligned re-posts; the current
+  design intentionally updates only on phase/text change to avoid notification
+  churn.
 - `rainLiveEtaLabel`'s seconds granularity below two minutes is shared with the
   demo; if production ETAs never get that close in practice, it is harmless.

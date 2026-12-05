@@ -3,12 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/services/rain_alert/rain_alert_config.dart';
-import '../../core/services/rain_alert/rain_alert_notification_service.dart';
 import '../providers/rain_alert_providers.dart';
 import '../widgets/cupertino_glass.dart';
-import '../widgets/glass_feedback.dart';
 import 'rain_alert_experiment_screen.dart';
-import 'rain_alert_permission_flow.dart';
 
 /// Experimental features page (RAIN_ALERT_PLAN.md §5). A light list: one
 /// switch tile per experiment. Tapping a row opens the experiment's detail
@@ -25,47 +22,6 @@ class ExperimentalScreen extends ConsumerStatefulWidget {
 }
 
 class _ExperimentalScreenState extends ConsumerState<ExperimentalScreen> {
-  void _toast(
-    String msg, {
-    GlassToastVariant variant = GlassToastVariant.info,
-  }) {
-    if (!mounted) return;
-    GlassToast.show(context, message: msg, variant: variant);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Enable flow (plan §6) — progressive, user-initiated, never a wall.
-  // ---------------------------------------------------------------------------
-
-  Future<bool> _onEnableRainAlert() async {
-    final notificationsGranted = await RainAlertNotificationService()
-        .requestNotificationPermission();
-    if (!notificationsGranted) {
-      _toast(
-        'Sense permís de notificacions no es poden mostrar avisos.',
-        variant: GlassToastVariant.warning,
-      );
-    }
-
-    // Background location: only when "Sempre GPS" is selected. A glass
-    // pre-prompt explains why before opening system settings.
-    if (ref.read(rainAlertConfigProvider).locationMode ==
-        RainAlertLocationMode.alwaysGps) {
-      if (!mounted) return true;
-      await ensureBackgroundLocation(context);
-    }
-
-    final exact = await RainAlertNotificationService()
-        .requestExactAlarmsPermission();
-    if (exact == false) {
-      _toast(
-        "Sense alarmes exactes l'avís pot arribar amb alguns minuts de retard.",
-        variant: GlassToastVariant.warning,
-      );
-    }
-    return true;
-  }
-
   // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
@@ -185,10 +141,9 @@ class _ExperimentalScreenState extends ConsumerState<ExperimentalScreen> {
               );
             },
             onChanged: (value) async {
-              if (value) {
-                final ok = await _onEnableRainAlert();
-                if (!ok) return;
-              }
+              // No permission prompts on enable: permissions are requested
+              // when they are needed (test button) and surfaced in the
+              // detail page's checklist.
               await ref
                   .read(rainAlertConfigProvider.notifier)
                   .update((c) => c.copyWith(enabled: value));

@@ -8,7 +8,24 @@ library;
 import 'rain_alert_notification_service.dart';
 
 /// Lifecycle of a watched rain episode.
-enum RainLivePhase { watching, imminent, ongoing, closed }
+enum RainLivePhase {
+  /// Risk window being watched: no arrival yet.
+  watching,
+
+  /// Arrival known, countdown running on the chip.
+  imminent,
+
+  /// Final stretch: the countdown is finishing — the Live Update re-posts
+  /// with "Comença a ploure ara" and the heavy-rain icon, which is also
+  /// what makes the system expand the chip one last time.
+  startingNow,
+
+  /// Rain confirmed at the point.
+  ongoing,
+
+  /// Episode closed: everything withdrawn.
+  closed,
+}
 
 class RainLiveUpdateState {
   final RainLivePhase phase;
@@ -64,6 +81,8 @@ String rainLiveUpdateText(RainLiveUpdateState state, {DateTime? nowUtc}) {
       return 'Pluja a ${state.locationName} en '
           '${rainLiveEtaLabel(state, nowUtc: nowUtc)}'
           '${intensity == null ? '' : ' · intensitat $intensity'}';
+    case RainLivePhase.startingNow:
+      return 'Comença a ploure ara';
     case RainLivePhase.ongoing:
       return 'Pluja en curs a ${state.locationName}';
     case RainLivePhase.closed:
