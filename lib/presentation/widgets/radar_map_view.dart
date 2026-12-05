@@ -140,32 +140,31 @@ class _RadarMapViewState extends ConsumerState<RadarMapView> {
             // 2. EUMETSAT Satellite Layer (WMS)
             const _SatelliteLayerWidget(),
 
-            // 3. ICGC Municipis Polygons (isolated, memoized, with hardware simplification)
+            // 3. High-Performance Radar Layer — WRAPPED in RepaintBoundary
+            // (plan §4.2): isolates radar frame cross-fades from basemap/satellite/polygons
+            RepaintBoundary(
+              key: const ValueKey('radar_animation_layer'),
+              child: const _RadarAnimationLayer(),
+            ),
+
+            // 4. ICGC Municipis Polygons (isolated, memoized, with hardware simplification)
             _MunicipisLayerWidget(currentZoom: _currentZoom),
 
-            // 4. ICGC Comarques Polygons (isolated, memoized)
+            // 5. ICGC Comarques Polygons (isolated, memoized)
             _ComarquesLayerWidget(currentZoom: _currentZoom),
 
-            // 5. Comarques Centroid Text Labels (only shown when zoomed in)
+            // 6. Comarques Centroid Text Labels (only shown when zoomed in)
             _ComarquesLabelsWidget(currentZoom: _currentZoom),
 
-            // 6. Meteocat XEMA Weather Stations Layer
+            // 7. Meteocat XEMA Weather Stations Layer
             const _XemaStationsLayerWidget(),
 
-            // 7. Favorite & Search Markers
+            // 8. Favorite & Search Markers
             const _SearchAndFavoritesMarkersWidget(),
 
-            // 8. User GPS Location & Compass Cone (isolated to prevent 60fps full-map rebuilds)
+            // 9. User GPS Location & Compass Cone (isolated to prevent 60fps full-map rebuilds)
             const _UserLocationLayerWidget(),
           ],
-        ),
-
-        // 3. High-Performance Radar Layer — EXTRACTED outside FlutterMap
-        // (plan §4.2): isolating radar frame updates from basemap/satellite/polygons
-        // prevents full-map repaints when radar frames cross-fade.
-        RepaintBoundary(
-          key: const ValueKey('radar_animation_layer'),
-          child: const _RadarAnimationLayer(),
         ),
 
         // Tap-acknowledgment pings, one RepaintBoundary each (plan §4.2).
