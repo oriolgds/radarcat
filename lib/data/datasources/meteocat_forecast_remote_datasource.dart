@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 
@@ -58,7 +59,11 @@ class MeteocatForecastRemoteDataSource {
       );
 
       if (response.statusCode == 200 && response.data != null) {
-        final parsed = parseGeneralForecastFromHtml(response.data!);
+        // HTML scraping runs many regex passes over a large page — parse on
+        // a background isolate so the UI never stalls on arrival.
+        final parsed = await Isolate.run(
+          () => parseGeneralForecastFromHtml(response.data!),
+        );
         if (parsed.isNotEmpty) {
           _cachedGeneralForecast = parsed;
           _generalForecastCacheTime = DateTime.now();
@@ -287,10 +292,15 @@ class MeteocatForecastRemoteDataSource {
       );
     }
 
-    final forecast = parseMunicipalForecastFromHtml(
-      html: response.data!,
-      municipalityCode: cleanCode,
-      fallbackName: fallbackName,
+    // Municipal pages are large tabular HTML; regex parsing is heavy enough
+    // to jank the radar map when a forecast opens, so it runs off the UI
+    // isolate.
+    final forecast = await Isolate.run(
+      () => parseMunicipalForecastFromHtml(
+        html: response.data!,
+        municipalityCode: cleanCode,
+        fallbackName: fallbackName,
+      ),
     );
 
     _municipalCache[cleanCode] = (

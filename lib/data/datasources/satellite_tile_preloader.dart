@@ -153,13 +153,19 @@ class SatelliteTilePreloader {
 
     if (isCancelled?.call() == true) return;
 
-    // Pre-warm Flutter's decoded GPU image cache
-    for (final url in urls) {
+    // Pre-warm Flutter's decoded GPU image cache. Resolving every frame's
+    // tiles in one loop triggered a synchronous PNG-decode burst on the UI
+    // isolate right as satellite playback starts — stagger in batches
+    // (plan §4.2).
+    for (var i = 0; i < urls.length; i++) {
       if (isCancelled?.call() == true) return;
       CachedTileImageProvider(
-        url: url,
+        url: urls[i],
         sourceKey: 'eumetsat',
       ).resolve(ImageConfiguration.empty);
+      if (i % 12 == 11) {
+        await Future<void>.delayed(const Duration(milliseconds: 12));
+      }
     }
   }
 }

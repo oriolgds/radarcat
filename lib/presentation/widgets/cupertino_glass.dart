@@ -1034,9 +1034,12 @@ class _CupertinoLiquidSliderState extends State<CupertinoLiquidSlider> {
   }
 }
 
-/// Cupertino Glass Icon Button: authentic Apple Liquid Crystal refraction
-/// (iOS 26 tactile optics) via AdaptiveGlass with live map backdrop sampling,
-/// specular rim highlights, and spring press physics.
+/// Cupertino Glass Icon Button: Apple Liquid Crystal optics via static
+/// inline crystal tint (zero backdrop sampling) with specular rim highlights
+/// and spring press physics. Map-side chrome sits over a continuously
+/// animating map — one live BackdropFilter per button would force a
+/// full-screen re-blur every frame, so buttons use tinted translucency
+/// instead (AGENTS.md §2.1 + performance directives).
 class CupertinoGlassIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
@@ -1105,18 +1108,21 @@ class CupertinoGlassIconButton extends StatelessWidget {
                 ),
                 child: Stack(
                   children: [
-                    // Layer 0: Real refractive crystal glass (iOS 26 tactile optics),
-                    // sampling the live map behind it.
+                    // Layer 0: Inline crystal tint (AGENTS.md §3.4): static
+                    // translucent fill, zero backdrop sampling, with the
+                    // active-state gradient fading in on top.
                     Positioned.fill(
-                      child: AdaptiveGlass(
-                        shape: LiquidRoundedSuperellipse(
-                          borderRadius: AppGlassTheme.radiusControl,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.14 + 0.04 * t),
+                              Colors.white.withValues(alpha: 0.06 + 0.02 * t),
+                            ],
+                          ),
                         ),
-                        settings: AppGlassTheme.crystalInteractive(),
-                        quality: AppGlassTheme.platformDefaultQuality,
-                        platformViewBackdrop: true,
-                        allowElevation: true,
-                        useOwnLayer: true,
                         child: Opacity(
                           opacity: t,
                           child: DecoratedBox(

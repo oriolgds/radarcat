@@ -860,6 +860,7 @@ class _MunicipalForecastScreenState
                                   child: AppleWeatherIcon(
                                     code: skyMarkers[i].code,
                                     size: 20,
+                                    loop: false,
                                   ),
                                 ),
                               ),

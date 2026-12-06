@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -410,19 +411,199 @@ class _BasemapLayerWidgetState extends ConsumerState<_BasemapLayerWidget>
   }
 }
 
-class _MunicipisLayerWidget extends ConsumerStatefulWidget {
+class _MunicipisLayerWidget extends ConsumerWidget {
   final double currentZoom;
 
   const _MunicipisLayerWidget({required this.currentZoom});
 
   @override
-  ConsumerState<_MunicipisLayerWidget> createState() =>
-      _MunicipisLayerWidgetState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showMunicipis = ref.watch(
+      layerSettingsProvider.select((s) => s.showMunicipis),
+    );
+    final opacity = ref.watch(
+      layerSettingsProvider.select((s) => s.municipisOpacity),
+    );
+
+    if (!showMunicipis || opacity <= 0.01) return const SizedBox.shrink();
+
+    return _BorderLinesLayer(
+      data: ref.watch(municipisDataProvider),
+      opacity: opacity,
+      currentZoom: currentZoom,
+      color: const Color(0xFF646464),
+      strokeWidth: 0.8,
+    );
+  }
+}
+
+/// Simplification tiers: (min zoom threshold, Douglas-Peucker tolerance in
+/// degrees). Coarser when zoomed out so distant municipalities don't
+/// tessellate thousands of invisible vertices.
+const List<(double, double)> _kSimplifyTiers = [
+  (12, 0.0),
+  (10, 0.0005),
+  (8, 0.0015),
+  (6, 0.003),
+  (0, 0.006),
+];
+
+double _toleranceForZoom(double zoom) {
+  for (final (minZoom, tolerance) in _kSimplifyTiers) {
+    if (zoom >= minZoom) return tolerance;
+  }
+  return 0.006;
+}
+
+/// Runs Douglas-Peucker for every tolerance tier in a background isolate so
+/// initial GeoJSON arrival and zoom-tier switches never spike the UI thread.
+Future<Map<double, List<List<LatLng>>>> _simplifyAllTiersInIsolate(
+  List<List<LatLng>> lines,
+) {
+  return Isolate.run(() {
+    return <double, List<List<LatLng>>>{
+      for (final (minZoom, tolerance) in _kSimplifyTiers)
+        minZoom: tolerance <= 0
+            ? lines
+            : lines
+                  .map((pts) => _simplifyRing(pts, tolerance))
+                  .toList(growable: false),
+    };
+  });
+}
+
+/// Shared boundary-lines renderer for the municipis and comarques GeoJSON
+/// layers (plan §4.2 polygon layers):
+/// - Simplification is precomputed per zoom tier ONCE per dataset in a
+///   background isolate; tier switches are pure map lookups (no main-thread
+///   Douglas-Peucker spike on zoom crossings).
+/// - Polylines carry fixed opaque colors; the user opacity slider is applied
+///   once at the layer level via `Opacity`, so dragging it never rebuilds
+///   polyline objects or geometry.
+class _BorderLinesLayer extends StatefulWidget {
+  final AsyncValue<GeoJsonLayerData> data;
+  final double opacity;
+  final double currentZoom;
+  final Color color;
+  final double strokeWidth;
+
+  const _BorderLinesLayer({
+    required this.data,
+    required this.opacity,
+    required this.currentZoom,
+    required this.color,
+    required this.strokeWidth,
+  });
+
+  @override
+  State<_BorderLinesLayer> createState() => _BorderLinesLayerState();
+}
+
+class _BorderLinesLayerState extends State<_BorderLinesLayer> {
+  GeoJsonLayerData? _lastData;
+  List<List<LatLng>>? _lines;
+
+  /// Simplified geometry per zoom tier, computed in a background isolate.
+  Map<double, List<List<LatLng>>>? _simplifiedTiers;
+  int _simplificationGeneration = 0;
+
+  double? _lastTier;
+  List<Polyline>? _cachedPolylines;
+
+  void _scheduleSimplification() {
+    final lines = _lines!;
+    final generation = ++_simplificationGeneration;
+    _simplifyAllTiersInIsolate(lines)
+        .then(
+          (tiers) {
+            if (!mounted || generation != _simplificationGeneration) return;
+            setState(() => _simplifiedTiers = tiers);
+          },
+        )
+        .catchError((Object _) {
+          // Isolate failure: fall back to unsimplified geometry rather than
+          // dropping the layer entirely.
+          if (!mounted || generation != _simplificationGeneration) return;
+          setState(() {
+            _simplifiedTiers = {
+              for (final (minZoom, _) in _kSimplifyTiers) minZoom: lines,
+            };
+          });
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.data.when(
+      data: (data) {
+        if (_lastData != data) {
+          _lastData = data;
+          _simplifiedTiers = null;
+          _lastTier = null;
+          _cachedPolylines = null;
+          _lines = data.borderLines.isNotEmpty
+              ? data.borderLines
+              : data.features
+                    .expand((f) => f.rings.map((r) => r.points))
+                    .toList(growable: false);
+          _scheduleSimplification();
+        }
+
+        final tiers = _simplifiedTiers;
+        if (tiers == null || _lines == null) {
+          // Simplification running in the background isolate; the layer
+          // fades in once geometry is ready.
+          return const SizedBox.shrink();
+        }
+
+        final tolerance = _toleranceForZoom(widget.currentZoom);
+        if (_cachedPolylines == null || _lastTier != tolerance) {
+          _lastTier = tolerance;
+          final points = tiers[tolerance] ?? _lines!;
+          _cachedPolylines = List<Polyline>.generate(
+            points.length,
+            (i) => Polyline(
+              points: points[i],
+              color: widget.color,
+              strokeWidth: widget.strokeWidth,
+            ),
+            growable: false,
+          );
+        }
+
+        final reduced =
+            MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+        final layerOpacity = widget.opacity.clamp(0.0, 1.0);
+        // GeoJSON arrival fades in over 350 ms instead of popping at full
+        // opacity (plan §4.2 polygon layers). The PolylineLayer is passed as
+        // `child`, so neither the fade nor opacity slider drags rebuild it.
+        return TweenAnimationBuilder<double>(
+          tween: Tween(end: 1.0),
+          duration: reduced
+              ? Duration.zero
+              : const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+          builder: (context, t, child) => Opacity(
+            opacity: (t * layerOpacity).clamp(0.0, 1.0),
+            child: child,
+          ),
+          child: PolylineLayer(
+            polylines: _cachedPolylines!,
+            simplificationTolerance: tolerance,
+            cullingMargin: 10,
+          ),
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (e, stack) => const SizedBox.shrink(),
+    );
+  }
 }
 
 /// Simplifies a ring of coordinates using Douglas-Peucker to reduce vertex
 /// count and GPU tessellation cost. Tolerance is in degrees; higher = more
-/// aggressive simplification.
+/// aggressive simplification. Runs inside a background isolate via
+/// [_simplifyAllTiersInIsolate].
 List<LatLng> _simplifyRing(List<LatLng> ring, double tolerance) {
   if (ring.length < 3) return ring;
 
@@ -479,212 +660,25 @@ List<LatLng> _simplifyRing(List<LatLng> ring, double tolerance) {
   return sorted.map((i) => ring[i]).toList(growable: false);
 }
 
-class _MunicipisLayerWidgetState extends ConsumerState<_MunicipisLayerWidget> {
-  GeoJsonLayerData? _lastData;
-
-  /// Cached polyline geometry, computed once from raw GeoJSON and reused
-  /// regardless of opacity changes. Opacity is applied only at paint time via
-  /// the `PolylineLayer` color, so dragging the opacity slider never rebuilds
-  /// the geometry.
-  List<Polyline>? _cachedPolylines;
-  double _lastSimplificationTolerance = 0.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final showMunicipis = ref.watch(
-      layerSettingsProvider.select((s) => s.showMunicipis),
-    );
-    final opacity = ref.watch(
-      layerSettingsProvider.select((s) => s.municipisOpacity),
-    );
-    final currentZoom = widget.currentZoom;
-
-    if (!showMunicipis || opacity <= 0.01) return const SizedBox.shrink();
-
-    final municipisAsync = ref.watch(municipisDataProvider);
-
-    // Pick a simplification tolerance that coarsens as we zoom out so distant
-    // municipalities don't tessellate thousands of invisible vertices.
-    final tolerance = switch (currentZoom) {
-      >= 12 => 0.0,
-      >= 10 => 0.0005,
-      >= 8 => 0.0015,
-      >= 6 => 0.003,
-      _ => 0.006,
-    };
-
-    return RepaintBoundary(
-      child: municipisAsync.when(
-        data: (data) {
-          final clampedOpacity = opacity.clamp(0.0, 1.0);
-          final color = const Color(0xFF646464)
-              .withValues(alpha: clampedOpacity);
-          final lines = data.borderLines.isNotEmpty
-              ? data.borderLines
-              : data.features
-                    .expand((f) => f.rings.map((r) => r.points))
-                    .toList(growable: false);
-
-          // Rebuild geometry only when source data or simplification changes,
-          // NOT when opacity changes.
-          if (_cachedPolylines == null ||
-              _lastData != data ||
-              _lastSimplificationTolerance != tolerance) {
-            _lastData = data;
-            _lastSimplificationTolerance = tolerance;
-            _cachedPolylines = lines
-                .map((pts) {
-                  final simplified = tolerance > 0
-                      ? _simplifyRing(pts, tolerance)
-                      : pts;
-                  return Polyline(
-                    points: simplified,
-                    color: color,
-                    strokeWidth: 0.8,
-                  );
-                })
-                .toList(growable: false);
-          } else {
-            // Opacity changed: re-tint existing polylines without rebuilding
-            // geometry.
-            _cachedPolylines = _cachedPolylines!
-                .map(
-                  (p) => Polyline(
-                    points: p.points,
-                    color: color,
-                    strokeWidth: p.strokeWidth,
-                  ),
-                )
-                .toList(growable: false);
-          }
-
-          final reduced =
-              MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-          // GeoJSON arrival fades in over 350 ms instead of popping at full
-          // opacity (plan §4.2 polygon layers).
-          return TweenAnimationBuilder<double>(
-            tween: Tween(end: 1.0),
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 350),
-            curve: Curves.easeOut,
-            builder: (context, t, child) =>
-                Opacity(opacity: t.clamp(0.0, 1.0), child: child),
-            child: PolylineLayer(
-              polylines: _cachedPolylines!,
-              simplificationTolerance: tolerance,
-              cullingMargin: 10,
-            ),
-          );
-        },
-        loading: () => const SizedBox.shrink(),
-        error: (e, stack) => const SizedBox.shrink(),
-      ),
-    );
-  }
-}
-
-class _ComarquesLayerWidget extends ConsumerStatefulWidget {
+class _ComarquesLayerWidget extends ConsumerWidget {
   final double currentZoom;
 
   const _ComarquesLayerWidget({required this.currentZoom});
 
   @override
-  ConsumerState<_ComarquesLayerWidget> createState() =>
-      _ComarquesLayerWidgetState();
-}
-
-class _ComarquesLayerWidgetState extends ConsumerState<_ComarquesLayerWidget> {
-  GeoJsonLayerData? _lastData;
-  List<Polyline>? _cachedPolylines;
-  double _lastSimplificationTolerance = 0.0;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final opacity = ref.watch(
       layerSettingsProvider.select((s) => s.comarquesOpacity),
     );
-    final currentZoom = widget.currentZoom;
+
     if (opacity <= 0.01) return const SizedBox.shrink();
 
-    final comarquesAsync = ref.watch(comarquesDataProvider);
-
-    // Pick a simplification tolerance that coarsens as we zoom out.
-    final tolerance = switch (currentZoom) {
-      >= 12 => 0.0,
-      >= 10 => 0.0005,
-      >= 8 => 0.0015,
-      >= 6 => 0.003,
-      _ => 0.006,
-    };
-
-    return RepaintBoundary(
-      child: comarquesAsync.when(
-        data: (data) {
-          final clampedOpacity = opacity.clamp(0.0, 1.0);
-          final color = const Color(0xFF222222)
-              .withValues(alpha: clampedOpacity);
-          final lines = data.borderLines.isNotEmpty
-              ? data.borderLines
-              : data.features
-                    .expand((f) => f.rings.map((r) => r.points))
-                    .toList(growable: false);
-
-          // Rebuild geometry only when source data or simplification changes,
-          // NOT when opacity changes.
-          if (_cachedPolylines == null ||
-              _lastData != data ||
-              _lastSimplificationTolerance != tolerance) {
-            _lastData = data;
-            _lastSimplificationTolerance = tolerance;
-            _cachedPolylines = lines
-                .map((pts) {
-                  final simplified = tolerance > 0
-                      ? _simplifyRing(pts, tolerance)
-                      : pts;
-                  return Polyline(
-                    points: simplified,
-                    color: color,
-                    strokeWidth: 1.5,
-                  );
-                })
-                .toList(growable: false);
-          } else {
-            // Opacity changed: re-tint existing polylines without rebuilding
-            // geometry.
-            _cachedPolylines = _cachedPolylines!
-                .map(
-                  (p) => Polyline(
-                    points: p.points,
-                    color: color,
-                    strokeWidth: p.strokeWidth,
-                  ),
-                )
-                .toList(growable: false);
-          }
-
-          final reduced =
-              MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-          // GeoJSON arrival fades in over 350 ms instead of popping at full
-          // opacity (plan §4.2 polygon layers).
-          return TweenAnimationBuilder<double>(
-            tween: Tween(end: 1.0),
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 350),
-            curve: Curves.easeOut,
-            builder: (context, t, child) =>
-                Opacity(opacity: t.clamp(0.0, 1.0), child: child),
-            child: PolylineLayer(
-              polylines: _cachedPolylines!,
-              simplificationTolerance: tolerance,
-              cullingMargin: 10,
-            ),
-          );
-        },
-        loading: () => const SizedBox.shrink(),
-        error: (e, stack) => const SizedBox.shrink(),
-      ),
+    return _BorderLinesLayer(
+      data: ref.watch(comarquesDataProvider),
+      opacity: opacity,
+      currentZoom: currentZoom,
+      color: const Color(0xFF222222),
+      strokeWidth: 1.5,
     );
   }
 }
@@ -1700,6 +1694,57 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
       }
     }
 
+    // Build the TileLayers once per provider tick (frame swap / mode change)
+    // and reference the SAME instances inside the fade builder. Fade ticks
+    // (every animation frame) then only update the Opacity alphas — the
+    // TileLayer elements, their flutter_map tile state and their rasterized
+    // RepaintBoundary layers are reused without any rebuild (plan §4.2
+    // playback decoupling).
+    final Widget? slotALayer = _slotATemplate != null
+        ? RepaintBoundary(
+            child: TileLayer(
+              // Stable slot key: flutter_map reloads tile images when the
+              // urlTemplate changes on the same element (TileLayerState
+              // didUpdateWidget), so the element and its caches survive the
+              // per-frame template swap.
+              key: const ValueKey('radar_slotA'),
+              urlTemplate: _slotATemplate!,
+              tileDisplay: const TileDisplay.instantaneous(),
+              keepBuffer: 2,
+              panBuffer: 1,
+              tileProvider: MeteocatTileProvider(
+                headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
+              ),
+              minNativeZoom: AppConstants.radarNativeZoom,
+              maxNativeZoom: AppConstants.radarNativeZoom,
+              maxZoom: 18,
+              errorImage: MemoryImage(kTransparentTileBytes),
+              errorTileCallback: (tile, error, stackTrace) {},
+              userAgentPackageName: 'cat.radarcat.app',
+            ),
+          )
+        : null;
+    final Widget? slotBLayer = _slotBTemplate != null
+        ? RepaintBoundary(
+            child: TileLayer(
+              key: const ValueKey('radar_slotB'),
+              urlTemplate: _slotBTemplate!,
+              tileDisplay: const TileDisplay.instantaneous(),
+              keepBuffer: 2,
+              panBuffer: 1,
+              tileProvider: MeteocatTileProvider(
+                headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
+              ),
+              minNativeZoom: AppConstants.radarNativeZoom,
+              maxNativeZoom: AppConstants.radarNativeZoom,
+              maxZoom: 18,
+              errorImage: MemoryImage(kTransparentTileBytes),
+              errorTileCallback: (tile, error, stackTrace) {},
+              userAgentPackageName: 'cat.radarcat.app',
+            ),
+          )
+        : null;
+
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _fadeAnimation,
@@ -1719,48 +1764,12 @@ class _RadarAnimationLayerState extends ConsumerState<_RadarAnimationLayer>
           return Stack(
             children: [
               // Slot A: Permanent mounted TileLayer with instantaneous tile rendering
-              if (_slotATemplate != null)
-                Opacity(
-                  opacity: opacityA.clamp(0.0, 1.0),
-                  child: TileLayer(
-                    key: ValueKey('radar_slotA_$_slotATemplate'),
-                    urlTemplate: _slotATemplate!,
-                    tileDisplay: const TileDisplay.instantaneous(),
-                    keepBuffer: 3,
-                    panBuffer: 1,
-                    tileProvider: MeteocatTileProvider(
-                      headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
-                    ),
-                    minNativeZoom: AppConstants.radarNativeZoom,
-                    maxNativeZoom: AppConstants.radarNativeZoom,
-                    maxZoom: 18,
-                    errorImage: MemoryImage(kTransparentTileBytes),
-                    errorTileCallback: (tile, error, stackTrace) {},
-                    userAgentPackageName: 'cat.radarcat.app',
-                  ),
-                ),
+              if (slotALayer != null)
+                Opacity(opacity: opacityA.clamp(0.0, 1.0), child: slotALayer),
 
               // Slot B: Permanent mounted TileLayer with instantaneous tile rendering
-              if (_slotBTemplate != null)
-                Opacity(
-                  opacity: opacityB.clamp(0.0, 1.0),
-                  child: TileLayer(
-                    key: ValueKey('radar_slotB_$_slotBTemplate'),
-                    urlTemplate: _slotBTemplate!,
-                    tileDisplay: const TileDisplay.instantaneous(),
-                    keepBuffer: 3,
-                    panBuffer: 1,
-                    tileProvider: MeteocatTileProvider(
-                      headers: const {'User-Agent': 'RadarCAT-Flutter/1.0'},
-                    ),
-                    minNativeZoom: AppConstants.radarNativeZoom,
-                    maxNativeZoom: AppConstants.radarNativeZoom,
-                    maxZoom: 18,
-                    errorImage: MemoryImage(kTransparentTileBytes),
-                    errorTileCallback: (tile, error, stackTrace) {},
-                    userAgentPackageName: 'cat.radarcat.app',
-                  ),
-                ),
+              if (slotBLayer != null)
+                Opacity(opacity: opacityB.clamp(0.0, 1.0), child: slotBLayer),
             ],
           );
         },
@@ -2046,7 +2055,7 @@ class _SatelliteLayerWidgetState extends ConsumerState<_SatelliteLayerWidget>
       ),
       tileProvider: CachedTileProvider(sourceKey: 'eumetsat'),
       tileDisplay: const TileDisplay.instantaneous(),
-      keepBuffer: 3,
+      keepBuffer: 2,
       panBuffer: 1,
       minNativeZoom: 4,
       maxNativeZoom: 8,

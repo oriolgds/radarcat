@@ -243,12 +243,19 @@ class TimelineNotifier extends StateNotifier<TimelineState>
 
       if (epoch != _preloadEpoch) return;
 
-      // Pre-warm Flutter's decoded image cache for all tiles
-      for (final url in urls) {
+      // Pre-warm Flutter's decoded image cache for all tiles. Resolving 243
+      // providers in one synchronous loop kicked off ~243 PNG decodes at
+      // once — a main-isolate CPU burst right as playback starts. Staggered
+      // in small batches so decodes spread over a fraction of a second
+      // (plan §4.2).
+      for (var i = 0; i < urls.length; i++) {
         CachedTileImageProvider(
-          url: url,
+          url: urls[i],
           sourceKey: 'meteocat_radar',
         ).resolve(ImageConfiguration.empty);
+        if (i % 12 == 11) {
+          await Future<void>.delayed(const Duration(milliseconds: 12));
+        }
       }
 
       state = state.copyWith(

@@ -21,18 +21,29 @@ class MeteocatRemoteDataSource {
           );
 
   /// Checks if a tile image exists for a given timestamp.
+  ///
+  /// Uses HEAD (no body transfer) — this probe runs up to 6 times per
+  /// 60-second poll cycle and previously downloaded every candidate tile's
+  /// full PNG body just to read the status line (plan §4.2). Falls back to a
+  /// ranged GET if the server rejects HEAD.
   Future<bool> checkTileExists(String url) async {
+    try {
+      final response = await _dio.head<void>(url);
+      return response.statusCode == 200;
+    } catch (_) {
+      // HEAD unsupported or network hiccup — retry with a bodyless range GET.
+    }
     try {
       final response = await _dio.get<List<int>>(
         url,
         options: Options(
           responseType: ResponseType.bytes,
+          headers: const {'Range': 'bytes=0-0'},
           validateStatus: (status) => status != null && status < 400,
         ),
       );
-      return response.statusCode == 200 &&
-          response.data != null &&
-          response.data!.isNotEmpty;
+      return response.statusCode == 200 ||
+          response.statusCode == 206;
     } catch (_) {
       return false;
     }

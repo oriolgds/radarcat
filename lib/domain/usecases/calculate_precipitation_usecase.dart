@@ -1,3 +1,6 @@
+import 'dart:isolate';
+import 'dart:typed_data';
+
 import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 
@@ -5,6 +8,46 @@ import '../../core/constants/app_constants.dart';
 import '../../core/utils/geo_math.dart';
 import '../../data/datasources/meteocat_remote_datasource.dart';
 import '../entities/app_entities.dart';
+
+/// Decodes every radar tile PNG and samples the rain intensity at ([px], [py])
+/// in one background-isolate pass. Decoding 11 PNGs with package:image costs
+/// tens of milliseconds per frame on the UI isolate — enough to drop frames
+/// on every map tap — so this must never run on the main isolate.
+/// Returns (intensities, missingCount): a frame is missing when its bytes are
+/// absent or undecodable (a decoded pixel can legitimately be 0.0).
+(List<double>, int) _decodeAndSampleTiles(
+  List<Uint8List?> tileBytes,
+  int px,
+  int py,
+) {
+  final intensities = List<double>.filled(tileBytes.length, 0.0);
+  var missing = 0;
+  for (var i = 0; i < tileBytes.length; i++) {
+    final bytes = tileBytes[i];
+    if (bytes == null || bytes.isEmpty) {
+      missing++;
+      continue;
+    }
+    try {
+      final decoded = img.decodePng(bytes);
+      if (decoded == null) {
+        missing++;
+        continue;
+      }
+      final pixel = decoded.getPixelSafe(px, py);
+      intensities[i] = GeoMath.rgbaToRainIntensity(
+        pixel.r.toInt(),
+        pixel.g.toInt(),
+        pixel.b.toInt(),
+        pixel.a.toInt(),
+      );
+    } catch (_) {
+      // Corrupt frames count as missing and stay at 0.0.
+      missing++;
+    }
+  }
+  return (intensities, missing);
+}
 
 class CalculatePrecipitationUseCase {
   final MeteocatRemoteDataSource _dataSource;
@@ -42,9 +85,9 @@ class CalculatePrecipitationUseCase {
       );
     }
 
-    // Fetch and process tiles concurrently
-    var missingCount = 0;
-    final intensities = await Future.wait(
+    // Fetch tiles concurrently (network on the main isolate is fine — the
+    // expensive part, PNG decoding, runs in the isolate below).
+    final tileBytes = await Future.wait(
       dates.map((date) async {
         final url = GeoMath.formatMeteocatTileUrl(
           template: AppConstants.rainUrlTemplate,
@@ -53,32 +96,16 @@ class CalculatePrecipitationUseCase {
           x: xtile,
           yTms: ytileTms,
         );
-
-        final bytes = await _dataSource.fetchTileBytes(url);
-        if (bytes == null || bytes.isEmpty) {
-          missingCount++;
-          return 0.0;
-        }
-
         try {
-          final decoded = img.decodePng(bytes);
-          if (decoded == null) {
-            missingCount++;
-            return 0.0;
-          }
-
-          final pixel = decoded.getPixelSafe(px, py);
-          final r = pixel.r.toInt();
-          final g = pixel.g.toInt();
-          final b = pixel.b.toInt();
-          final a = pixel.a.toInt();
-
-          return GeoMath.rgbaToRainIntensity(r, g, b, a);
+          return await _dataSource.fetchTileBytes(url);
         } catch (_) {
-          missingCount++;
-          return 0.0;
+          return null;
         }
       }),
+    );
+
+    final (intensities, missingCount) = await Isolate.run(
+      () => _decodeAndSampleTiles(tileBytes, px, py),
     );
 
     // Trapezoidal numerical integration

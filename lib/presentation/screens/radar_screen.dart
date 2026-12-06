@@ -11,6 +11,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' hide GlassToast;
 
 import '../../core/theme/app_glass_theme.dart';
 import '../../data/datasources/database/app_database.dart';
+import '../../domain/entities/app_entities.dart';
 import '../providers/layers_providers.dart';
 import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
@@ -42,10 +43,14 @@ class RadarScreen extends ConsumerStatefulWidget {
 class _RadarScreenState extends ConsumerState<RadarScreen>
     with SingleTickerProviderStateMixin {
   late final MapController _mapController;
-  final GlobalKey<GlassContentAwareScopeState> _contentAwareKey =
-      GlobalKey<GlassContentAwareScopeState>();
   StreamSubscription<MapEvent>? _mapEventSub;
-  DateTime _lastSampleRequest = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Chrome brightness verdict derived from the active map content. The
+  /// package's documented escape hatch for content that cannot be captured
+  /// (live maps): instead of GPU-readback sampling the map every 500 ms, the
+  /// verdict follows the selected basemap / satellite layer.
+  final ValueNotifier<Brightness> _chromeBrightness =
+      ValueNotifier<Brightness>(Brightness.light);
   bool _isLayerPanelOpen = false;
   bool _isLandscapeSearchOpen = false;
   bool _isLocating = false;
@@ -63,21 +68,13 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   void initState() {
     super.initState();
     _mapController = MapController();
-    // Drive content-aware chrome sampling from map pans/zooms (the map does
-    // not emit scroll notifications). Throttled by the scope's own async
-    // capture dedup plus a time gate. User-driven gestures also cancel any
-    // in-flight CameraFlyTo (plan §4.1 camera moves).
+    // User-driven gestures cancel any in-flight CameraFlyTo (plan §4.1
+    // camera moves). Chrome brightness is driven by the basemap verdict, not
+    // by map events (no per-pan GPU readbacks).
     _mapEventSub = _mapController.mapEventStream.listen((event) {
       if (event.source != MapEventSource.mapController) {
         CameraFlyTo.cancel();
       }
-      final now = DateTime.now();
-      if (now.difference(_lastSampleRequest) <
-          const Duration(milliseconds: 500)) { // Increased from 250ms to 500ms for performance (plan §4.2)
-        return;
-      }
-      _lastSampleRequest = now;
-      _contentAwareKey.currentState?.requestSample();
     });
 
     _revealController = AnimationController(
@@ -116,6 +113,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   @override
   void dispose() {
     _mapEventSub?.cancel();
+    _chromeBrightness.dispose();
     _mapController.dispose();
     _revealController.dispose();
     super.dispose();
@@ -410,29 +408,44 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final showLegend = ref.watch(
       layerSettingsProvider.select((s) => s.showLegend),
     );
+    final basemap = ref.watch(
+      layerSettingsProvider.select((s) => s.basemap),
+    );
+    final satelliteEnabled = ref.watch(
+      layerSettingsProvider.select((s) => s.satelliteEnabled),
+    );
+
+    // Map-derived chrome verdict (see [_chromeBrightness]): imagery and dark
+    // relief basemaps read dark, vector basemaps read light. Published
+    // post-frame so listeners never run during build.
+    final chromeVerdict =
+        (satelliteEnabled || basemap == BasemapType.pnoa || basemap == BasemapType.hillshade)
+            ? Brightness.dark
+            : Brightness.light;
+    if (_chromeBrightness.value != chromeVerdict) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _chromeBrightness.value = chromeVerdict;
+      });
+    }
 
     final secondaryAnimation = ModalRoute.of(context)?.secondaryAnimation;
     final isReducedMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    final screenContent = GlassContentAwareScope(
-      key: _contentAwareKey,
-      sampleInterval: const Duration(milliseconds: 500), // Increased from 250ms to 500ms for performance (plan §4.2)
-      child: Focus(
+    final screenContent = Focus(
         autofocus: true,
         onKeyEvent: _handleKeyEvent,
         child: Scaffold(
           resizeToAvoidBottomInset: false,
           body: Stack(
             children: [
-              // 1. Full Screen Map (sampled content region for adaptive chrome)
+              // 1. Full Screen Map (chrome brightness follows the basemap
+              // verdict, no GPU content sampling)
               // Reveal stage 1: fade 0→1 over 0–450 ms (plan §4.1).
               Positioned.fill(
                 child: FadeTransition(
                   opacity: _mapReveal,
-                  child: GlassContentAwareContent(
-                    child: RadarMapView(mapController: _mapController),
-                  ),
+                  child: RadarMapView(mapController: _mapController),
                 ),
               ),
 
@@ -604,6 +617,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                 vertical: 10,
                               ),
                               child: GlassContentAwareBrightness(
+                                brightnessOverride: _chromeBrightness,
                                 builder:
                                     (context, chromeBrightness, darkAmount) {
                                       final targetOnSurface =
@@ -816,8 +830,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
             ],
           ),
         ),
-      ),
-    );
+      );
 
     if (secondaryAnimation == null || isReducedMotion) {
       return screenContent;

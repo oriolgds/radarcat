@@ -203,8 +203,10 @@ class _GlassToastViewState extends State<_GlassToastView>
               type: MaterialType.transparency,
               child: CupertinoGlassContainer(
                 borderRadius: 16,
-                blurSigma: 18,
-                platformViewBackdrop: true,
+                // Transient toast over an animating map: solid crystal scrim
+                // instead of a live backdrop blur (no per-frame re-blur).
+                enableBlur: false,
+                blurFallbackColor: const Color(0xCC182430),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 12,

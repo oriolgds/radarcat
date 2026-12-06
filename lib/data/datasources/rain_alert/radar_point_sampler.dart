@@ -4,6 +4,7 @@
 /// zoom 9 and reduces them to small intensity patches for the engine.
 library;
 
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -15,6 +16,57 @@ import '../../../core/utils/geo_math.dart';
 import '../../../domain/entities/app_entities.dart';
 import '../../../domain/usecases/rain_alert_types.dart';
 import '../meteocat_remote_datasource.dart';
+
+/// Runs in a background isolate: decodes the raw radar tile PNGs and samples
+/// the (2r+1)×(2r+1) intensity patch centered at (centerX, centerY). PNG
+/// decoding with package:image is too expensive for the UI isolate; when this
+/// sampler runs on the main isolate (foreground rain-alert checks) it would
+/// jank the radar map on every check. Empty list when nothing decodes.
+List<double> _decodeAndSamplePatch(
+  Map<String, Uint8List> rawTiles,
+  double centerX,
+  double centerY,
+  int r,
+) {
+  final tiles = <String, img.Image>{};
+  rawTiles.forEach((key, bytes) {
+    try {
+      final decoded = img.decodePng(bytes);
+      if (decoded != null) tiles[key] = decoded;
+    } catch (_) {
+      // Undecodable tiles are simply absent from the patch.
+    }
+  });
+  if (tiles.isEmpty) return const [];
+
+  double sample(int gx, int gy) {
+    final tx = (gx / 256).floor();
+    final ty = (gy / 256).floor();
+    final tile = tiles['$tx/$ty'];
+    if (tile == null) return 0.0;
+    final lx = (gx - tx * 256).floor().clamp(0, tile.width - 1);
+    final ly = (gy - ty * 256).floor().clamp(0, tile.height - 1);
+    final pixel = tile.getPixel(lx, ly);
+    return GeoMath.rgbaToRainIntensity(
+      pixel.r.toInt(),
+      pixel.g.toInt(),
+      pixel.b.toInt(),
+      pixel.a.toInt(),
+    );
+  }
+
+  final size = 2 * r + 1;
+  final values = List<double>.filled(size * size, 0.0);
+  for (var j = 0; j < size; j++) {
+    for (var i = 0; i < size; i++) {
+      values[j * size + i] = sample(
+        (centerX - r + i).round(),
+        (centerY - r + j).round(),
+      );
+    }
+  }
+  return values;
+}
 
 class RadarPointSampler {
   final Dio _dio;
@@ -136,7 +188,9 @@ class RadarPointSampler {
         }
       }
 
-      final tiles = <String, img.Image>{};
+      // Download raw tile bytes concurrently; decode + sample on a background
+      // isolate (see [_decodeAndSamplePatch]).
+      final rawTiles = <String, Uint8List>{};
       await Future.wait(
         neededTiles.map((key) async {
           final parts = key.split('/');
@@ -147,43 +201,22 @@ class RadarPointSampler {
           final url = urlBuilder(zoom, tx, GeoMath.tmsY(ty, zoom));
           try {
             final response = await _dio.get<List<int>>(url);
-            if (response.statusCode != 200 || response.data == null) return;
-            final decoded = img.decodePng(Uint8List.fromList(response.data!));
-            if (decoded != null) tiles[key] = decoded;
+            if (response.statusCode == 200 && response.data != null) {
+              rawTiles[key] = Uint8List.fromList(response.data!);
+            }
           } catch (_) {
             // Missing frames are simply absent from the result.
           }
         }),
       );
-      if (tiles.isEmpty) return null;
+      if (rawTiles.isEmpty) return null;
 
-      double sample(int gx, int gy) {
-        final tx = (gx / 256).floor();
-        final ty = (gy / 256).floor();
-        final tile = tiles['$tx/$ty'];
-        if (tile == null) return 0.0;
-        final lx = (gx - tx * 256).floor().clamp(0, tile.width - 1);
-        final ly = (gy - ty * 256).floor().clamp(0, tile.height - 1);
-        final pixel = tile.getPixel(lx, ly);
-        return GeoMath.rgbaToRainIntensity(
-          pixel.r.toInt(),
-          pixel.g.toInt(),
-          pixel.b.toInt(),
-          pixel.a.toInt(),
-        );
-      }
+      final values = await Isolate.run(
+        () => _decodeAndSamplePatch(rawTiles, centerX, centerY, r),
+      );
+      if (values.isEmpty) return null;
 
       final size = 2 * r + 1;
-      final values = List<double>.filled(size * size, 0.0);
-      for (var j = 0; j < size; j++) {
-        for (var i = 0; i < size; i++) {
-          values[j * size + i] = sample(
-            (centerX - r + i).round(),
-            (centerY - r + j).round(),
-          );
-        }
-      }
-
       return RadarPatch(
         timestampUtc: timestampUtc,
         size: size,

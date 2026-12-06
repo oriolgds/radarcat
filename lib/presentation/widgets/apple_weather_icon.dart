@@ -14,11 +14,18 @@ class AppleWeatherIcon extends StatefulWidget {
   final bool? isNight;
   final double size;
 
+  /// Whether the Lottie animation loops forever. Dense lists (hourly rows,
+  /// map markers) should pass `false` — each looping ticker keeps a per-frame
+  /// animation tick alive, and dozens of them stalled the forecast screen
+  /// (plan §4.2). One-shot icons play once and rest on their final frame.
+  final bool loop;
+
   const AppleWeatherIcon({
     super.key,
     required this.code,
     this.isNight,
     this.size = 24.0,
+    this.loop = true,
   });
 
   @override
@@ -93,7 +100,7 @@ class _AppleWeatherIconState extends State<AppleWeatherIcon> {
                 width: widget.size,
                 height: widget.size,
                 fit: BoxFit.contain,
-                repeat: true,
+                repeat: widget.loop,
                 animate: !isReducedMotion,
                 errorBuilder: (context, error, stackTrace) =>
                     _buildFallbackPainter(),
