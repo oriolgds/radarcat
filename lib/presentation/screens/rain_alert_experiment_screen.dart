@@ -603,7 +603,15 @@ class _RainAlertExperimentScreenState
                 : 'Concedeix',
             onAction: backgroundLocationNeeded
                 ? () async {
-                    await _openSettingsPage('openLocationPermissionSettings');
+                    // Play policy: the prominent disclosure with explicit
+                    // consent must precede any request or Settings jump, so
+                    // an ungranted permission always routes through the
+                    // shared flow instead of opening Settings directly.
+                    if (backgroundLocationGranted) {
+                      await _openSettingsPage('openLocationPermissionSettings');
+                    } else {
+                      await ensureBackgroundLocation(context);
+                    }
                     await _refreshPermissionStatus();
                   }
                 : null,
