@@ -33,6 +33,7 @@ class TimelineState {
   final double preloadProgress;
   final bool isAllPreloaded;
   final bool isWaitingToPlay;
+
   /// Performance: when true, the play gem breathe animation pauses to save GPU
   /// cycles during active scrubbing (plan §4.2).
   final bool isPlayheadGrabbed;

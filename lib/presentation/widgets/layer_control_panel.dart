@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -496,7 +496,8 @@ class _RadarOpacitySlider extends ConsumerStatefulWidget {
   const _RadarOpacitySlider();
 
   @override
-  ConsumerState<_RadarOpacitySlider> createState() => _RadarOpacitySliderState();
+  ConsumerState<_RadarOpacitySlider> createState() =>
+      _RadarOpacitySliderState();
 }
 
 class _RadarOpacitySliderState extends ConsumerState<_RadarOpacitySlider> {
@@ -547,22 +548,28 @@ class _SatelliteOpacitySlider extends ConsumerStatefulWidget {
   const _SatelliteOpacitySlider();
 
   @override
-  ConsumerState<_SatelliteOpacitySlider> createState() => _SatelliteOpacitySliderState();
+  ConsumerState<_SatelliteOpacitySlider> createState() =>
+      _SatelliteOpacitySliderState();
 }
 
-class _SatelliteOpacitySliderState extends ConsumerState<_SatelliteOpacitySlider> {
+class _SatelliteOpacitySliderState
+    extends ConsumerState<_SatelliteOpacitySlider> {
   late double _localValue;
 
   @override
   void initState() {
     super.initState();
-    _localValue = ref.read(layerSettingsProvider.select((s) => s.satelliteOpacity));
+    _localValue = ref.read(
+      layerSettingsProvider.select((s) => s.satelliteOpacity),
+    );
   }
 
   @override
   void didUpdateWidget(_SatelliteOpacitySlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _localValue = ref.read(layerSettingsProvider.select((s) => s.satelliteOpacity));
+    _localValue = ref.read(
+      layerSettingsProvider.select((s) => s.satelliteOpacity),
+    );
   }
 
   void _onDragUpdate(double v) {
@@ -597,22 +604,28 @@ class _ComarquesOpacitySlider extends ConsumerStatefulWidget {
   const _ComarquesOpacitySlider();
 
   @override
-  ConsumerState<_ComarquesOpacitySlider> createState() => _ComarquesOpacitySliderState();
+  ConsumerState<_ComarquesOpacitySlider> createState() =>
+      _ComarquesOpacitySliderState();
 }
 
-class _ComarquesOpacitySliderState extends ConsumerState<_ComarquesOpacitySlider> {
+class _ComarquesOpacitySliderState
+    extends ConsumerState<_ComarquesOpacitySlider> {
   late double _localValue;
 
   @override
   void initState() {
     super.initState();
-    _localValue = ref.read(layerSettingsProvider.select((s) => s.comarquesOpacity));
+    _localValue = ref.read(
+      layerSettingsProvider.select((s) => s.comarquesOpacity),
+    );
   }
 
   @override
   void didUpdateWidget(_ComarquesOpacitySlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _localValue = ref.read(layerSettingsProvider.select((s) => s.comarquesOpacity));
+    _localValue = ref.read(
+      layerSettingsProvider.select((s) => s.comarquesOpacity),
+    );
   }
 
   void _onDragUpdate(double v) {
@@ -647,22 +660,28 @@ class _MunicipisOpacitySlider extends ConsumerStatefulWidget {
   const _MunicipisOpacitySlider();
 
   @override
-  ConsumerState<_MunicipisOpacitySlider> createState() => _MunicipisOpacitySliderState();
+  ConsumerState<_MunicipisOpacitySlider> createState() =>
+      _MunicipisOpacitySliderState();
 }
 
-class _MunicipisOpacitySliderState extends ConsumerState<_MunicipisOpacitySlider> {
+class _MunicipisOpacitySliderState
+    extends ConsumerState<_MunicipisOpacitySlider> {
   late double _localValue;
 
   @override
   void initState() {
     super.initState();
-    _localValue = ref.read(layerSettingsProvider.select((s) => s.municipisOpacity));
+    _localValue = ref.read(
+      layerSettingsProvider.select((s) => s.municipisOpacity),
+    );
   }
 
   @override
   void didUpdateWidget(_MunicipisOpacitySlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _localValue = ref.read(layerSettingsProvider.select((s) => s.municipisOpacity));
+    _localValue = ref.read(
+      layerSettingsProvider.select((s) => s.municipisOpacity),
+    );
   }
 
   void _onDragUpdate(double v) {
@@ -1089,7 +1108,6 @@ class _ConditionalReveal extends StatelessWidget {
     );
   }
 }
-
 
 // NOTE: _GlidingSliderValue was removed in favor of isolated ConsumerStatefulWidget
 // sliders with local drag state (RepaintBoundary + onChangeEnd commit).

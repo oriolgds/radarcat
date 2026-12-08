@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -51,13 +51,13 @@ Future<bool?> _confirmBackgroundLocationDialog(
       content: Text(
         blocked
             ? "Per avisar-te de pluja 15 minuts abans encara que no tinguis "
-                "l'app oberta, RadarCAT necessita el permís d'ubicació "
-                "'Permetre sempre'. El permís està blocat: reactiva'l a la "
-                "pàgina d'ubicació de RadarCAT als ajustos."
+                  "l'app oberta, RadarCAT necessita el permís d'ubicació "
+                  "'Permetre sempre'. El permís està blocat: reactiva'l a la "
+                  "pàgina d'ubicació de RadarCAT als ajustos."
             : "Per avisar-te de pluja 15 minuts abans encara que no tinguis "
-                "l'app oberta, RadarCAT necessita el permís d'ubicació "
-                "'Permetre sempre'. Trieu-lo a la pàgina d'ubicació de "
-                "RadarCAT als ajustos.",
+                  "l'app oberta, RadarCAT necessita el permís d'ubicació "
+                  "'Permetre sempre'. Trieu-lo a la pàgina d'ubicació de "
+                  "RadarCAT als ajustos.",
       ),
       actions: [
         CupertinoDialogAction(

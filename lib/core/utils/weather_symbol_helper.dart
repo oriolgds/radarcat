@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 /// Semantic condition categories for multi-layer Apple Weather rendering.
 enum AppleWeatherType {

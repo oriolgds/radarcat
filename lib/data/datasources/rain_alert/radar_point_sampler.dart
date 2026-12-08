@@ -196,8 +196,9 @@ class RadarPointSampler {
           final parts = key.split('/');
           final tx = int.parse(parts[0]);
           final ty = int.parse(parts[1]);
-          if (ty < 0 || ty >= (1 << zoom) || tx < 0 || tx >= (1 << zoom))
+          if (ty < 0 || ty >= (1 << zoom) || tx < 0 || tx >= (1 << zoom)) {
             return;
+          }
           final url = urlBuilder(zoom, tx, GeoMath.tmsY(ty, zoom));
           try {
             final response = await _dio.get<List<int>>(url);

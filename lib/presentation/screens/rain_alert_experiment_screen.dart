@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -228,7 +228,10 @@ class _RainAlertExperimentScreenState
                   _sectionTitle('Proves', onReset: _resetTestCountdown),
                   _buildTestingCard(),
                   const SizedBox(height: 20),
-                  _sectionTitle('Avançat · fusió del nowcast', onReset: _resetAdvancedWeights),
+                  _sectionTitle(
+                    'Avançat · fusió del nowcast',
+                    onReset: _resetAdvancedWeights,
+                  ),
                   _buildAdvancedCard(config),
                 ],
               ),
@@ -398,7 +401,9 @@ class _RainAlertExperimentScreenState
   // ---------------------------------------------------------------------------
 
   void _resetConfig() {
-    ref.read(rainAlertConfigProvider.notifier).update(
+    ref
+        .read(rainAlertConfigProvider.notifier)
+        .update(
           (c) => c.copyWith(
             leadTimeMinutes: 15,
             sensitivity: RainAlertSensitivity.conservative,
@@ -413,7 +418,9 @@ class _RainAlertExperimentScreenState
   }
 
   void _resetAdvancedWeights() {
-    ref.read(rainAlertConfigProvider.notifier).update(
+    ref
+        .read(rainAlertConfigProvider.notifier)
+        .update(
           (c) => c.copyWith(
             weightAdvection: 0.5,
             weightTrend: 0.3,

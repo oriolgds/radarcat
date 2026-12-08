@@ -29,7 +29,9 @@ class RainAlertNotificationService {
   /// Native side of the app's rain-alert channel (MainActivity.kt). Carries
   /// the Android 16/17 Live Update builder with the countdown tracker
   /// Chronometer that the plugin API cannot reach.
-  static const MethodChannel _rainChannel = MethodChannel('radarcat/rain_alert');
+  static const MethodChannel _rainChannel = MethodChannel(
+    'radarcat/rain_alert',
+  );
 
   bool _initialized = false;
 
@@ -213,8 +215,10 @@ class RainAlertNotificationService {
     if (arrival != null && !imminent) {
       // Ongoing/startingNow: disappear after arrival + grace (plan §2
       // choreography); Android withdraws the notification on its own.
-      timeoutMs =
-          arrival.add(const Duration(minutes: 15)).difference(nowUtc).inMilliseconds;
+      timeoutMs = arrival
+          .add(const Duration(minutes: 15))
+          .difference(nowUtc)
+          .inMilliseconds;
       if (timeoutMs < 60000) timeoutMs = 60000;
     } else if (imminent && arrival != null) {
       // If nothing re-posts the phase, the countdown must never sit at a
@@ -320,9 +324,7 @@ class RainAlertNotificationService {
       // countdown hides it outright. Only the imminent phase shows text: a
       // count-down to the arrival.
       showWhen: imminent,
-      when: imminent && arrival != null
-          ? arrival.millisecondsSinceEpoch
-          : null,
+      when: imminent && arrival != null ? arrival.millisecondsSinceEpoch : null,
       usesChronometer: imminent,
       chronometerCountDown: true,
       timeoutAfter: timeoutMs == null

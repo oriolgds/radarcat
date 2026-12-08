@@ -615,12 +615,7 @@ class RainAlertService {
     var frame = 0;
     _demoAnim = Timer.periodic(const Duration(milliseconds: 600), (_) {
       frame = (frame + 1) % 3;
-      unawaited(
-        _notifier.showLiveUpdate(
-          state: state,
-          iconVariant: frame,
-        ),
-      );
+      unawaited(_notifier.showLiveUpdate(state: state, iconVariant: frame));
     });
     _demoImminent = Timer(textPhase, () {
       state = RainLiveUpdateState(
@@ -645,12 +640,9 @@ class RainAlertService {
           ),
         );
       });
-      _demoClose = Timer(
-        countdown + textPhase,
-        () {
-          live.close();
-        },
-      );
+      _demoClose = Timer(countdown + textPhase, () {
+        live.close();
+      });
     });
     return true;
   }

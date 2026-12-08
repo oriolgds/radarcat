@@ -42,8 +42,7 @@ class MeteocatRemoteDataSource {
           validateStatus: (status) => status != null && status < 400,
         ),
       );
-      return response.statusCode == 200 ||
-          response.statusCode == 206;
+      return response.statusCode == 200 || response.statusCode == 206;
     } catch (_) {
       return false;
     }

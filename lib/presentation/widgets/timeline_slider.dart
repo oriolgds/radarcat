@@ -1,11 +1,10 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' hide GlassToast;
 
 import '../../core/theme/app_glass_theme.dart';
 import '../../data/models/radar_frame.dart';
@@ -608,8 +607,7 @@ class TimelinePlayerControls extends ConsumerWidget {
         : null;
     final isPrediction = currentFrame?.isPrediction ?? false;
     final lastObsIdx = frames.lastIndexWhere((f) => !f.isPrediction);
-    final isAtNow =
-        hasFrames && lastObsIdx != -1 && currentIndex == lastObsIdx;
+    final isAtNow = hasFrames && lastObsIdx != -1 && currentIndex == lastObsIdx;
 
     final lastObsFrame =
         (hasFrames && lastObsIdx >= 0 && lastObsIdx < frames.length)
@@ -937,7 +935,7 @@ class TimelinePlayerControls extends ConsumerWidget {
 /// 1,400 ms live rhythm while playing — isolated in its own RepaintBoundary
 /// so the glass core never re-renders per glow frame. Gated on
 /// disableAnimations (reduced motion gets a static glow).
-/// 
+///
 /// Performance: breathe animation is gated by [isPlayheadGrabbed] — when the
 /// user is scrubbing, the glow stops to save GPU cycles (plan §4.2).
 class _PlayGem extends StatefulWidget {
@@ -1082,7 +1080,8 @@ class _PlayGemState extends State<_PlayGem>
           builder: (context, child) {
             // 0..1 breathing amplitude; frozen at rest when paused, scrubbing,
             // or when the platform disables animations.
-            final breathe = (widget.isPlaying &&
+            final breathe =
+                (widget.isPlaying &&
                     !widget.isPlayheadGrabbed &&
                     !_reducedMotion)
                 ? math.sin(_breathe.value * math.pi)
@@ -2173,84 +2172,82 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
         children: [
           // Dynamic Middle Section: smoothly unfolds and fades in with entranceT
           Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (isLoading && !hasResult)
-                      _buildLoadingIndicator()
-                    else if (hasError && !hasResult)
-                      _buildErrorIndicator(
-                        state.errorMessage!,
-                        onRetry: state.tappedPoint != null
-                            ? () => ref
-                                  .read(pointPrecipitationProvider.notifier)
-                                  .calculateForPoint(
-                                    state.tappedPoint!,
-                                    locationName: state.locationName,
-                                  )
-                            : null,
-                      )
-                    else if (hasResult) ...[
-                      _buildSummaryRow(state),
-                      const SizedBox(height: 4),
-                      if (state.result!.series.isNotEmpty) ...[
-                        SizedBox(
-                          height: widget.useLateralLayout ? 42 : 54,
-                          child: PrecipLineChart(series: state.result!.series),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          state.isRealStationData
-                              ? "Dades reals d'estació automàtica XEMA (Meteocat)"
-                              : "Estimació radar Meteocat (imatge cada 6 min)",
-                          style: const TextStyle(
-                            fontSize: 9.5,
-                            color: Colors.white38,
-                          ),
-                        ),
-                      ],
-                      if (state.nearestStation != null) ...[
-                        const SizedBox(height: 3),
-                        Center(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onTap: _animateToExpanded,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    CupertinoIcons.chevron_compact_up,
-                                    size: 14,
-                                    color: Colors.white.withValues(alpha: 0.45),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      'Llisca cap amunt per veure més detalls',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w500,
-                                        letterSpacing: -0.1,
-                                        color: Colors.white.withValues(
-                                          alpha: 0.55,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isLoading && !hasResult)
+                _buildLoadingIndicator()
+              else if (hasError && !hasResult)
+                _buildErrorIndicator(
+                  state.errorMessage!,
+                  onRetry: state.tappedPoint != null
+                      ? () => ref
+                            .read(pointPrecipitationProvider.notifier)
+                            .calculateForPoint(
+                              state.tappedPoint!,
+                              locationName: state.locationName,
+                            )
+                      : null,
+                )
+              else if (hasResult) ...[
+                _buildSummaryRow(state),
+                const SizedBox(height: 4),
+                if (state.result!.series.isNotEmpty) ...[
+                  SizedBox(
+                    height: widget.useLateralLayout ? 42 : 54,
+                    child: PrecipLineChart(series: state.result!.series),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    state.isRealStationData
+                        ? "Dades reals d'estació automàtica XEMA (Meteocat)"
+                        : "Estimació radar Meteocat (imatge cada 6 min)",
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      color: Colors.white38,
+                    ),
+                  ),
+                ],
+                if (state.nearestStation != null) ...[
+                  const SizedBox(height: 3),
+                  Center(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _animateToExpanded,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              CupertinoIcons.chevron_compact_up,
+                              size: 14,
+                              color: Colors.white.withValues(alpha: 0.45),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Llisca cap amunt per veure més detalls',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: -0.1,
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ],
-                  ],
-                ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -2676,8 +2673,7 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                       child: Align(
                                                         alignment: Alignment
                                                             .bottomCenter,
-                                                        heightFactor:
-                                                            entranceT,
+                                                        heightFactor: entranceT,
                                                         child: Opacity(
                                                           opacity:
                                                               entranceOpacity,
@@ -2696,7 +2692,8 @@ class _TimelineSliderState extends ConsumerState<TimelineSlider>
                                                   opacity: ((t - 0.15) / 0.85)
                                                       .clamp(0.0, 1.0),
                                                   child: IgnorePointer(
-                                                    ignoring: !_detailInteractive,
+                                                    ignoring:
+                                                        !_detailInteractive,
                                                     child: NotificationListener<ScrollNotification>(
                                                       onNotification: (notification) {
                                                         // Prevent multi-firing / vibration storm

@@ -1,7 +1,7 @@
 import 'dart:ui';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -421,8 +421,8 @@ class CupertinoGlassContainer extends StatelessWidget {
                           color: (!enableBlur && backgroundGradient != null)
                               ? (blurFallbackColor ?? const Color(0xCC16222E))
                               : (backgroundGradient == null
-                                  ? effectiveBg
-                                  : blurFallbackColor ?? effectiveBg),
+                                    ? effectiveBg
+                                    : blurFallbackColor ?? effectiveBg),
                           gradient: (!enableBlur) ? null : backgroundGradient,
                           borderRadius: effectiveBorderRadius,
                         ),

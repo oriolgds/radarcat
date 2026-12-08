@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -514,12 +514,10 @@ class _BorderLinesLayerState extends State<_BorderLinesLayer> {
     final lines = _lines!;
     final generation = ++_simplificationGeneration;
     _simplifyAllTiersInIsolate(lines)
-        .then(
-          (tiers) {
-            if (!mounted || generation != _simplificationGeneration) return;
-            setState(() => _simplifiedTiers = tiers);
-          },
-        )
+        .then((tiers) {
+          if (!mounted || generation != _simplificationGeneration) return;
+          setState(() => _simplifiedTiers = tiers);
+        })
         .catchError((Object _) {
           // Isolate failure: fall back to unsimplified geometry rather than
           // dropping the layer entirely.
@@ -571,17 +569,14 @@ class _BorderLinesLayerState extends State<_BorderLinesLayer> {
           );
         }
 
-        final reduced =
-            MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+        final reduced = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
         final layerOpacity = widget.opacity.clamp(0.0, 1.0);
         // GeoJSON arrival fades in over 350 ms instead of popping at full
         // opacity (plan §4.2 polygon layers). The PolylineLayer is passed as
         // `child`, so neither the fade nor opacity slider drags rebuild it.
         return TweenAnimationBuilder<double>(
           tween: Tween(end: 1.0),
-          duration: reduced
-              ? Duration.zero
-              : const Duration(milliseconds: 350),
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 350),
           curve: Curves.easeOut,
           builder: (context, t, child) => Opacity(
             opacity: (t * layerOpacity).clamp(0.0, 1.0),
@@ -979,10 +974,7 @@ class _StaggeredEntranceState extends State<_StaggeredEntrance> {
       curve: AppGlassTheme.spring,
       builder: (context, t, child) => Opacity(
         opacity: t.clamp(0.0, 1.0),
-        child: Transform.scale(
-          scale: 0.6 + 0.4 * t,
-          child: child,
-        ),
+        child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
       ),
       child: widget.child,
     );
