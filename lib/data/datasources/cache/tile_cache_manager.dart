@@ -14,6 +14,13 @@ class TileCacheManager {
 
   final Dio _dio;
   final int _maxMemoryEntries;
+
+  /// Byte budget for the memory cache (plan §4.2). A pure entry-count cap
+  /// let 2000 satellite WMS tiles (~10-40 KB each) pin 40-80 MB of live
+  /// heap; the LRU now evicts by actual memory footprint.
+  static const int _maxMemoryBytes = 48 * 1024 * 1024;
+  int _memoryBytes = 0;
+
   final LinkedHashMap<String, Uint8List> _memoryCache;
   final Map<String, Future<Uint8List?>> _inFlightRequests = {};
   Directory? _cacheDir;
@@ -149,10 +156,21 @@ class TileCacheManager {
   }
 
   void _putInMemory(String key, Uint8List bytes) {
-    if (_memoryCache.length >= _maxMemoryEntries) {
-      _memoryCache.remove(_memoryCache.keys.first);
-    }
+    // Re-inserting an existing key (LRU refresh) must not double-count it.
+    final existing = _memoryCache.remove(key);
+    if (existing != null) _memoryBytes -= existing.length;
+
     _memoryCache[key] = bytes;
+    _memoryBytes += bytes.length;
+
+    // Evict oldest-first until both the entry cap and the byte budget hold.
+    while (_memoryCache.isNotEmpty &&
+        (_memoryCache.length > _maxMemoryEntries ||
+            _memoryBytes > _maxMemoryBytes)) {
+      final oldestKey = _memoryCache.keys.first;
+      final evicted = _memoryCache.remove(oldestKey);
+      if (evicted != null) _memoryBytes -= evicted.length;
+    }
   }
 
   void _saveToDiskAsync(String sourceKey, String key, Uint8List bytes) async {

@@ -74,6 +74,19 @@ final compassHeadingStreamProvider = StreamProvider<double?>((ref) async* {
     return;
   }
 
-  yield* FlutterCompass.events?.map((event) => event.heading) ??
-      const Stream.empty();
+  // The compass sensor fires at device rate (often 60-100 Hz); the heading
+  // needle only needs ~10 Hz. Throttle to the latest sample every 100 ms so
+  // the user-location layer rebuilds at display-appropriate cadence instead
+  // of at raw sensor rate (plan §4.2).
+  final source = FlutterCompass.events?.map((event) => event.heading);
+  if (source == null) return;
+
+  var lastEmit = DateTime.fromMillisecondsSinceEpoch(0);
+  await for (final heading in source) {
+    final now = DateTime.now();
+    if (now.difference(lastEmit) >= const Duration(milliseconds: 100)) {
+      lastEmit = now;
+      yield heading;
+    }
+  }
 });

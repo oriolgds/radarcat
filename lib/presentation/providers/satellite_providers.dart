@@ -53,6 +53,14 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
   final Set<String> _preloadedUrls = {};
   int _epoch = 0;
 
+  /// Latest camera viewport, kept in plain fields. Publishing it into
+  /// [state] on every camera frame rebuilt every watcher of this provider
+  /// during pan/pinch even with the satellite layer disabled — the fields
+  /// carry the live viewport instead and [state] only changes on real
+  /// preload activity (plan §4.2 rebuild hygiene).
+  LatLngBounds? _lastBounds;
+  double _lastZoom = AppConstants.defaultZoom;
+
   SatellitePreloadNotifier(this._ref) : super(const SatellitePreloadState()) {
     _initListeners();
   }
@@ -73,9 +81,10 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
   List<String> getUrlsForViewport({LatLngBounds? bounds, double? zoom}) {
     final activeBounds =
         bounds ??
+        _lastBounds ??
         state.currentBounds ??
         LatLngBounds(const LatLng(40.4, 0.0), const LatLng(43.0, 3.5));
-    final activeZoom = zoom ?? state.currentZoom;
+    final activeZoom = zoom ?? _lastZoom;
     final timeline = _ref.read(timelineProvider);
     final frames = timeline.frames;
     if (frames.isEmpty) return const [];
@@ -111,10 +120,15 @@ class SatellitePreloadNotifier extends StateNotifier<SatellitePreloadState> {
   /// Updates viewport bounds with 200ms debouncing so dragging the map doesn't thrash network,
   /// but immediately recalculates and preloads the new viewport.
   void updateViewport(LatLngBounds bounds, double zoom) {
-    state = state.copyWith(currentBounds: bounds, currentZoom: zoom);
+    _lastBounds = bounds;
+    _lastZoom = zoom;
 
     final isSatEnabled = _ref.read(layerSettingsProvider).satelliteEnabled;
     if (!isSatEnabled) return;
+
+    // Publish the viewport to the state only while the satellite layer is
+    // active; passive camera movement must not churn provider watchers.
+    state = state.copyWith(currentBounds: bounds, currentZoom: zoom);
 
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 200), () {

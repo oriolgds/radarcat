@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -14,7 +14,10 @@ import '../widgets/glass_feedback.dart';
 /// OS reduced-motion setting, and stay static under the test binding so
 /// `pumpAndSettle` remains deterministic.
 bool get _motionAllowed =>
-    !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+    !WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
         .disableAnimations &&
     !WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
@@ -280,44 +283,28 @@ class _SocialMediaScreenState extends State<SocialMediaScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // HERO: TELEGRAM PHOTO BOT CARD
-                            _EntranceStagger(
-                              index: 0,
-                              child: _buildTelegramHeroCard(context),
-                            ),
+                            _buildTelegramHeroCard(context),
 
                             const SizedBox(height: 24),
 
                             // OFFICIAL SOCIAL NETWORKS (INSTAGRAM & X)
-                            _EntranceStagger(
-                              index: 1,
-                              child: _buildSectionHeader(
-                                title: 'XARXES SOCIALS OFICIALS',
-                                subtitle:
-                                    'Segueix el seguiment meteorològic i les fotos publicades',
-                              ),
+                            _buildSectionHeader(
+                              title: 'XARXES SOCIALS OFICIALS',
+                              subtitle: 'Segueix el seguiment meteorològic i les fotos publicades',
                             ),
                             const SizedBox(height: 10),
 
-                            _EntranceStagger(
-                              index: 2,
-                              child: _buildSocialNetworksCards(context),
-                            ),
+                            _buildSocialNetworksCards(context),
 
                             const SizedBox(height: 24),
 
                             // PHOTO SUBMISSION GUIDELINES
-                            _EntranceStagger(
-                              index: 3,
-                              child: _buildCollaborationSection(),
-                            ),
+                            _buildCollaborationSection(),
 
                             const SizedBox(height: 28),
 
                             // FOOTER BRANDING
-                            _EntranceStagger(
-                              index: 4,
-                              child: _buildFooter(),
-                            ),
+                            _buildFooter(),
                           ],
                         ),
                       ),
@@ -1533,66 +1520,6 @@ class _AmbientGlowState extends State<_AmbientGlow>
 
 /// Screen entrance: fade + slide-up, delayed by `index * 60 ms` capped at
 /// 300 ms. Fires once; instant under reduced motion / test binding.
-class _EntranceStagger extends StatefulWidget {
-  final int index;
-  final Widget child;
-
-  const _EntranceStagger({required this.index, required this.child});
-
-  @override
-  State<_EntranceStagger> createState() => _EntranceStaggerState();
-}
-
-class _EntranceStaggerState extends State<_EntranceStagger>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 280),
-    );
-    if (!_motionAllowed) {
-      _controller.value = 1.0;
-      return;
-    }
-    final delay = Duration(
-      milliseconds: math.min(widget.index * 60, 300),
-    );
-    if (delay == Duration.zero) {
-      _controller.forward();
-    } else {
-      Future<void>.delayed(delay, () {
-        if (mounted) _controller.forward();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.02),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(parent: _controller, curve: AppGlassTheme.spring),
-        ),
-        child: widget.child,
-      ),
-    );
-  }
-}
-
 /// Copy-button glyph: AnimatedSwitcher (180 ms, scale 0.6→1.0) between the
 /// idle and copied icons, plus a one-shot 1.0→1.12→1.0 pop when the copy
 /// lands.
@@ -1704,11 +1631,7 @@ class _TelegramCtaState extends State<_TelegramCta> {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF2AABEE),
-                Color(0xFF0088CC),
-                Color(0xFF0071BC),
-              ],
+              colors: [Color(0xFF2AABEE), Color(0xFF0088CC), Color(0xFF0071BC)],
             ),
             boxShadow: [
               BoxShadow(
@@ -1771,9 +1694,7 @@ class _TelegramCtaState extends State<_TelegramCta> {
                     const SizedBox(width: 8),
                     AnimatedSlide(
                       // +4 px on a 16 px glyph = 0.25 of its size.
-                      offset: _pressed
-                          ? const Offset(0.25, 0)
-                          : Offset.zero,
+                      offset: _pressed ? const Offset(0.25, 0) : Offset.zero,
                       duration: _motionAllowed
                           ? const Duration(milliseconds: 180)
                           : Duration.zero,

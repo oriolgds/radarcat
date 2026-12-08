@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_glass_theme.dart';
@@ -79,7 +79,8 @@ class PrecipLineChart extends StatelessWidget {
                   getTooltipItems: (touchedSpots) => touchedSpots.map((spot) {
                     final idx = spot.x.toInt();
                     final time = (idx >= 0 && idx < series.length)
-                        ? DateFormat('HH:mm').format(series[idx].time as DateTime)
+                        ? DateFormat('HH:mm')
+                              .format(series[idx].time as DateTime)
                         : null;
                     final label = time == null
                         ? '${spot.y.toStringAsFixed(1)} mm'

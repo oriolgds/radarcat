@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -319,10 +319,13 @@ class _AppleHourlyCell extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  // One-shot meteocon: dozens of hourly cells each running a
+                  // looping ticker stalled the forecast screen (plan §4.2).
                   AppleWeatherIcon(
                     code: skyIconUrl,
                     isNight: isNight,
                     size: 40,
+                    loop: false,
                   ),
                   if (hasRain) ...[
                     const SizedBox(height: 1),
@@ -549,7 +552,11 @@ class _AppleDailyRow extends StatelessWidget {
           SizedBox(
             width: 36,
             child: Center(
-              child: AppleWeatherIcon(code: daily.skyIconUrl, size: 22),
+              child: AppleWeatherIcon(
+                code: daily.skyIconUrl,
+                size: 22,
+                loop: false,
+              ),
             ),
           ),
 

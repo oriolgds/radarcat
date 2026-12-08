@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -11,11 +11,15 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' hide GlassToast;
 
 import '../../core/theme/app_glass_theme.dart';
 import '../../data/datasources/database/app_database.dart';
+import '../../domain/entities/app_entities.dart';
 import '../providers/layers_providers.dart';
 import '../providers/location_providers.dart';
 import '../providers/precipitation_providers.dart';
 import '../providers/radar_providers.dart';
+import '../providers/rain_alert_providers.dart';
 import '../widgets/cupertino_glass.dart';
+import '../widgets/radar_prediction_capsule_host.dart'
+    show kForecastRouteName, kGeneralForecastRouteName;
 import '../widgets/glass_feedback.dart';
 import '../widgets/layer_control_panel.dart';
 import '../widgets/legend_widget.dart';
@@ -24,6 +28,7 @@ import '../widgets/search_bar_widget.dart';
 import '../widgets/cupertino_more_menu.dart';
 import '../widgets/timeline_slider.dart';
 import 'favorites_screen.dart';
+import 'experimental_screen.dart';
 import 'general_forecast_screen.dart';
 import 'municipal_forecast_screen.dart';
 import 'social_media_screen.dart';
@@ -38,10 +43,15 @@ class RadarScreen extends ConsumerStatefulWidget {
 class _RadarScreenState extends ConsumerState<RadarScreen>
     with SingleTickerProviderStateMixin {
   late final MapController _mapController;
-  final GlobalKey<GlassContentAwareScopeState> _contentAwareKey =
-      GlobalKey<GlassContentAwareScopeState>();
   StreamSubscription<MapEvent>? _mapEventSub;
-  DateTime _lastSampleRequest = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Chrome brightness verdict derived from the active map content. The
+  /// package's documented escape hatch for content that cannot be captured
+  /// (live maps): instead of GPU-readback sampling the map every 500 ms, the
+  /// verdict follows the selected basemap / satellite layer.
+  final ValueNotifier<Brightness> _chromeBrightness = ValueNotifier<Brightness>(
+    Brightness.light,
+  );
   bool _isLayerPanelOpen = false;
   bool _isLandscapeSearchOpen = false;
   bool _isLocating = false;
@@ -59,21 +69,13 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   void initState() {
     super.initState();
     _mapController = MapController();
-    // Drive content-aware chrome sampling from map pans/zooms (the map does
-    // not emit scroll notifications). Throttled by the scope's own async
-    // capture dedup plus a time gate. User-driven gestures also cancel any
-    // in-flight CameraFlyTo (plan §4.1 camera moves).
+    // User-driven gestures cancel any in-flight CameraFlyTo (plan §4.1
+    // camera moves). Chrome brightness is driven by the basemap verdict, not
+    // by map events (no per-pan GPU readbacks).
     _mapEventSub = _mapController.mapEventStream.listen((event) {
       if (event.source != MapEventSource.mapController) {
         CameraFlyTo.cancel();
       }
-      final now = DateTime.now();
-      if (now.difference(_lastSampleRequest) <
-          const Duration(milliseconds: 250)) {
-        return;
-      }
-      _lastSampleRequest = now;
-      _contentAwareKey.currentState?.requestSample();
     });
 
     _revealController = AnimationController(
@@ -99,7 +101,10 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
     // Reduced motion: the whole cascade lands instantly in its final state.
     if (WidgetsBinding
-        .instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations) {
       _revealController.value = 1.0;
     } else {
       _revealController.forward();
@@ -109,6 +114,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
   @override
   void dispose() {
     _mapEventSub?.cancel();
+    _chromeBrightness.dispose();
     _mapController.dispose();
     _revealController.dispose();
     super.dispose();
@@ -165,7 +171,8 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                 // Detent haptic when the sheet crosses its snap point
                 // (haptic master table §5: sheet dock = selectionClick).
                 const snapSize = 0.78;
-                final crossed = (notification.extent >= snapSize) !=
+                final crossed =
+                    (notification.extent >= snapSize) !=
                     (_lastSheetExtent >= snapSize);
                 if (crossed) AppGlassTheme.hapticSelect();
                 _lastSheetExtent = notification.extent;
@@ -306,15 +313,30 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     }
   }
 
-  Future<void> _openSocialMedia() async {
-    await Navigator.of(context)
+  void _openSocialMedia() {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context)
         .push(LiquidPageRoute(builder: (_) => const SocialMediaScreen()));
+  }
+
+  Future<void> _openExperimental() async {
+    FocusScope.of(context).unfocus();
+    await Navigator.of(context)
+        .push(LiquidPageRoute(builder: (_) => const ExperimentalScreen()));
+    // Config may have changed (cadence, thresholds): refresh the status.
+    if (mounted) {
+      unawaited(ref.read(rainAlertStatusProvider.notifier).refresh());
+    }
   }
 
   void _openGeneralForecast() {
     FocusScope.of(context).unfocus();
-    Navigator.of(context)
-        .push(LiquidPageRoute(builder: (_) => const GeneralForecastScreen()));
+    Navigator.of(context).push(
+      LiquidPageRoute(
+        settings: const RouteSettings(name: kGeneralForecastRouteName),
+        builder: (_) => const GeneralForecastScreen(),
+      ),
+    );
   }
 
   void _openMunicipalForecast() {
@@ -327,6 +349,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
     Navigator.of(context).push(
       LiquidPageRoute(
+        settings: const RouteSettings(name: kForecastRouteName),
         builder: (_) => MunicipalForecastScreen(
           lat: targetLat,
           lon: targetLon,
@@ -386,405 +409,417 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
     final showLegend = ref.watch(
       layerSettingsProvider.select((s) => s.showLegend),
     );
+    final basemap = ref.watch(layerSettingsProvider.select((s) => s.basemap));
+    final satelliteEnabled = ref.watch(
+      layerSettingsProvider.select((s) => s.satelliteEnabled),
+    );
+
+    // Map-derived chrome verdict (see [_chromeBrightness]): imagery and dark
+    // relief basemaps read dark, vector basemaps read light. Published
+    // post-frame so listeners never run during build.
+    final chromeVerdict =
+        (satelliteEnabled ||
+            basemap == BasemapType.pnoa ||
+            basemap == BasemapType.hillshade)
+        ? Brightness.dark
+        : Brightness.light;
+    if (_chromeBrightness.value != chromeVerdict) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _chromeBrightness.value = chromeVerdict;
+      });
+    }
 
     final secondaryAnimation = ModalRoute.of(context)?.secondaryAnimation;
     final isReducedMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    final screenContent = GlassContentAwareScope(
-      key: _contentAwareKey,
-      child: Focus(
-        autofocus: true,
-        onKeyEvent: _handleKeyEvent,
-        child: Scaffold(
-          resizeToAvoidBottomInset: false,
-          body: Stack(
-            children: [
-              // 1. Full Screen Map (sampled content region for adaptive chrome)
-              // Reveal stage 1: fade 0→1 over 0–450 ms (plan §4.1).
-              Positioned.fill(
-                child: FadeTransition(
-                  opacity: _mapReveal,
-                  child: GlassContentAwareContent(
-                    child: RadarMapView(mapController: _mapController),
-                  ),
-                ),
+    final screenContent = Focus(
+      autofocus: true,
+      onKeyEvent: _handleKeyEvent,
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          children: [
+            // 1. Full Screen Map (chrome brightness follows the basemap
+            // verdict, no GPU content sampling)
+            // Reveal stage 1: fade 0→1 over 0–450 ms (plan §4.1).
+            Positioned.fill(
+              child: FadeTransition(
+                opacity: _mapReveal,
+                child: RadarMapView(mapController: _mapController),
               ),
+            ),
 
-              // 2. Chrome cluster (lateral rail in wide layouts, top bar in
-              // portrait). AnimatedSwitcher keyed on layout cross-fades the
-              // clusters on rotation (280 ms, scale 0.97) instead of letting
-              // them teleport; wrapped in the reveal slide stage (−16→0,
-              // 120–500 ms, plan §4.1).
-              AnimatedBuilder(
-                animation: _chromeReveal,
-                builder: (context, child) => Transform.translate(
-                  offset: Offset(0, -16 * (1 - _chromeReveal.value)),
-                  child: child,
+            // 2. Chrome cluster (lateral rail in wide layouts, top bar in
+            // portrait). AnimatedSwitcher keyed on layout cross-fades the
+            // clusters on rotation (280 ms, scale 0.97) instead of letting
+            // them teleport; wrapped in the reveal slide stage (−16→0,
+            // 120–500 ms, plan §4.1).
+            AnimatedBuilder(
+              animation: _chromeReveal,
+              builder: (context, child) => Transform.translate(
+                offset: Offset(0, -16 * (1 - _chromeReveal.value)),
+                child: child,
+              ),
+              child: AnimatedSwitcher(
+                duration: isReducedMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 280),
+                switchInCurve: AppGlassTheme.spring,
+                switchOutCurve: AppGlassTheme.spring.flipped,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(
+                    scale: Tween<double>(
+                      begin: 0.97,
+                      end: 1.0,
+                    ).animate(animation),
+                    child: child,
+                  ),
                 ),
-                child: AnimatedSwitcher(
-                  duration: isReducedMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 280),
-                  switchInCurve: AppGlassTheme.spring,
-                  switchOutCurve: AppGlassTheme.spring.flipped,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.97, end: 1.0)
-                          .animate(animation),
-                      child: child,
-                    ),
-                  ),
-                  layoutBuilder: (currentChild, previousChildren) => Stack(
-                    alignment: Alignment.topLeft,
-                    children: [
-                      ...previousChildren,
-                      ?currentChild,
-                    ],
-                  ),
-                  child: useLateralLayout
-                      ? KeyedSubtree(
-                          key: const ValueKey('chrome-lateral'),
-                          child: SafeArea(
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                left: 12,
-                                top: 10,
-                                bottom: 10,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: CupertinoGlassContainer(
-                                  width: 58,
-                                  borderRadius: 20,
-                                  blurSigma: 18,
-                                  platformViewBackdrop: true,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                    horizontal: 6,
-                                  ),
-                                  constraints: BoxConstraints(
-                                    maxHeight:
-                                        MediaQuery.of(context).size.height - 24,
-                                  ),
-                                  child: SingleChildScrollView(
-                                    physics: const BouncingScrollPhysics(),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        // Search expander button
-                                        CupertinoGlassIconButton(
-                                          icon: CupertinoIcons.search,
-                                          tooltip: 'Cerca municipis',
-                                          size: 40,
-                                          iconSize: 20,
-                                          isActive: _isLandscapeSearchOpen,
-                                          onPressed: () => setState(
-                                            () => _isLandscapeSearchOpen =
-                                                !_isLandscapeSearchOpen,
-                                          ),
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.topLeft,
+                  children: [...previousChildren, ?currentChild],
+                ),
+                child: useLateralLayout
+                    ? KeyedSubtree(
+                        key: const ValueKey('chrome-lateral'),
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              left: 12,
+                              top: 10,
+                              bottom: 10,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: CupertinoGlassContainer(
+                                width: 58,
+                                borderRadius: 20,
+                                blurSigma: 18,
+                                platformViewBackdrop: true,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                  horizontal: 6,
+                                ),
+                                constraints: BoxConstraints(
+                                  maxHeight:
+                                      MediaQuery.of(context).size.height - 24,
+                                ),
+                                child: SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // Search expander button
+                                      CupertinoGlassIconButton(
+                                        icon: CupertinoIcons.search,
+                                        tooltip: 'Cerca municipis',
+                                        size: 40,
+                                        iconSize: 20,
+                                        isActive: _isLandscapeSearchOpen,
+                                        onPressed: () => setState(
+                                          () => _isLandscapeSearchOpen =
+                                              !_isLandscapeSearchOpen,
                                         ),
-                                        const SizedBox(height: 6),
+                                      ),
+                                      const SizedBox(height: 6),
 
-                                        // Location button (locating: 12 px arc
-                                        // spinner; hapticSelect fires on fix)
-                                        _LocationButton(
-                                          size: 40,
-                                          iconSize: 20,
-                                          isLocating: _isLocating,
-                                          animate: !isReducedMotion,
-                                          onPressed: _centerOnUserLocation,
-                                        ),
-                                        const SizedBox(height: 6),
+                                      // Location button (locating: 12 px arc
+                                      // spinner; hapticSelect fires on fix)
+                                      _LocationButton(
+                                        size: 40,
+                                        iconSize: 20,
+                                        isLocating: _isLocating,
+                                        animate: !isReducedMotion,
+                                        onPressed: _centerOnUserLocation,
+                                      ),
+                                      const SizedBox(height: 6),
 
-                                        // Favorites button
-                                        CupertinoGlassIconButton(
-                                          icon: CupertinoIcons.star_fill,
-                                          tooltip: 'Punts Preferits',
-                                          size: 40,
-                                          iconSize: 20,
-                                          onPressed: _openFavorites,
-                                        ),
-                                        const SizedBox(height: 6),
+                                      // Favorites button
+                                      CupertinoGlassIconButton(
+                                        icon: CupertinoIcons.star_fill,
+                                        tooltip: 'Punts Preferits',
+                                        size: 40,
+                                        iconSize: 20,
+                                        onPressed: _openFavorites,
+                                      ),
+                                      const SizedBox(height: 6),
 
-                                        // Community & Social Media button
-                                        CupertinoGlassIconButton(
-                                          icon: CupertinoIcons.paperplane_fill,
-                                          tooltip: 'Comunitat & Xarxes',
-                                          size: 40,
-                                          iconSize: 20,
-                                          onPressed: _openSocialMedia,
-                                        ),
-                                        const SizedBox(height: 6),
+                                      // Community & Social Media button
+                                      CupertinoGlassIconButton(
+                                        icon: CupertinoIcons.paperplane_fill,
+                                        tooltip: 'Comunitat & Xarxes',
+                                        size: 40,
+                                        iconSize: 20,
+                                        onPressed: _openSocialMedia,
+                                      ),
+                                      const SizedBox(height: 6),
 
-                                        // General Forecast button
-                                        CupertinoGlassIconButton(
-                                          icon: CupertinoIcons.map_fill,
-                                          tooltip: 'Predicció General',
-                                          size: 40,
-                                          iconSize: 20,
-                                          onPressed: _openGeneralForecast,
-                                        ),
-                                        const SizedBox(height: 6),
+                                      // General Forecast button
+                                      CupertinoGlassIconButton(
+                                        icon: CupertinoIcons.map_fill,
+                                        tooltip: 'Predicció General',
+                                        size: 40,
+                                        iconSize: 20,
+                                        onPressed: _openGeneralForecast,
+                                      ),
+                                      const SizedBox(height: 6),
 
-                                        // Municipal Forecast button
-                                        CupertinoGlassIconButton(
-                                          icon: CupertinoIcons.cloud_sun_fill,
-                                          tooltip: 'Predicció Municipal',
-                                          size: 40,
-                                          iconSize: 20,
-                                          onPressed: _openMunicipalForecast,
-                                        ),
-                                        const SizedBox(height: 6),
+                                      // Municipal Forecast button
+                                      CupertinoGlassIconButton(
+                                        icon: CupertinoIcons.cloud_sun_fill,
+                                        tooltip: 'Predicció Municipal',
+                                        size: 40,
+                                        iconSize: 20,
+                                        onPressed: _openMunicipalForecast,
+                                      ),
+                                      const SizedBox(height: 6),
 
-                                        // Layers button
-                                        CupertinoGlassIconButton(
-                                          icon: CupertinoIcons.layers_alt_fill,
-                                          tooltip: 'Opcions del Mapa',
-                                          size: 40,
-                                          iconSize: 20,
-                                          isActive: _isLayerPanelOpen,
-                                          onPressed: _showLayerOptions,
-                                        ),
-                                        const SizedBox(height: 6),
+                                      // Layers button
+                                      CupertinoGlassIconButton(
+                                        icon: CupertinoIcons.layers_alt_fill,
+                                        tooltip: 'Opcions del Mapa',
+                                        size: 40,
+                                        iconSize: 20,
+                                        isActive: _isLayerPanelOpen,
+                                        onPressed: _showLayerOptions,
+                                      ),
+                                      const SizedBox(height: 6),
 
-                                        // Legend toggle button
-                                        CupertinoGlassIconButton(
-                                          icon:
-                                              CupertinoIcons.chart_bar_alt_fill,
-                                          tooltip: 'Llegenda de colors',
-                                          size: 40,
-                                          iconSize: 20,
-                                          isActive: showLegend,
-                                          onPressed: () => ref
-                                              .read(layerSettingsProvider
-                                                  .notifier)
-                                              .toggleLegend(),
-                                        ),
-                                      ],
-                                    ),
+                                      // Legend toggle button
+                                      CupertinoGlassIconButton(
+                                        icon: CupertinoIcons.chart_bar_alt_fill,
+                                        tooltip: 'Llegenda de colors',
+                                        size: 40,
+                                        iconSize: 20,
+                                        isActive: showLegend,
+                                        onPressed: () => ref
+                                            .read(
+                                              layerSettingsProvider.notifier,
+                                            )
+                                            .toggleLegend(),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        )
-                      : KeyedSubtree(
-                          key: const ValueKey('chrome-portrait'),
-                          child: SafeArea(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              child: GlassContentAwareBrightness(
-                                builder:
-                                    (context, chromeBrightness, darkAmount) {
-                                  final targetOnSurface =
-                                      chromeBrightness == Brightness.dark
-                                          ? Colors.white
-                                          : const Color(0xFF1B1B1D);
-                                  // Glyph brightness vote cross-fades over
-                                  // 220 ms instead of strobing (plan §4.1).
-                                  return TweenAnimationBuilder<Color?>(
-                                    tween: Tween<Color?>(
-                                      end: targetOnSurface,
-                                    ),
-                                    duration: isReducedMotion
-                                        ? Duration.zero
-                                        : AppGlassTheme.durSwap,
-                                    curve: Curves.easeOutCubic,
-                                    builder: (context, onSurfaceColor, _) {
-                                      final onSurface =
-                                          onSurfaceColor ?? targetOnSurface;
-                                      return Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          // Search Bar (Strictly Catalonia Cities)
-                                          Expanded(
-                                            child: SearchBarWidget(
-                                              mapController: _mapController,
-                                              contentBrightness:
-                                                  chromeBrightness,
-                                            ),
+                        ),
+                      )
+                    : KeyedSubtree(
+                        key: const ValueKey('chrome-portrait'),
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            child: GlassContentAwareBrightness(
+                              brightnessOverride: _chromeBrightness,
+                              builder: (context, chromeBrightness, darkAmount) {
+                                final targetOnSurface =
+                                    chromeBrightness == Brightness.dark
+                                    ? Colors.white
+                                    : const Color(0xFF1B1B1D);
+                                // Glyph brightness vote cross-fades over
+                                // 220 ms instead of strobing (plan §4.1).
+                                return TweenAnimationBuilder<Color?>(
+                                  tween: Tween<Color?>(end: targetOnSurface),
+                                  duration: isReducedMotion
+                                      ? Duration.zero
+                                      : AppGlassTheme.durSwap,
+                                  curve: Curves.easeOutCubic,
+                                  builder: (context, onSurfaceColor, _) {
+                                    final onSurface =
+                                        onSurfaceColor ?? targetOnSurface;
+                                    return Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        // Search Bar (Strictly Catalonia Cities)
+                                        Expanded(
+                                          child: SearchBarWidget(
+                                            mapController: _mapController,
+                                            contentBrightness: chromeBrightness,
                                           ),
-                                          const SizedBox(width: 8),
+                                        ),
+                                        const SizedBox(width: 8),
 
-                                          // User Location Center Button
-                                          _LocationButton(
-                                            size: 48,
-                                            iconSize: 24,
-                                            iconColor: onSurface,
-                                            isLocating: _isLocating,
-                                            animate: !isReducedMotion,
-                                            onPressed: _centerOnUserLocation,
-                                          ),
-                                          const SizedBox(width: 8),
+                                        // User Location Center Button
+                                        _LocationButton(
+                                          size: 48,
+                                          iconSize: 24,
+                                          iconColor: onSurface,
+                                          isLocating: _isLocating,
+                                          animate: !isReducedMotion,
+                                          onPressed: _centerOnUserLocation,
+                                        ),
+                                        const SizedBox(width: 8),
 
-                                          // Menu / Layers Button
-                                          CupertinoGlassIconButton(
-                                            icon:
-                                                CupertinoIcons.layers_alt_fill,
-                                            tooltip: 'Opcions del Mapa',
-                                            size: 48,
-                                            iconColor: onSurface,
-                                            onPressed: _showLayerOptions,
-                                          ),
-                                          const SizedBox(width: 8),
+                                        // Menu / Layers Button
+                                        CupertinoGlassIconButton(
+                                          icon: CupertinoIcons.layers_alt_fill,
+                                          tooltip: 'Opcions del Mapa',
+                                          size: 48,
+                                          iconColor: onSurface,
+                                          onPressed: _showLayerOptions,
+                                        ),
+                                        const SizedBox(width: 8),
 
-                                          // More Options Menu / Speed Dial (Favorites, Social Media & Forecasts)
-                                          CupertinoLiquidSpeedDial(
-                                            onOpenFavorites: _openFavorites,
-                                            onOpenSocialMedia: _openSocialMedia,
-                                            onOpenGeneralForecast:
-                                                _openGeneralForecast,
-                                            onOpenMunicipalForecast:
-                                                _openMunicipalForecast,
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  );
-                                },
-                              ),
+                                        // More Options Menu / Speed Dial (Favorites, Social Media & Forecasts)
+                                        CupertinoLiquidSpeedDial(
+                                          onOpenFavorites: _openFavorites,
+                                          onOpenSocialMedia: _openSocialMedia,
+                                          onOpenGeneralForecast:
+                                              _openGeneralForecast,
+                                          onOpenMunicipalForecast:
+                                              _openMunicipalForecast,
+                                          onOpenExperimental: _openExperimental,
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                );
+                              },
                             ),
                           ),
                         ),
-                ),
+                      ),
               ),
+            ),
 
-              // Search Bar overlay in landscape if toggled — 260 ms entrance
-              // reveal (fade + 12 px slide + 0.96 scale, plan §4.1).
-              if (useLateralLayout && _isLandscapeSearchOpen)
-                SafeArea(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      left: 80,
-                      top: 12,
-                      right: _isLayerPanelOpen ? 380 : 16,
-                    ),
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: _LandscapeSearchReveal(
-                          animate: !isReducedMotion,
-                          child: SearchBarWidget(mapController: _mapController),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-              // Scrim behind the docked layer panel: tapping outside
-              // dismisses it (matching the portrait modal's barrier, black
-              // 0.45). Kept mounted with an animated opacity so it never pops;
-              // ignores pointers while hidden (plan §4.1).
-              if (useLateralLayout)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    ignoring: !_isLayerPanelOpen,
-                    child: AnimatedOpacity(
-                      opacity: _isLayerPanelOpen ? 1.0 : 0.0,
-                      duration: isReducedMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 250),
-                      curve: Curves.easeOut,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () =>
-                            setState(() => _isLayerPanelOpen = false),
-                        child: const ColoredBox(color: Color(0x73000000)),
-                      ),
-                    ),
-                  ),
-                ),
-
-              // Right Docked Lateral Bar for Layer Control Panel — kept
-              // mounted, spring-slides in from the right edge (350 ms) with a
-              // 250 ms opacity ramp; ignores pointers while hidden (plan §4.1).
-              if (useLateralLayout)
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: SafeArea(
-                    child: IgnorePointer(
-                      ignoring: !_isLayerPanelOpen,
-                      child: AnimatedSlide(
-                        offset: _isLayerPanelOpen
-                            ? Offset.zero
-                            : const Offset(1.05, 0),
-                        duration: isReducedMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 350),
-                        curve: AppGlassTheme.spring,
-                        child: AnimatedOpacity(
-                          opacity: _isLayerPanelOpen ? 1.0 : 0.0,
-                          duration: isReducedMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 250),
-                          curve: Curves.easeOut,
-                          child: LayerControlPanel(
-                            isDocked: true,
-                            onClose: () =>
-                                setState(() => _isLayerPanelOpen = false),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-              // 3. Floating Legend on the left below top bar — reveal stage 3
-              // (scale 0.94→1, 260–560 ms); AnimatedPadding slides it below
-              // the landscape search when that opens (plan §4.1 search
-              // reveal); always mounted, visibility animated inside
-              // LegendWidget itself.
+            // Search Bar overlay in landscape if toggled — 260 ms entrance
+            // reveal (fade + 12 px slide + 0.96 scale, plan §4.1).
+            if (useLateralLayout && _isLandscapeSearchOpen)
               SafeArea(
-                child: AnimatedPadding(
-                  duration: isReducedMotion
-                      ? Duration.zero
-                      : const Duration(milliseconds: 260),
-                  curve: AppGlassTheme.spring,
+                child: Padding(
                   padding: EdgeInsets.only(
-                    left: useLateralLayout ? 80 : 14,
-                    top: useLateralLayout
-                        ? (_isLandscapeSearchOpen ? 76.0 : 14.0)
-                        : 70.0,
+                    left: 80,
+                    top: 12,
+                    right: _isLayerPanelOpen ? 380 : 16,
                   ),
                   child: Align(
                     alignment: Alignment.topLeft,
-                    child: ScaleTransition(
-                      scale: Tween<double>(begin: 0.94, end: 1.0)
-                          .animate(_legendReveal),
-                      alignment: Alignment.topLeft,
-                      child: LegendWidget(layerPanelOpen: _isLayerPanelOpen),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: _LandscapeSearchReveal(
+                        animate: !isReducedMotion,
+                        child: SearchBarWidget(mapController: _mapController),
+                      ),
                     ),
                   ),
                 ),
               ),
 
-              // 4. Bottom Control Dock (Timeline Player & Station Details Morph
-              // Sheet) — reveal stage 4: rises 28 px between 380–900 ms
-              // (plan §4.1).
+            // Scrim behind the docked layer panel: tapping outside
+            // dismisses it (matching the portrait modal's barrier, black
+            // 0.45). Kept mounted with an animated opacity so it never pops;
+            // ignores pointers while hidden (plan §4.1).
+            if (useLateralLayout)
               Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: _timelineReveal,
-                  builder: (context, child) => Transform.translate(
-                    offset: Offset(0, 28 * (1 - _timelineReveal.value)),
-                    child: child,
-                  ),
-                  child: TimelineSlider(
-                    useLateralLayout: useLateralLayout,
-                    isLayerPanelOpen: _isLayerPanelOpen,
+                child: IgnorePointer(
+                  ignoring: !_isLayerPanelOpen,
+                  child: AnimatedOpacity(
+                    opacity: _isLayerPanelOpen ? 1.0 : 0.0,
+                    duration: isReducedMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _isLayerPanelOpen = false),
+                      child: const ColoredBox(color: Color(0x73000000)),
+                    ),
                   ),
                 ),
               ),
-            ],
-          ),
+
+            // Right Docked Lateral Bar for Layer Control Panel — kept
+            // mounted, spring-slides in from the right edge (350 ms) with a
+            // 250 ms opacity ramp; ignores pointers while hidden (plan §4.1).
+            if (useLateralLayout)
+              Positioned(
+                top: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  child: IgnorePointer(
+                    ignoring: !_isLayerPanelOpen,
+                    child: AnimatedSlide(
+                      offset: _isLayerPanelOpen
+                          ? Offset.zero
+                          : const Offset(1.05, 0),
+                      duration: isReducedMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 350),
+                      curve: AppGlassTheme.spring,
+                      child: AnimatedOpacity(
+                        opacity: _isLayerPanelOpen ? 1.0 : 0.0,
+                        duration: isReducedMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 250),
+                        curve: Curves.easeOut,
+                        child: LayerControlPanel(
+                          isDocked: true,
+                          onClose: () =>
+                              setState(() => _isLayerPanelOpen = false),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+            // 3. Floating Legend on the left below top bar — reveal stage 3
+            // (scale 0.94→1, 260–560 ms); AnimatedPadding slides it below
+            // the landscape search when that opens (plan §4.1 search
+            // reveal); always mounted, visibility animated inside
+            // LegendWidget itself.
+            SafeArea(
+              child: AnimatedPadding(
+                duration: isReducedMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 260),
+                curve: AppGlassTheme.spring,
+                padding: EdgeInsets.only(
+                  left: useLateralLayout ? 80 : 14,
+                  top: useLateralLayout
+                      ? (_isLandscapeSearchOpen ? 76.0 : 14.0)
+                      : 70.0,
+                ),
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: ScaleTransition(
+                    scale: Tween<double>(
+                      begin: 0.94,
+                      end: 1.0,
+                    ).animate(_legendReveal),
+                    alignment: Alignment.topLeft,
+                    child: LegendWidget(layerPanelOpen: _isLayerPanelOpen),
+                  ),
+                ),
+              ),
+            ),
+
+            // 4. Bottom Control Dock (Timeline Player & Station Details Morph
+            // Sheet) — reveal stage 4: rises 28 px between 380–900 ms
+            // (plan §4.1).
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _timelineReveal,
+                builder: (context, child) => Transform.translate(
+                  offset: Offset(0, 28 * (1 - _timelineReveal.value)),
+                  child: child,
+                ),
+                child: TimelineSlider(
+                  useLateralLayout: useLateralLayout,
+                  isLayerPanelOpen: _isLayerPanelOpen,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

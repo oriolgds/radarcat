@@ -1,0 +1,35 @@
+<!-- Rain glyph for the Live Update notification: used as the small icon
+     (status-bar chip + shade) and as the progress-tracker icon on the
+     countdown track. Alpha-only silhouette; the system tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Cloud (Material filled cloud, raised 2dp to make room for drops) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M19.35,8.04C18.67,4.59 15.64,2 12,2 8.48,2 5.6,4.82 5.36,8.27 2.99,8.49 1,10.46 1,13c0,2.76 2.24,5 5,5h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96z"/>
+    <!-- Rain streaks -->
+    <group android:translateX="6.5" android:translateY="19.5">
+        <path
+            android:pathData="M0,-1 Q0.5,0.5 0,2"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"/>
+    </group>
+    <group android:translateX="12" android:translateY="20">
+        <path
+            android:pathData="M0,-1 Q0.5,0.5 0,2"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"/>
+    </group>
+    <group android:translateX="17.5" android:translateY="19.5">
+        <path
+            android:pathData="M0,-1 Q0.5,0.5 0,2"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"/>
+    </group>
+</vector>

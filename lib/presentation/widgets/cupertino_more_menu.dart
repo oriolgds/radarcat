@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../core/theme/app_glass_theme.dart';
@@ -16,6 +16,7 @@ class CupertinoLiquidSpeedDial extends StatefulWidget {
   final VoidCallback onOpenSocialMedia;
   final VoidCallback? onOpenGeneralForecast;
   final VoidCallback? onOpenMunicipalForecast;
+  final VoidCallback? onOpenExperimental;
 
   const CupertinoLiquidSpeedDial({
     super.key,
@@ -23,6 +24,7 @@ class CupertinoLiquidSpeedDial extends StatefulWidget {
     required this.onOpenSocialMedia,
     this.onOpenGeneralForecast,
     this.onOpenMunicipalForecast,
+    this.onOpenExperimental,
   });
 
   @override
@@ -75,7 +77,7 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
         .platformDispatcher
         .accessibilityFeatures
         .disableAnimations;
-    _itemSlideAnimations = List<Animation<double>>.generate(4, (i) {
+    _itemSlideAnimations = List<Animation<double>>.generate(5, (i) {
       if (reduceMotion) {
         return const AlwaysStoppedAnimation<double>(0.0);
       }
@@ -165,6 +167,12 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
     FocusScope.of(context).unfocus();
     _closeMenu();
     widget.onOpenMunicipalForecast?.call();
+  }
+
+  void _handleExperimental() {
+    FocusScope.of(context).unfocus();
+    _closeMenu();
+    widget.onOpenExperimental?.call();
   }
 
   @override
@@ -388,6 +396,38 @@ class _CupertinoLiquidSpeedDialState extends State<CupertinoLiquidSpeedDial>
                                       title: 'Comunitat & Xarxes',
                                       subtitle: 'Bot Telegram i fotos',
                                       onTap: _handleSocialMedia,
+                                    ),
+                                  ),
+
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    child: Divider(
+                                      height: 9,
+                                      thickness: 0.6,
+                                      color: Colors.white12,
+                                    ),
+                                  ),
+
+                                  // Item 4: Experimental features
+                                  _MenuStagger(
+                                    animation: _itemSlideAnimations[4],
+                                    child: _LiquidMenuActionTile(
+                                      icon: CupertinoIcons.hammer_fill,
+                                      iconColor: const Color(0xFFBF5AF2),
+                                      iconGradient: const LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Color(0xFFBF5AF2),
+                                          Color(0xFF8944AB),
+                                        ],
+                                      ),
+                                      badgeText: 'LAB',
+                                      title: 'Experimental',
+                                      subtitle: 'Funcions en proves',
+                                      onTap: _handleExperimental,
                                     ),
                                   ),
                                 ],

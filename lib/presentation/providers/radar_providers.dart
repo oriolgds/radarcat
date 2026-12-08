@@ -34,6 +34,10 @@ class TimelineState {
   final bool isAllPreloaded;
   final bool isWaitingToPlay;
 
+  /// Performance: when true, the play gem breathe animation pauses to save GPU
+  /// cycles during active scrubbing (plan §4.2).
+  final bool isPlayheadGrabbed;
+
   const TimelineState({
     this.frames = const [],
     this.currentIndex = 0,
@@ -44,6 +48,7 @@ class TimelineState {
     this.preloadProgress = 0.0,
     this.isAllPreloaded = false,
     this.isWaitingToPlay = false,
+    this.isPlayheadGrabbed = false,
   });
 
   RadarFrame? get currentFrame =>
@@ -64,6 +69,7 @@ class TimelineState {
     double? preloadProgress,
     bool? isAllPreloaded,
     bool? isWaitingToPlay,
+    bool? isPlayheadGrabbed,
   }) {
     return TimelineState(
       frames: frames ?? this.frames,
@@ -75,11 +81,13 @@ class TimelineState {
       preloadProgress: preloadProgress ?? this.preloadProgress,
       isAllPreloaded: isAllPreloaded ?? this.isAllPreloaded,
       isWaitingToPlay: isWaitingToPlay ?? this.isWaitingToPlay,
+      isPlayheadGrabbed: isPlayheadGrabbed ?? this.isPlayheadGrabbed,
     );
   }
 }
 
-class TimelineNotifier extends StateNotifier<TimelineState> {
+class TimelineNotifier extends StateNotifier<TimelineState>
+    with WidgetsBindingObserver {
   final Ref _ref;
   final bool _autoPreload;
   Timer? _playTimer;
@@ -88,6 +96,7 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   int _pollDelayMs = AppConstants.radarPollBaseMs;
   int _preloadEpoch = 0;
   bool _playWhenReady = false;
+  bool _isBackgrounded = false;
 
   TimelineNotifier(this._ref, {bool autoPoll = true, this._autoPreload = true})
     : super(const TimelineState(isLoading: true)) {
@@ -95,6 +104,7 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
     if (autoPoll) {
       _startPolling();
     }
+    WidgetsBinding.instance.addObserver(this);
   }
 
   void updatePreloadProgress(double progress) {
@@ -106,6 +116,21 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   Future<void> initTimeline() async {
     final mode = _ref.read(layerSettingsProvider).radarMode;
     await refreshTimeline(mode);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final wasBackgrounded = _isBackgrounded;
+    _isBackgrounded =
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive;
+    // Resume polling when coming back to foreground; suspend when backgrounded.
+    if (wasBackgrounded && !_isBackgrounded) {
+      _pollDelayMs = AppConstants.radarPollBaseMs;
+      _startPolling();
+    } else if (!wasBackgrounded && _isBackgrounded) {
+      _pollTimer?.cancel();
+    }
   }
 
   Future<bool> refreshTimeline(RadarMode mode) async {
@@ -219,12 +244,19 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
 
       if (epoch != _preloadEpoch) return;
 
-      // Pre-warm Flutter's decoded image cache for all tiles
-      for (final url in urls) {
+      // Pre-warm Flutter's decoded image cache for all tiles. Resolving 243
+      // providers in one synchronous loop kicked off ~243 PNG decodes at
+      // once — a main-isolate CPU burst right as playback starts. Staggered
+      // in small batches so decodes spread over a fraction of a second
+      // (plan §4.2).
+      for (var i = 0; i < urls.length; i++) {
         CachedTileImageProvider(
-          url: url,
+          url: urls[i],
           sourceKey: 'meteocat_radar',
         ).resolve(ImageConfiguration.empty);
+        if (i % 12 == 11) {
+          await Future<void>.delayed(const Duration(milliseconds: 12));
+        }
       }
 
       state = state.copyWith(
@@ -242,6 +274,9 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
   }
 
   void _startPolling() {
+    // Suspend polling while the app is backgrounded to avoid unnecessary
+    // network fetches and provider rebuilds that compete with the frame budget.
+    if (_isBackgrounded) return;
     _pollTimer?.cancel();
     _pollTimer = Timer(Duration(milliseconds: _pollDelayMs), () async {
       final mode = _ref.read(layerSettingsProvider).radarMode;
@@ -268,10 +303,13 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
 
     _playTimer?.cancel();
     _loopPauseTimer?.cancel();
+    _pollTimer?.cancel();
 
     if (!nextPlay) {
       _playWhenReady = false;
       state = state.copyWith(isPlaying: false, isWaitingToPlay: false);
+      // Resume polling now that playback has stopped.
+      _startPolling();
       return;
     }
 
@@ -360,6 +398,12 @@ class TimelineNotifier extends StateNotifier<TimelineState> {
         }
       },
     );
+  }
+
+  /// Performance: Update isPlayheadGrabbed without exposing protected state setter.
+  /// Called from _RadarChronoScrubber when user starts/stops scrubbing.
+  void updateIsPlayheadGrabbed(bool grabbed) {
+    state = state.copyWith(isPlayheadGrabbed: grabbed);
   }
 
   @override

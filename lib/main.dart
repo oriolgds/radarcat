@@ -2,17 +2,19 @@ import 'dart:io' show Platform;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'core/services/rain_alert/rain_alert_bootstrap.dart';
 import 'core/theme/app_glass_theme.dart';
 import 'core/theme/app_theme.dart';
 import 'data/datasources/cache/tile_cache_manager.dart';
 import 'presentation/screens/radar_screen.dart';
+import 'presentation/widgets/radar_prediction_capsule_host.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -46,15 +48,24 @@ Future<void> main() async {
   // Pre-warm Liquid Glass shader pipeline; the performance monitor helps
   // catch glass-related jank during development.
   try {
-    await LiquidGlassWidgets.initialize(
-      enablePerformanceMonitor: kDebugMode,
-    );
+    await LiquidGlassWidgets.initialize(enablePerformanceMonitor: kDebugMode);
   } catch (_) {}
 
   // Prune expired tile cache in the background on startup
   TileCacheManager.instance.pruneOldCache().ignore();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Rain alert engine (Alerta de Pluja): schedules the WorkManager daily
+  // gate when the experiment is enabled. Fire-and-forget — a failure here
+  // must never block app startup.
+  if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+    try {
+      await bootstrapRainAlert();
+    } catch (e, st) {
+      FirebaseCrashlytics.instance.recordError(e, st, fatal: false);
+    }
+  }
 
   FlutterError.onError = (errorDetails) {
     FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
@@ -92,6 +103,10 @@ class RadarCatApp extends StatelessWidget {
       title: 'RadarCAT',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
+      navigatorKey: radarPredictionNavigatorKey,
+      navigatorObservers: [radarPredictionCapsuleCoordinator],
+      builder: (context, child) =>
+          Stack(children: [child!, const RadarPredictionCapsuleHost()]),
       scrollBehavior: _scrollBehavior,
       home: const RadarScreen(),
     );

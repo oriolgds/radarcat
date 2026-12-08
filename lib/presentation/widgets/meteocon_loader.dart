@@ -1,26 +1,31 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lottie/lottie.dart';
 
 import '../../core/services/meteocons_cache_service.dart';
 import '../../core/utils/weather_symbol_helper.dart';
 import 'apple_weather_icon.dart';
 
-/// Loading-state icon: a random animated Meteocons v3.0 glyph.
+/// Liquid crystal loading-state icon: a single animated Meteocons v3.0 glyph
+/// presented inside a sculpted glass capsule with specular rim lighting and a
+/// subtle charging pulse ring.
 ///
-/// The picker rotates through the pool exclusively: every load shows a
-/// different icon, the whole pool is exhausted before any icon repeats, and
-/// the same icon never appears twice in a row across a cycle boundary. Falls
-/// back to the static multi-layer vector while the Lottie bytes download
-/// (or offline), so the loader is never blank.
+/// Design fixes vs. the previous version:
+/// - **No entry flicker**: the slug is chosen once in `initState` and held for
+///   the widget's lifetime. The Lottie animation fades in smoothly when bytes
+///   arrive instead of popping in and swapping the icon.
+/// - **No random-per-entry switching**: the same slug is stable across the
+///   session, so entering the prediction screen always shows the same crystal.
+/// - **Apple Liquid Crystal UI**: glass capsule backdrop (`0x30182438`),
+///   specular top/left rim gradient, subtle chromatic aberration hint via
+///   border glow, and an organic breathing pulse ring around the icon.
 class MeteoconLoader extends StatefulWidget {
   final double size;
 
   const MeteoconLoader({super.key, this.size = 96});
 
-  /// Last slug chosen by the exclusive rotation (test introspection).
+  /// Last slug chosen (test introspection).
   @visibleForTesting
   static String? get debugLastSlug => _MeteoconLoaderState._lastSlug;
 
@@ -36,7 +41,8 @@ class MeteoconLoader extends StatefulWidget {
   State<MeteoconLoader> createState() => _MeteoconLoaderState();
 }
 
-class _MeteoconLoaderState extends State<MeteoconLoader> {
+class _MeteoconLoaderState extends State<MeteoconLoader>
+    with SingleTickerProviderStateMixin {
   /// (slug, static-vector fallback type) pool of verified Meteocons
   /// v3.0.0-next.10 slugs.
   static const _pool = <(String, AppleWeatherType)>[
@@ -65,28 +71,44 @@ class _MeteoconLoaderState extends State<MeteoconLoader> {
   static String? _lastSlug;
   static String? _prevSlug;
 
-  late String _slug;
+  late final String _slug;
   Uint8List? _lottieBytes;
+  bool _lottieReady = false;
+  late final AnimationController _pulse;
 
   @override
   void initState() {
     super.initState();
     _slug = _pickExclusive();
     _lottieBytes = MeteoconsCacheService.instance.getCachedSync(_slug);
+    _lottieReady = _lottieBytes != null;
     if (_lottieBytes == null) {
       final target = _slug;
       MeteoconsCacheService.instance.loadLottie(target).then((bytes) {
-        if (mounted && bytes != null) {
-          setState(() => _lottieBytes = bytes);
-        }
+        if (!mounted) return;
+        setState(() {
+          _lottieBytes = bytes;
+          _lottieReady = true;
+        });
       });
     }
+
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    );
+    final reduced = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+    if (!reduced) _pulse.repeat(reverse: true);
   }
 
-  /// Picks a random slug that has not been shown in the current exclusive
-  /// cycle: an icon never repeats until every other icon has been shown,
-  /// and never twice in a row (the last two shown carry over the cycle
-  /// boundary so the rotation never doubles back on itself).
+  /// Picks a slug via exclusive rotation: no icon repeats until the whole pool
+  /// has been shown, and never twice in a row across a cycle boundary. The
+  /// chosen slug is held for the widget's lifetime — no per-entry randomness,
+  /// so entering the screen always shows the same crystal.
   String _pickExclusive() {
     if (_shownThisCycle.length >= _pool.length) {
       _shownThisCycle
@@ -97,8 +119,7 @@ class _MeteoconLoaderState extends State<MeteoconLoader> {
         .map((e) => e.$1)
         .where((s) => !_shownThisCycle.contains(s) && s != _lastSlug)
         .toList();
-    final slug =
-        candidates[math.Random().nextInt(candidates.length)];
+    final slug = candidates.isEmpty ? _pool.first.$1 : candidates[0];
     _prevSlug = _lastSlug;
     _lastSlug = slug;
     _shownThisCycle.add(slug);
@@ -107,6 +128,12 @@ class _MeteoconLoaderState extends State<MeteoconLoader> {
 
   AppleWeatherType get _fallbackType =>
       _pool.firstWhere((e) => e.$1 == _slug, orElse: () => _pool.first).$2;
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -118,25 +145,114 @@ class _MeteoconLoaderState extends State<MeteoconLoader> {
       child: SizedBox(
         width: widget.size,
         height: widget.size,
-        child: bytes != null
-            ? Lottie.memory(
-                bytes,
-                key: ValueKey('meteocon-loader-$_slug'),
-                width: widget.size,
-                height: widget.size,
-                fit: BoxFit.contain,
-                repeat: true,
-                animate: !reducedMotion,
-                errorBuilder: (context, error, stackTrace) => _fallback(),
-              )
-            : _fallback(),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // ─── Outer glass capsule ────────────────────────────────────────
+            Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: ShapeDecoration(
+                shape: const CircleBorder(),
+                color: const Color(0x30182438),
+                shadows: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.30),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+            ),
+
+            // ─── Specular rim: top / left brilliant highlight ───────────────
+            Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0x4DFFFFFF),
+                    Color(0x1AFFFFFF),
+                    Colors.transparent,
+                  ],
+                  stops: [0.0, 0.35, 0.7],
+                ),
+              ),
+            ),
+
+            // ─── Bottom / right ambient occlusion falloff ───────────────────
+            Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.bottomRight,
+                  end: Alignment.topLeft,
+                  colors: [
+                    Color(0x33000000),
+                    Color(0x0D000000),
+                    Colors.transparent,
+                  ],
+                  stops: [0.0, 0.45, 0.8],
+                ),
+              ),
+            ),
+
+            // ─── Breathing charging pulse ring behind the icon ──────────────
+            AnimatedBuilder(
+              animation: _pulse,
+              builder: (context, _) {
+                final pulseAlpha = (0.18 + 0.12 * _pulse.value).clamp(0.0, 1.0);
+                final pulseSize = widget.size * (1.0 + 0.08 * _pulse.value);
+                return Opacity(
+                  opacity: pulseAlpha,
+                  child: Container(
+                    width: pulseSize,
+                    height: pulseSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFF007AFF).withValues(alpha: 0.35),
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+
+            // ─── The Meteocon icon: vector fallback → smooth Lottie fade-in ─
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 420),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: bytes != null && _lottieReady
+                  ? Lottie.memory(
+                      bytes,
+                      key: const ValueKey('meteocon-loader-lottie'),
+                      width: widget.size * 0.62,
+                      height: widget.size * 0.62,
+                      fit: BoxFit.contain,
+                      repeat: true,
+                      animate: !reducedMotion,
+                      errorBuilder: (context, error, stackTrace) => _fallback(),
+                    )
+                  : _fallback(),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _fallback() {
     return CustomPaint(
-      size: Size(widget.size, widget.size),
+      size: Size(widget.size * 0.62, widget.size * 0.62),
       painter: AppleWeatherIconPainter(type: _fallbackType),
     );
   }

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -19,7 +19,6 @@ import '../providers/favorites_providers.dart';
 import '../providers/forecast_providers.dart';
 import '../providers/location_providers.dart';
 import '../widgets/apple_weather_components.dart';
-import '../widgets/timeline_slider.dart';
 import '../widgets/cupertino_glass.dart';
 import '../widgets/glass_feedback.dart';
 import '../widgets/meteocon_loader.dart';
@@ -33,7 +32,10 @@ const _kAppleYellow = Color(0xFFFFCC00);
 /// OS reduced-motion setting, and stay static under the test binding so
 /// `pumpAndSettle` remains deterministic.
 bool get _motionAllowed =>
-    !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
+    !WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
         .disableAnimations &&
     !WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
@@ -308,19 +310,11 @@ class _MunicipalForecastScreenState
               ),
 
               // ── Floating Bottom Mode Switcher Capsule ───────────────────────
-              Positioned(
-                bottom: MediaQuery.of(context).padding.bottom + 14,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: RadarPredictionSwitcher(
-                    isPredictionActive: true,
-                    onTapRadar: () => Navigator.of(context).maybePop(),
-                    onTapPrediction: () =>
-                        _switchTab(_selectedTab == 0 ? 1 : 0),
-                  ),
-                ),
-              ),
+              // Not embedded here: the Radar | Predicció capsule is a single
+              // shared widget hosted above the Navigator
+              // (RadarPredictionCapsuleHost) so it stays fixed in place across
+              // the radar ↔ prediction page transitions; only its internal
+              // indicator pill animates.
             ],
           ),
         ),
@@ -347,7 +341,7 @@ class _MunicipalForecastScreenState
           ),
           const SizedBox(width: 8),
 
-          // Central Apple Sliding Segmented Control
+          // Central Apple Sliding Segmented Control.
           Expanded(
             child: CupertinoSlidingPillControl<int>(
               selectedValue: _selectedTab,
@@ -382,7 +376,9 @@ class _MunicipalForecastScreenState
               }
             },
             onAdd: () async {
-              await ref.read(favoritesControllerProvider).addFavorite(
+              await ref
+                  .read(favoritesControllerProvider)
+                  .addFavorite(
                     name: _displayName,
                     displayName: _displayComarca != null
                         ? '$_displayName ($_displayComarca)'
@@ -518,78 +514,81 @@ class _MunicipalForecastScreenState
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-        // 1. Severe Weather SMP Warning Banner (if active)
-        if (activeAlerts.isNotEmpty) ...[
-          AppleSmpWarningBanner(alerts: activeAlerts),
-          const SizedBox(height: 10),
-        ],
+              // 1. Severe Weather SMP Warning Banner (if active)
+              if (activeAlerts.isNotEmpty) ...[
+                AppleSmpWarningBanner(alerts: activeAlerts),
+                const SizedBox(height: 10),
+              ],
 
-        // 2. Apple Weather Hero Header — fades + slides up ~6 px on
-        //    municipality switch (keyed on code); temperature counts up
-        //    over 450 ms.
-        AnimatedSwitcher(
-          duration: _motionAllowed
-              ? const Duration(milliseconds: 300)
-              : Duration.zero,
-          switchInCurve: AppGlassTheme.spring,
-          switchOutCurve: Curves.easeOut,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.04),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          child: _TempCountUp(
-            key: ValueKey('hero-$_activeCode'),
-            target: currentTemp,
-            builder: (t) => AppleWeatherHeroDisplay(
-              locationName: _displayName,
-              comarca: _displayComarca,
-              currentTemp: t,
-              condition: condition,
-              minTemp: todayDaily?.minTemp,
-              maxTemp: todayDaily?.maxTemp,
-              feelsLike: feelsLike,
-              skyCode: currentHour?.skyIconUrl ?? todayDaily?.skyIconUrl,
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
+              // 2. Apple Weather Hero Header — fades + slides up ~6 px on
+              //    municipality switch (keyed on code); temperature counts up
+              //    over 450 ms.
+              AnimatedSwitcher(
+                duration: _motionAllowed
+                    ? const Duration(milliseconds: 300)
+                    : Duration.zero,
+                switchInCurve: AppGlassTheme.spring,
+                switchOutCurve: Curves.easeOut,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.04),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: _TempCountUp(
+                  key: ValueKey('hero-$_activeCode'),
+                  target: currentTemp,
+                  builder: (t) => AppleWeatherHeroDisplay(
+                    locationName: _displayName,
+                    comarca: _displayComarca,
+                    currentTemp: t,
+                    condition: condition,
+                    minTemp: todayDaily?.minTemp,
+                    maxTemp: todayDaily?.maxTemp,
+                    feelsLike: feelsLike,
+                    skyCode: currentHour?.skyIconUrl ?? todayDaily?.skyIconUrl,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
 
-        // 3. Hourly Forecast Card (Next 24h)
-        if (effectiveHourly.isNotEmpty) ...[
-          AppleHourlyForecastCard(hourly: effectiveHourly),
-          const SizedBox(height: 14),
-        ],
+              // 3. Hourly Forecast Card (Next 24h)
+              if (effectiveHourly.isNotEmpty) ...[
+                AppleHourlyForecastCard(hourly: effectiveHourly),
+                const SizedBox(height: 14),
+              ],
 
-        // 4. 7-Day Outlook Card with continuous temperature range bar
-        if (forecast.daily.isNotEmpty) ...[
-          Apple7DayOutlookCard(daily: forecast.daily, currentTemp: currentTemp),
-          const SizedBox(height: 14),
-        ],
+              // 4. 7-Day Outlook Card with continuous temperature range bar
+              if (forecast.daily.isNotEmpty) ...[
+                Apple7DayOutlookCard(
+                  daily: forecast.daily,
+                  currentTemp: currentTemp,
+                ),
+                const SizedBox(height: 14),
+              ],
 
-        // 5. Apple 2x2 Weather Modular Metric Grid
-        AppleWeatherGrid2x2(
-          currentTemp: currentTemp,
-          windSpeedKmh: windSpeed,
-          windDirectionDegrees: currentHour?.windDirectionDegrees,
-          precipitationMm:
-              currentHour?.precipitationMm ??
-              (todayDaily?.precipProbability != null &&
-                      todayDaily!.precipProbability > 0
-                  ? 0.5
-                  : 0.0),
-          precipProbability: todayDaily?.precipProbability,
-          humidity: null, // live humidity will be displayed in XEMA card
-        ),
-        const SizedBox(height: 14),
+              // 5. Apple 2x2 Weather Modular Metric Grid
+              AppleWeatherGrid2x2(
+                currentTemp: currentTemp,
+                windSpeedKmh: windSpeed,
+                windDirectionDegrees: currentHour?.windDirectionDegrees,
+                precipitationMm:
+                    currentHour?.precipitationMm ??
+                    (todayDaily?.precipProbability != null &&
+                            todayDaily!.precipProbability > 0
+                        ? 0.5
+                        : 0.0),
+                precipProbability: todayDaily?.precipProbability,
+                humidity: null, // live humidity will be displayed in XEMA card
+              ),
+              const SizedBox(height: 14),
 
-        // 6. Nearest Live XEMA Automatic Weather Station Card
-        AppleLiveXemaStationCard(lat: _activeLat, lon: _activeLon),
+              // 6. Nearest Live XEMA Automatic Weather Station Card
+              AppleLiveXemaStationCard(lat: _activeLat, lon: _activeLon),
             ]),
           ),
         ),
@@ -666,19 +665,19 @@ class _MunicipalForecastScreenState
               ],
             ),
           );
-      },
-      loading: () => const KeyedSubtree(
-        key: ValueKey('cat-loading'),
-        child: _ForecastLoader(),
-      ),
-      error: (err, _) => KeyedSubtree(
-        key: const ValueKey('cat-error'),
-        child: _MuniErrorCard(
-          title: 'Error en carregar la predicció general',
-          onRetry: () async => ref.refresh(generalForecastProvider.future),
+        },
+        loading: () => const KeyedSubtree(
+          key: ValueKey('cat-loading'),
+          child: _ForecastLoader(),
+        ),
+        error: (err, _) => KeyedSubtree(
+          key: const ValueKey('cat-error'),
+          child: _MuniErrorCard(
+            title: 'Error en carregar la predicció general',
+            onRetry: () async => ref.refresh(generalForecastProvider.future),
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -847,9 +846,7 @@ class _MunicipalForecastScreenState
                                   color: const Color(0xCC0E1724),
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: Colors.white.withValues(
-                                      alpha: 0.25,
-                                    ),
+                                    color: Colors.white.withValues(alpha: 0.25),
                                     width: 0.8,
                                   ),
                                   boxShadow: const [
@@ -863,6 +860,7 @@ class _MunicipalForecastScreenState
                                   child: AppleWeatherIcon(
                                     code: skyMarkers[i].code,
                                     size: 20,
+                                    loop: false,
                                   ),
                                 ),
                               ),
@@ -1196,11 +1194,7 @@ class _TempCountUp extends StatelessWidget {
   final double target;
   final Widget Function(double animatedTemp) builder;
 
-  const _TempCountUp({
-    super.key,
-    required this.target,
-    required this.builder,
-  });
+  const _TempCountUp({super.key, required this.target, required this.builder});
 
   @override
   Widget build(BuildContext context) {
@@ -1256,7 +1250,8 @@ class _ForecastLoaderState extends State<_ForecastLoader>
           ? const Duration(milliseconds: 300)
           : Duration.zero,
       curve: Curves.easeOut,
-      builder: (context, fadeIn, child) => Opacity(opacity: fadeIn, child: child),
+      builder: (context, fadeIn, child) =>
+          Opacity(opacity: fadeIn, child: child),
       child: RepaintBoundary(
         child: AnimatedBuilder(
           animation: _breathe,
@@ -1532,9 +1527,7 @@ class _MapMarkerEntranceState extends State<_MapMarkerEntrance>
       _controller.value = 1.0;
       return;
     }
-    final delay = Duration(
-      milliseconds: math.min(widget.index * 25, 240),
-    );
+    final delay = Duration(milliseconds: math.min(widget.index * 25, 240));
     if (delay == Duration.zero) {
       _controller.forward();
     } else {

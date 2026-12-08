@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 
@@ -58,7 +59,11 @@ class MeteocatXemaRemoteDataSource {
       );
 
       if (response.statusCode == 200 && response.data != null) {
-        final parsed = parseStationsFromHtml(response.data!);
+        // Regex passes + jsonDecode over the full station map page — parse
+        // on a background isolate (plan §4.2 main-isolate spikes).
+        final parsed = await Isolate.run(
+          () => parseStationsFromHtml(response.data!),
+        );
         if (parsed.stations.isNotEmpty) {
           _cachedStations = parsed.stations;
           _cachedLatestObservations = parsed.latestObservations;
@@ -187,10 +192,12 @@ class MeteocatXemaRemoteDataSource {
           XemaStation(code: stationCode, name: stationCode, lat: 0, lon: 0),
     );
 
-    final details = parseStationDetailsFromHtml(
-      html: response.data!,
-      station: station,
-      targetDate: date ?? DateTime.now(),
+    final details = await Isolate.run(
+      () => parseStationDetailsFromHtml(
+        html: response.data!,
+        station: station,
+        targetDate: date ?? DateTime.now(),
+      ),
     );
 
     _detailsCache[cacheKey] = (details: details, fetchedAt: DateTime.now());
